@@ -42,7 +42,7 @@
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
         "value" : 0.5
       }
     },
@@ -52,7 +52,7 @@
           "fill" : {
             "automatic-gradient" : "display-p3:0.11800,0.84300,0.37600,1.00000"
           },
-          "glass" : true,
+          "glass" : false,
           "image-name" : "Logo.svg",
           "name" : "Logo",
           "position" : {
@@ -69,7 +69,7 @@
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
         "value" : 0.5
       }
     }

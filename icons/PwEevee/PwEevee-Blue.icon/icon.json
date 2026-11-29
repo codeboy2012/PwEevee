@@ -9,7 +9,7 @@
           "fill" : {
             "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
           },
-          "glass" : true,
+          "glass" : false,
           "image-name" : "Logo.svg",
           "name" : "Logo",
           "position" : {
@@ -41,7 +41,7 @@
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
         "value" : 0
       }
     }
