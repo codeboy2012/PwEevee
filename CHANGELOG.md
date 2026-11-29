@@ -11,7 +11,7 @@ Dates are publication dates on GitHub. 3.5.7-alpha is the first build of the 3.5
 | Version | Tag | Published | What it was |
 |---|---|---|---|
 | 3.5.7-alpha | `v3.5.7-alpha` | 29 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
-| 3.5.4-alpha | — | 18 Novmeber 2026 BACKEND MADE ONLY | The first alpha of the 3.5 line |
+| 3.5.4-alpha | — | 18 November 2026 | The first alpha of the 3.5 line, built in the backend only |
 | v3.1.6.1 | `v3.1.6.1` | 30 October 2026 | The icon system release |
 | v3.1.5 | `v3.1.5` | 28 October 2026 | Downloads engine fix |
 | 3.1.0 | `3.1.0` | 27 October 2026 | Major release on Spotify 9.1.90 |
@@ -120,7 +120,7 @@ nor loaded — so what ships is PwEevee's own settings layer over EeveeSpotify.
 * FLEX is in the build again, compiled into `spotifyglass.dylib` and shut until Settings › Advanced ›
   Developer tools is on
 
-## 3.5.4-alpha (in progress)
+## 3.5.4-alpha — 18 November 2026
 
 The first alpha of the 3.5 line: more to listen with, less to read.
 
