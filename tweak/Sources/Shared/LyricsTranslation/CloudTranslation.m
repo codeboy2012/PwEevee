@@ -124,10 +124,7 @@ static void storeKey(NSString *service, NSString *key) {
 }
 
 static NSString *storedKey(void) {
-    NSDictionary *entry = provider();
-    NSString *service = keyService(entry);
-    (void)entry;
-    return keyInService(service);
+    return keyInService(keyService(provider()));
 }
 
 BOOL SGCloudHasKey(void) {

@@ -3,7 +3,6 @@
 #import "Core/SGCore.h"
 #import "Concerts.h"
 
-static NSString *const kAgent = @"PwEevee/" SG_VERSION " (Spotify for iOS, upcoming concerts)";
 static const NSTimeInterval kKept = 6 * 3600, kPastGrace = 6 * 3600, kRefusedWait = 600;
 
 @implementation SGConcert

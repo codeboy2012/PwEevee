@@ -37,21 +37,14 @@ static NSDictionary *keyQuery(void) {
              (__bridge id)kSecAttrService: kService, (__bridge id)kSecAttrAccount: kAccount};
 }
 
-static void storeKey(NSString *key);
-
-static NSString *keyInService(NSString *service) {
+static NSString *storedKey(void) {
     NSMutableDictionary *query = [keyQuery() mutableCopy];
-    query[(__bridge id)kSecAttrService] = service;
     query[(__bridge id)kSecReturnData] = @YES;
     query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
     CFTypeRef data = NULL;
     if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &data) != errSecSuccess || !data) return nil;
     NSString *key = [[NSString alloc] initWithData:(__bridge_transfer NSData *)data encoding:NSUTF8StringEncoding];
     return key.length ? key : nil;
-}
-
-static NSString *storedKey(void) {
-    return keyInService(kService);
 }
 
 static void storeKey(NSString *key) {

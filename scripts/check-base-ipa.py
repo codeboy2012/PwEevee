@@ -10,11 +10,14 @@ mod's payload -- a modded base carries that mod's dylibs, extensions and plist k
 Exit status is 0 when nothing is wrong and 1 when the IPA cannot serve as a stock base.
 """
 
+import argparse
 import plistlib
 import re
 import struct
 import sys
 import zipfile
+
+from spotify_bonjour import SPOTIFY_SERVICES
 
 WANT_ID = "com.spotify.client"
 
@@ -31,9 +34,6 @@ FOREIGN_NAMES = {
 # A Safari link opener that is not this build's own: whatever other mod put its copy of the same extension there.
 OWN_OPENER = "PlugIns/PwEeveeOpenSpotify.appex"
 OPENER = re.compile(r"PlugIns/[A-Za-z0-9_.-]+OpenSpotify\.appex")
-
-# What Spotify itself browses for, and the only Bonjour types a base may declare.
-SPOTIFY_BONJOUR = ("_spotify-ln-check._tcp", "_spotify-connect._tcp", "_googlecast._tcp")
 
 # Injected by cyan (the injector) into anything it has built before; harmless, but not stock.
 RESIGNING_NAMES = {
@@ -75,18 +75,13 @@ def cryptid(data):
     return None
 
 
-def main():
-    paths = [a for a in sys.argv[1:] if not a.startswith("-")]
-    if not paths:
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
-    path = paths[0]
-    want_version = "9.1.90"
-    want_build = "919002269"
-    if "--version" in sys.argv:
-        want_version = sys.argv[sys.argv.index("--version") + 1]
-    if "--build" in sys.argv:
-        want_build = sys.argv[sys.argv.index("--build") + 1]
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0])
+    parser.add_argument("ipa", help="the IPA to check")
+    parser.add_argument("--version", default="9.1.90", help="the Spotify version this tree targets")
+    parser.add_argument("--build", default="919002269", help="that version's build number")
+    args = parser.parse_args(argv)
+    path, want_version, want_build = args.ipa, args.version, args.build
 
     problems, notes = [], []
     print(f"base: {path}")
@@ -151,8 +146,8 @@ def main():
                 notes.append(f"{label} is present ({len(hits)} entries): this IPA has been through a build before")
 
         services = info.get("NSBonjourServices") or []
-        foreign_services = [s for s in services if isinstance(s, str)
-                            and s.lower() not in SPOTIFY_BONJOUR]
+        foreign_services = [s for s in services
+                            if isinstance(s, str) and s.lower() not in set(SPOTIFY_SERVICES)]
         if foreign_services:
             problems.append(f"Info.plist NSBonjourServices declares {len(foreign_services)} type(s) Spotify does not use")
 
@@ -169,4 +164,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

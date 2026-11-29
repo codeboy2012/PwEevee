@@ -105,6 +105,7 @@ static NSDictionary<NSString *, NSString *> *sgJapanese(void) {
             @"Your audio presets": @"オーディオプリセット",
             @"Language": @"言語",
             @"System": @"システム",
+            @"English": @"英語",
             @"The language of these pages; System follows the phone": @"この画面の言語。システムは本体の設定に従います",
             @"Changes apply after you restart Spotify.": @"変更は Spotify を再起動すると反映されます。",
             // the words every page shares
@@ -223,6 +224,7 @@ static NSDictionary<NSString *, NSString *> *sgTurkish(void) {
             @"Spotify downloads": @"Spotify indirmeleri",
             @"Still to port": @"Uyarlanacaklar",
             @"System": @"Sistem",
+            @"English": @"İngilizce",
             @"Tap to view the latest release": @"En son sürümü görmek için dokun",
             @"The language of these pages; System follows the phone": @"Bu sayfaların dili; Sistem telefonu izler",
             @"The lock screen cannot open Spotify": @"Kilit ekranı Spotify'ı açamıyor",
@@ -248,11 +250,15 @@ NSString *SGLanguageCode(void) {
     return [preferred substringToIndex:2].lowercaseString;
 }
 
+static NSDictionary<NSString *, NSString *> *sgTable(NSString *code) {
+    if ([code isEqualToString:@"ja"]) return sgJapanese();
+    if ([code isEqualToString:@"tr"]) return sgTurkish();
+    return nil;
+}
+
 NSString *SGLocalized(NSString *english) {
     if (!english.length) return english;
-    NSString *code = SGLanguageCode();
-    NSDictionary *table = [code isEqualToString:@"ja"] ? sgJapanese() : [code isEqualToString:@"tr"] ? sgTurkish() : nil;
-    NSString *translated = table[english];
+    NSString *translated = sgTable(SGLanguageCode())[english];
     return translated.length ? translated : english;
 }
 
