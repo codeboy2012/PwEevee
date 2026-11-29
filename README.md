@@ -79,6 +79,9 @@ Feather, ESign or Xcode. Releases are unsigned by design; nothing here is signed
 2. Sign it with your sideloader and install it over Spotify.
 3. Open **Spotify → Settings → PwEevee settings**.
 
+If you would rather not build or sign anything yourself, a fork can produce the IPA for you in GitHub Actions —
+see [Build it yourself](#build-it-yourself).
+
 Never post a password, token, certificate or signing profile in a report.
 
 ## Build it yourself
@@ -99,8 +102,12 @@ make install     # build, sign with your certificate, push to the phone on USB
 link-routing and extension packaging checks, `make log` to stream the tweak's log lines, and `make trees` /
 `make session` to record view trees from a device.
 
-No Mac? Fork the repository and run **Build your own PwEevee IPA** (`.github/workflows/build-ipa.yml`):
-it takes a link to a decrypted IPA and hands back an unsigned IPA as an artifact.
+**No Mac of your own?** A fork can build it in the cloud. **Build your own PwEevee IPA**
+(`.github/workflows/build-ipa.yml`) runs on a macOS runner, asks for a link to a decrypted IPA, and leaves an
+unsigned IPA as a workflow artifact — or a `filebin.net` link if you choose that instead. `release` is the shipped
+build and `build` adds FLEX for inspecting screens. Everything it needs is in the repository — the EeveeSpotify and
+autoflex packages, the audio libraries, the icon set — so a fresh fork builds the same app this one does, with no
+secrets and no signing certificate of its own.
 
 ### The simulator harness
 
