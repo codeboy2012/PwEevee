@@ -14,8 +14,8 @@
       "name": "PwEevee",
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
-      "subtitle": "Stable — the finished releases",
-      "localizedDescription": "The finished builds, newest first: 3.1.6.1 is the icon system release, 93 icons in five groups with Chroma out of the package, and the three 3.1 builds before it are all on Spotify 9.1.90. Everything below 3.1 is the 2.x and 1.x history. These install as com.spotify.client, the same app as the other two cards here, so installing one replaces whatever PwEevee build was there.",
+      "subtitle": "Stable, nightly and alpha builds of the same app",
+      "localizedDescription": "The Spotify app PwEevee is built into, in every shape it has been published in. The version list is the history, newest first, each entry labelled with its channel: STABLE for a finished release, ALPHA for a prerelease, NIGHTLY for the rolling slot that has only been filled once. 3.5.7-alpha is the current build and 3.1.6.1 is the last stable one.\n\nTwo channels are worth knowing about before you download. The 3.5 alpha has the most in it and says so in its own version number; the nightly entry's only asset is the decrypted Spotify 9.1.88 IPA that build sat on, so it is a base rather than a finished mod. Everything installs as com.spotify.client and replaces whatever PwEevee or Spotify was there before.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -24,12 +24,20 @@
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/audio-effects.png",
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/sources.png"
       ],
-      "version": "3.1.6.1",
-      "versionDate": "2026-10-30",
-      "versionDescription": "STABLE — the last finished release: the icon system update, 93 icons in five groups, Chroma taken out of the package.",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.1.6.1/PwEevee-3.1.6.1.ipa",
-      "size": 144105749,
+      "version": "3.5.7-alpha",
+      "versionDate": "2026-11-29",
+      "versionDescription": "ALPHA — the current alpha and what version.txt says: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected.",
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.7-alpha/PwEevee-3.5.7-alpha.ipa",
+      "size": 272521208,
       "versions": [
+        {
+          "version": "3.5.7-alpha",
+          "date": "2026-11-29",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.7-alpha/PwEevee-3.5.7-alpha.ipa",
+          "size": 272521208,
+          "minOSVersion": "16.1",
+          "localizedDescription": "ALPHA — the current alpha and what version.txt says: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected."
+        },
         {
           "version": "3.1.6.1",
           "date": "2026-10-30",
@@ -55,6 +63,22 @@
           "localizedDescription": "STABLE — the first release built on Spotify 9.1.90."
         },
         {
+          "version": "2.2.0-pre",
+          "date": "2026-10-23",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.2.0-pre/PwEevee-0.22.0-alpha.2-unified-Spotify-9.1.90.ipa",
+          "size": 300634848,
+          "minOSVersion": "16.1",
+          "localizedDescription": "ALPHA — alpha 2 of 0.22.0, the first build made by the unified pipeline."
+        },
+        {
+          "version": "2.1.0-pre",
+          "date": "2026-10-10",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.1.0-pre/com.spotify.client_9.1.88_und3fined.ipa",
+          "size": 156251402,
+          "minOSVersion": "15.0",
+          "localizedDescription": "NIGHTLY — Nightly #1, the only nightly ever published, built on Spotify 9.1.88. Its IPA is the decrypted Spotify 9.1.88 the build sat on, not a finished mod — nothing newer exists in this channel."
+        },
+        {
           "version": "2.0.0",
           "date": "2026-10-06",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.0.0/EeveeSpotifyv7.0.0.ipa",
@@ -71,98 +95,6 @@
           "localizedDescription": "STABLE — the last of the 1.x line."
         },
         {
-          "version": "1.1.0",
-          "date": "2026-09-23",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.22.0/com.spotipw_0.22.0-fixed-bundle-id.ipa",
-          "size": 149045868,
-          "minOSVersion": "15.0",
-          "localizedDescription": "STABLE — 0.22.0 with a fixed bundle id, on Spotify 9.1.90."
-        },
-        {
-          "version": "1.0.0",
-          "date": "2026-09-22",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.21.1/com.spotipw_0.21.1.ipa",
-          "size": 149869951,
-          "minOSVersion": "15.0",
-          "localizedDescription": "STABLE — the first build published as PwEevee."
-        }
-      ],
-      "appPermissions": {
-        "entitlements": [],
-        "privacy": {}
-      }
-    },
-    {
-      "name": "PwEevee Nightly",
-      "bundleIdentifier": "com.spotify.client",
-      "developerName": "codeboy2012",
-      "subtitle": "Nightly — the rolling slot, filled once",
-      "localizedDescription": "The nightly channel: Nightly #1 of 10 October 2026, built on Spotify 9.1.88. Read this before installing — its only asset is the decrypted Spotify 9.1.88 IPA that build sat on, so it is a base rather than a finished mod. Nothing newer has been published here. Installs as com.spotify.client, like the other two cards.",
-      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
-      "tintColor": "#2B1A4D",
-      "category": "music",
-      "screenshots": [
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/settings.png",
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/audio-effects.png",
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/sources.png"
-      ],
-      "version": "2.1.0-pre",
-      "versionDate": "2026-10-10",
-      "versionDescription": "NIGHTLY — Nightly #1, the only nightly ever published, built on Spotify 9.1.88. Its IPA is the decrypted Spotify 9.1.88 the build sat on, not a finished mod — nothing newer exists in this channel.",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.1.0-pre/com.spotify.client_9.1.88_und3fined.ipa",
-      "size": 156251402,
-      "versions": [
-        {
-          "version": "2.1.0-pre",
-          "date": "2026-10-10",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.1.0-pre/com.spotify.client_9.1.88_und3fined.ipa",
-          "size": 156251402,
-          "minOSVersion": "15.0",
-          "localizedDescription": "NIGHTLY — Nightly #1, the only nightly ever published, built on Spotify 9.1.88. Its IPA is the decrypted Spotify 9.1.88 the build sat on, not a finished mod — nothing newer exists in this channel."
-        }
-      ],
-      "appPermissions": {
-        "entitlements": [],
-        "privacy": {}
-      }
-    },
-    {
-      "name": "PwEevee Alpha",
-      "bundleIdentifier": "com.spotify.client",
-      "developerName": "codeboy2012",
-      "subtitle": "Alpha — 3.5.7-alpha, the current build",
-      "localizedDescription": "The prereleases, newest first: 3.5.7-alpha is what version.txt says today — Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90 — and three earlier alphas sit below it, back to Alpha 1 in September. Features can be missing and bugs are expected. Installs as com.spotify.client, replacing the stable build if you have it.",
-      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
-      "tintColor": "#B31220",
-      "category": "music",
-      "screenshots": [
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/settings.png",
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/audio-effects.png",
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/sources.png"
-      ],
-      "version": "3.5.7-alpha",
-      "versionDate": "2026-11-29",
-      "versionDescription": "ALPHA — the current alpha and what version.txt says: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected.",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.7-alpha/PwEevee-3.5.7-alpha.ipa",
-      "size": 272521208,
-      "versions": [
-        {
-          "version": "3.5.7-alpha",
-          "date": "2026-11-29",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.7-alpha/PwEevee-3.5.7-alpha.ipa",
-          "size": 272521208,
-          "minOSVersion": "16.1",
-          "localizedDescription": "ALPHA — the current alpha and what version.txt says: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected."
-        },
-        {
-          "version": "2.2.0-pre",
-          "date": "2026-10-23",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.2.0-pre/PwEevee-0.22.0-alpha.2-unified-Spotify-9.1.90.ipa",
-          "size": 300634848,
-          "minOSVersion": "16.1",
-          "localizedDescription": "ALPHA — alpha 2 of 0.22.0, the first build made by the unified pipeline."
-        },
-        {
           "version": "1.2.5",
           "date": "2026-09-27",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.22.0-alpha.2/PwEevee-Alpha-2.ipa",
@@ -177,6 +109,22 @@
           "size": 154100896,
           "minOSVersion": "15.0",
           "localizedDescription": "ALPHA — alpha 1, the first prerelease."
+        },
+        {
+          "version": "1.1.0",
+          "date": "2026-09-23",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.22.0/com.spotipw_0.22.0-fixed-bundle-id.ipa",
+          "size": 149045868,
+          "minOSVersion": "15.0",
+          "localizedDescription": "STABLE — 0.22.0 with a fixed bundle id, on Spotify 9.1.90."
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-09-22",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.21.1/com.spotipw_0.21.1.ipa",
+          "size": 149869951,
+          "minOSVersion": "15.0",
+          "localizedDescription": "STABLE — the first build published as PwEevee."
         }
       ],
       "appPermissions": {
