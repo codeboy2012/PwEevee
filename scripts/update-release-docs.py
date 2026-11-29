@@ -82,6 +82,7 @@ CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
 CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
 SOURCE = ROOT / "source.json"
+INSTALLED_BUNDLE_ID = "com.spotify.client"
 VERSION_FILE = ROOT / "version.txt"
 ISO_MONTHS = {name: index for index, name in enumerate(MONTHS, 1)}
 
@@ -117,14 +118,14 @@ def iso_of(date):
 
 
 def source_facts():
-    """source.json's first app, and the first entry of each channel it labels."""
+    """source.json's first app, the first entry of each channel, and every app's declared bundle id."""
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     app = data["apps"][0]
     channels = {}
     for entry in app["versions"]:
         label = entry["localizedDescription"].split(" — ")[0].strip().upper()
         channels.setdefault(label, entry)
-    return app, channels
+    return app, channels, [listed.get("bundleIdentifier") for listed in data["apps"]]
 
 
 def channel_cards():
@@ -153,9 +154,18 @@ def source_problems(head_version, row_tag, head_date):
                         "them moved and the other did not")
 
     try:
-        app, channels = source_facts()
+        app, channels, listed_ids = source_facts()
     except (OSError, ValueError, KeyError, IndexError) as error:
         return problems + [f"source.json cannot be read: {error!r}"]
+
+    # The IPAs are built as com.spotify.client, full stop. A source that lists anything else makes the sideloader
+    # rename the bundle and then choke on the app extensions with "Mismatched bundle IDs" (IXErrorDomain 8), which
+    # is exactly what the invented com.spotify.client.alpha and .nightly entries did.
+    for listed in listed_ids:
+        if listed != INSTALLED_BUNDLE_ID:
+            problems.append(f"source.json lists an app as {listed!r}, but every IPA is built as "
+                            f"{INSTALLED_BUNDLE_ID!r} — a sideloader given another id renames the bundle and then "
+                            "fails on the app extensions")
 
     newest = app["versions"][0]
     if newest.get("version") != tree:
@@ -393,7 +403,7 @@ def update(tag, date_text, dry_run):
         return 3
 
     try:
-        app, _channels = source_facts()
+        app, _channels, _ids = source_facts()
     except (OSError, ValueError, KeyError, IndexError):
         pass
     else:
