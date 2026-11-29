@@ -53,8 +53,19 @@ def macho_files(root):
 def convert(path, magic, verbose):
     """Set PLATFORM_IOSSIMULATOR on one Mach-O. Returns "converted", "already" or "failed"."""
     if magic in FAT:
-        print("fat:     %s (left alone: thin the bundle first)" % path)
-        return "failed"
+        archs = run(["lipo", "-archs", path]).stdout.split()
+        if "arm64" not in archs:
+            print("failed:  %s (fat, and no arm64 slice: %s)" % (path, " ".join(archs)))
+            return "failed"
+        thinned = path + ".arm64"
+        result = run(["lipo", "-thin", "arm64", "-output", thinned, path])
+        if result.returncode != 0:
+            print("failed:  %s (lipo -thin: %s)" % (path, result.stderr.strip()))
+            return "failed"
+        os.chmod(thinned, os.stat(path).st_mode & 0o7777)
+        os.replace(thinned, path)
+        print("thin:    %s (%s -> arm64)" % (path, " ".join(archs)))
+        magic = THIN64[0]
 
     shown = run(["vtool", "-show-build", path])
     match = SHOW.search(shown.stdout)

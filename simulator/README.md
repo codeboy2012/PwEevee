@@ -115,33 +115,45 @@ the audio keys come from a DRM path a Simulator does not provide. That last part
 not been reported on 9.1.90 or anywhere else.
 
 If the goal is to see stock Spotify on a Mac, the shorter road is sideloading the iPadOS app on an Apple Silicon Mac,
-which is what EeveeSpotify's FAQ suggests, rather than a Simulator. If the goal is to develop PwEevee without a
-jailbreak, `simforge launch --dylib` is the alternative to this harness — on an Apple Silicon Mac, from a decrypted
-IPA, and without any of the stubbing below.
+which is what EeveeSpotify's FAQ suggests, rather than a Simulator. Getting the app running in a Simulator is only
+half of what this project would need of it, though: PwEevee hooks through Orion's substrate backend, and the next
+section is about why that does not carry over. The harness stays the way to see the pages.
 
 ## Getting the real app in, on an Apple Silicon Mac
 
-`run-in-sim.sh` and `patch-for-sim.py` go that other way, ready for the day an arm64 Mac is in reach. Neither touches
-the IPA or the dylib — it copies the bundle, works there, and installs the copy.
+`run-in-sim.sh` and `patch-for-sim.py` go that other way, ready for the day an arm64 Mac is in reach. Neither
+modifies the IPA or the dylib: the bundle is extracted to a temporary copy and everything happens there.
 
-    simulator/run-in-sim.sh                          # stock Spotify, first iPhone
-    simulator/run-in-sim.sh -d build/PwEevee.dylib    # with the tweak injected
-    simulator/run-in-sim.sh -s "iPhone 17 Pro" -k -n  # pick a device, keep the bundle, don't launch
+    simulator/run-in-sim.sh -c -i PwEevee-3.5.7-alpha.ipa   # convert only; works on any Mac
+    simulator/run-in-sim.sh -i PwEevee-3.5.7-alpha.ipa      # convert, install, launch
+    simulator/run-in-sim.sh -i ipa/9.1.90-base.ipa          # the stock app, no tweak in it
 
-`patch-for-sim.py` walks the bundle and, for every Mach-O that has an `LC_BUILD_VERSION`, runs
-`vtool -set-build-version iossim <minos> <sdk> -replace`; marks each `Info.plist` as a Simulator build
+`patch-for-sim.py` walks the bundle and, for every Mach-O, thins a fat binary to its arm64 slice with `lipo -thin`
+and then runs `vtool -set-build-version iossim <minos> <sdk> -replace`; marks each `Info.plist` as a Simulator build
 (`CFBundleSupportedPlatforms`, `DTPlatformName`, `DTSDKName`), because InstallCoordination otherwise refuses the
-bundle with "Needs to Be Updated"; then ad-hoc signs the binaries and the bundles, deepest first. On
-`9.1.90-base.ipa` that is 12 binaries and 23 plists, with one skip: `CydiaSubstrate` carries only the legacy
-`LC_VERSION_MIN_IPHONEOS`, which vtool cannot re-mark ("version min unsupported for platform: iossim"), so it stays a
-device binary. Nothing in the app's own load commands needs it, but a Logos tweak might — if injected hooks fail to
-install, that is the first thing to look at.
+bundle with "Needs to Be Updated"; and ad-hoc signs the binaries and bundles, deepest first.
 
-Checked on this Intel Mac, because that part is testable here: the conversion, the plists and the ad-hoc signature
-all verify, and `simctl install` stops at `Failed to find matching arch for input file: … /Spotify`
-(IXUserPresentableErrorDomain, code 4) — the architecture check, not the conversion, since an arm64-only binary
-cannot install into an x86_64 Simulator. On an Apple Silicon Mac that check has nothing to refuse. Whether Spotify
-then gets past login, and whether playback works at all, is still unverified by anyone this README can point to.
+On the released `PwEevee-3.5.7-alpha.ipa`: **16 binaries converted** (one of them a fat framework thinned to arm64
+first), **1 skipped, 0 failed**, and the app's signature verifies. The skip is `CydiaSubstrate`, which carries only
+the legacy `LC_VERSION_MIN_IPHONEOS` — vtool cannot re-mark that ("version min unsupported for platform: iossim"), so
+it stays a device binary. On the stock `9.1.90-base.ipa` it is 12 converted and the same one skipped.
+
+### The tweak still will not hook in there
+
+`EeveeSpotify.dylib` converts cleanly — 1 converted, 0 failed, `platform IOSSIMULATOR`, signature valid — but
+converting it is not the same as it working. Its hooks are set up through `Orion.Backends.Substrate`, and
+`Orion.framework` links `CydiaSubstrate.framework/CydiaSubstrate` (weakly). That is the one binary in the bundle that
+cannot be converted, so in a Simulator the dylib would load and find no hooking backend behind it: no Spotify method
+would be patched. Injection buys a loaded dylib there, not a working mod.
+
+That is also why `-d` refuses a loose dylib against the stock IPA, which carries neither `Orion.framework` nor
+`EeveeSwiftProtobuf.framework`: it names the missing `@rpath` dependencies and points at a built IPA, whose
+`Frameworks/` already has them.
+
+Checked here, on the Intel Mac — because it is the part that can be: conversion, thinning, plists and the ad-hoc
+signature all verify, and `simctl install` stops at `Failed to find matching arch for input file: … /Spotify`
+(IXUserPresentableErrorDomain, code 4), which is the architecture check and not the conversion. What happens on an
+Apple Silicon Mac once that check passes is untested.
 
 ## What it looks like
 

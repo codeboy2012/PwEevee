@@ -6,9 +6,13 @@
 # Needs a decrypted IPA — this does not decrypt anything. See the README section "Could the real Spotify run in
 # the Simulator?" for what to expect once it launches.
 #
-#   simulator/run-in-sim.sh                          # stock Spotify in the first iPhone
-#   simulator/run-in-sim.sh -d .theos/obj/PwEevee.dylib   # with the tweak injected
-#   simulator/run-in-sim.sh -s "iPhone 17 Pro" -k    # pick a device, keep the converted bundle
+#   simulator/run-in-sim.sh                                  # stock Spotify in the first iPhone
+#   simulator/run-in-sim.sh -i PwEevee-3.5.7-alpha.ipa       # the build that already has the tweak in it
+#   simulator/run-in-sim.sh -d build/PwEevee.dylib           # inject a loose dylib instead
+#   simulator/run-in-sim.sh -s "iPhone 17 Pro" -k -c         # pick a device, keep the bundle, convert only
+#
+# -d expects the app to carry the dylib's own @rpath dependencies (Orion, EeveeSwiftProtobuf); the stock IPA does
+# not, so prefer -i with a built IPA. -c stops after conversion, which is harmless on any Mac.
 #
 # The converted bundle is a copy; neither the IPA nor the dylib is touched.
 
@@ -23,6 +27,7 @@ DEVICE=""
 DYLIB=""
 KEEP=""
 LAUNCH=1
+CONVERT_ONLY=""
 
 usage() {
     awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
@@ -31,7 +36,7 @@ usage() {
 
 die() { printf 'run-in-sim: %s\n' "$*" >&2; exit 1; }
 
-while getopts ":i:b:s:d:knh" opt; do
+while getopts ":i:b:s:d:knch" opt; do
     case "$opt" in
         i) IPA="$OPTARG" ;;
         b) BUNDLE_ID="$OPTARG" ;;
@@ -39,14 +44,13 @@ while getopts ":i:b:s:d:knh" opt; do
         d) DYLIB="$OPTARG" ;;
         k) KEEP=1 ;;
         n) LAUNCH=0 ;;
+        c) CONVERT_ONLY=1 ;;
         h) usage 0 ;;
         :) die "-$OPTARG needs a value" ;;
         \?) die "unknown option -$OPTARG (try -h)" ;;
     esac
 done
 
-[ "$(uname -m)" = "arm64" ] || die "this needs an Apple Silicon Mac: the converted app stays arm64 and the Simulator
-  on this Intel Mac is x86_64, so it cannot execute it. The harness in this folder is the way in here."
 command -v xcrun >/dev/null 2>&1 || die "no Xcode command line tools: xcode-select --install"
 xcrun -f simctl >/dev/null 2>&1 || die "simctl not found; is Xcode installed?"
 command -v vtool >/dev/null 2>&1 || die "vtool not found; it ships with Xcode"
@@ -71,11 +75,39 @@ echo "== converting it for the Simulator"
 python3 "$HERE/patch-for-sim.py" "$APP" || die "conversion failed, see the lines above"
 
 if [ -n "$DYLIB" ]; then
-    echo "== converting $DYLIB"
-    python3 "$HERE/patch-for-sim.py" "$DYLIB" || die "could not convert the dylib"
-    cp "$DYLIB" "$APP/$(basename "$DYLIB")"
+    DYLIB_COPY="$WORK/$(basename "$DYLIB")"
+    cp "$DYLIB" "$DYLIB_COPY"
+    echo "== converting $DYLIB (on a copy)"
+    python3 "$HERE/patch-for-sim.py" "$DYLIB_COPY" || die "could not convert the dylib"
+
+    # @rpath dependencies have to already be in the app: the tweak wants Orion and EeveeSwiftProtobuf, which the
+    # stock IPA does not carry. Starting from a built IPA avoids the question entirely.
+    missing=""
+    for dep in $(otool -L "$DYLIB_COPY" | awk '$1 ~ /^@rpath/ {print $1}' | sed 's|^@rpath/||'); do
+        case "$dep" in
+            "$(basename "$DYLIB")"|libswift*) continue ;;   # its own install name, and the runtime's Swift libs
+        esac
+        [ -e "$APP/Frameworks/$dep" ] || missing="$missing $dep"
+    done
+    if [ -n "$missing" ]; then
+        die "this app has none of:$missing
+  The dylib needs those at @rpath. Start from a built IPA instead — simulator/run-in-sim.sh -i <PwEevee.ipa> — which
+  already carries them (and the tweak), or copy them into $APP/Frameworks yourself."
+    fi
+
+    cp "$DYLIB_COPY" "$APP/$(basename "$DYLIB")"
     codesign -f -s - "$APP" >/dev/null 2>&1 || die "re-signing the bundle failed"
 fi
+
+if [ -n "$CONVERT_ONLY" ]; then
+    echo "== converted only: $APP"
+    [ -n "$KEEP" ] || echo "   (pass -k to keep the working copy)"
+    exit 0
+fi
+
+[ "$(uname -m)" = "arm64" ] || die "this needs an Apple Silicon Mac: the converted app stays arm64 and the Simulator
+  on this Intel Mac is x86_64, so it cannot execute it. -c stops after conversion, which does work here; the
+  harness in this folder is the way to see the pages on an Intel Mac."
 
 if [ -z "$DEVICE" ]; then
     UDID="$(xcrun simctl list devices available | awk -F'[()]' '/iPhone/ {print $2; exit}')"
