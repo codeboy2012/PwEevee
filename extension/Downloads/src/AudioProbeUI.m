@@ -425,6 +425,10 @@ static NSDictionary *SAPCompleteDiagnosticSnapshot(NSDictionary *native) {
 
 __attribute__((constructor)) static void SAPLoad(void) {
     @autoreleasepool {
+        // EeveeSpotify 7.5.0's HCUS bootstrap rewrite waits forever on Spotify 9.1.90 and holds
+        // the launch screen. Claim its one-time flag first; premium, ad blocking and its other
+        // response rewrites stay on.
+        [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"eeveeHasPatchedBootstrap"];
         SAPDiagnosticsInitialize();
         if(SAPDiagnosticsEnabled()){SAPPlayerTraceSetActive(YES);SAPNativeErrorLogSetActive(YES);}
         [NSNotificationCenter.defaultCenter addObserverForName:SAPDiagnosticsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note){

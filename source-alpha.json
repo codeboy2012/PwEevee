@@ -35,13 +35,13 @@
       "versionDate": "2026-11-29",
       "versionDescription": "Japanese and Turkish for the mod's own screens, and a package of this build's own pieces.",
       "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
-      "size": 268322290,
+      "size": 268329648,
       "versions": [
         {
           "version": "3.5.8-alpha",
           "date": "2026-11-29",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
-          "size": 268322290,
+          "size": 268329648,
           "minOSVersion": "16.1",
           "localizedDescription": "ALPHA — the current build and what version.txt says: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. The package holds nothing of another build. Features can be missing and bugs are expected."
         },
