@@ -20,9 +20,16 @@
       "tintColor": "#1DB954",
       "category": "music",
       "screenshots": [
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/settings.png",
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/audio-effects.png",
-        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/sources.png"
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/01-root.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/02-app-icon.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/03-appearance.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/04-player.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/05-lyrics.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/06-audio-effects.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/07-presets.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/08-premium-and-ads.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/09-labs.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/10-downloads.png"
       ],
       "version": "3.1.6.1",
       "versionDate": "2026-10-30",
