@@ -119,6 +119,30 @@ which is what EeveeSpotify's FAQ suggests, rather than a Simulator. If the goal 
 jailbreak, `simforge launch --dylib` is the alternative to this harness — on an Apple Silicon Mac, from a decrypted
 IPA, and without any of the stubbing below.
 
+## Getting the real app in, on an Apple Silicon Mac
+
+`run-in-sim.sh` and `patch-for-sim.py` go that other way, ready for the day an arm64 Mac is in reach. Neither touches
+the IPA or the dylib — it copies the bundle, works there, and installs the copy.
+
+    simulator/run-in-sim.sh                          # stock Spotify, first iPhone
+    simulator/run-in-sim.sh -d build/PwEevee.dylib    # with the tweak injected
+    simulator/run-in-sim.sh -s "iPhone 17 Pro" -k -n  # pick a device, keep the bundle, don't launch
+
+`patch-for-sim.py` walks the bundle and, for every Mach-O that has an `LC_BUILD_VERSION`, runs
+`vtool -set-build-version iossim <minos> <sdk> -replace`; marks each `Info.plist` as a Simulator build
+(`CFBundleSupportedPlatforms`, `DTPlatformName`, `DTSDKName`), because InstallCoordination otherwise refuses the
+bundle with "Needs to Be Updated"; then ad-hoc signs the binaries and the bundles, deepest first. On
+`9.1.90-base.ipa` that is 12 binaries and 23 plists, with one skip: `CydiaSubstrate` carries only the legacy
+`LC_VERSION_MIN_IPHONEOS`, which vtool cannot re-mark ("version min unsupported for platform: iossim"), so it stays a
+device binary. Nothing in the app's own load commands needs it, but a Logos tweak might — if injected hooks fail to
+install, that is the first thing to look at.
+
+Checked on this Intel Mac, because that part is testable here: the conversion, the plists and the ad-hoc signature
+all verify, and `simctl install` stops at `Failed to find matching arch for input file: … /Spotify`
+(IXUserPresentableErrorDomain, code 4) — the architecture check, not the conversion, since an arm64-only binary
+cannot install into an x86_64 Simulator. On an Apple Silicon Mac that check has nothing to refuse. Whether Spotify
+then gets past login, and whether playback works at all, is still unverified by anyone this README can point to.
+
 ## What it looks like
 
 Both pages, from an iPhone 17 Pro on iOS 26.3:
@@ -143,6 +167,9 @@ Both pages, from an iPhone 17 Pro on iOS 26.3:
 
 `make-xcodeproj.py` writes the project: the file lists at its top are the truth, so adding a source is a one-line
 edit and a re-run rather than a hand-edited `project.pbxproj`.
+
+`patch-for-sim.py` and `run-in-sim.sh` are the reverse: they put the real Spotify app in a Simulator, on an Apple
+Silicon Mac — see [Getting the real app in](#getting-the-real-app-in-on-an-apple-silicon-mac).
 
     cd simulator && python3 make-xcodeproj.py
 
