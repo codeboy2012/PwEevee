@@ -105,6 +105,19 @@ Feather, ESign or Xcode. Releases are unsigned by design; nothing here is signed
 2. Sign it with your sideloader and install it over Spotify.
 3. Open **Spotify → Settings → PwEevee settings**.
 
+### Sources
+
+Each channel has a source of its own. A sideloader installs the newest entry of a source and cannot install an
+older version, so picking a channel means adding its source:
+
+| Channel | Source |
+| --- | --- |
+| Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source.json` |
+| Alpha | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-alpha.json` |
+| Nightly | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-nightly.json` |
+
+All three install as `com.spotify.client`, so switching channels replaces the app rather than stacking beside it.
+
 If you would rather not build or sign anything yourself, a fork can produce the IPA for you in GitHub Actions —
 see [Build it yourself](#build-it-yourself).
 

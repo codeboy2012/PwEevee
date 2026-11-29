@@ -1,0 +1,49 @@
+{
+  "name": "PwEevee Nightly",
+  "identifier": "com.codeboy2012.source.nightly",
+  "subtitle": "The rolling slot, filled once",
+  "description": "PwEevee's rolling slot, which has been used exactly once. Its only entry is 2.1.0-pre, and that entry's IPA is the decrypted Spotify 9.1.88 the nightly build sat on rather than a finished mod — nothing newer exists in this channel. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
+  "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
+  "tintColor": "#1DB954",
+  "featuredApps": [
+    "com.spotify.client"
+  ],
+  "apps": [
+    {
+      "name": "PwEevee Nightly",
+      "bundleIdentifier": "com.spotify.client",
+      "developerName": "codeboy2012",
+      "subtitle": "The one nightly",
+      "localizedDescription": "Nightly #1, the only nightly ever published: the decrypted Spotify 9.1.88 its build sat on, rather than a finished mod. Treat it as a base, not as an install of PwEevee. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
+      "tintColor": "#1DB954",
+      "category": "music",
+      "screenshots": [
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/settings.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/audio-effects.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/sources.png"
+      ],
+      "version": "2.1.0-pre",
+      "versionDate": "2026-10-10",
+      "versionDescription": "NIGHTLY — Nightly #1, the only nightly ever published, built on Spotify 9.1.88. Its IPA is the decrypted Spotify 9.1.88 the build sat on, not a finished mod — nothing newer exists in this channel.",
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.1.0-pre/com.spotify.client_9.1.88_und3fined.ipa",
+      "size": 156251402,
+      "versions": [
+        {
+          "version": "2.1.0-pre",
+          "date": "2026-10-10",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.1.0-pre/com.spotify.client_9.1.88_und3fined.ipa",
+          "size": 156251402,
+          "minOSVersion": "15.0",
+          "localizedDescription": "NIGHTLY — Nightly #1, the only nightly ever published, built on Spotify 9.1.88. Its IPA is the decrypted Spotify 9.1.88 the build sat on, not a finished mod — nothing newer exists in this channel."
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

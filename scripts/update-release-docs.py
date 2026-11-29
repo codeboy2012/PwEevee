@@ -14,8 +14,10 @@ looks like from here, and it is the difference between a green run that means so
 script finished. Beside the three docs above it checks:
 
   version.txt          the tree's version, which has to be the release the docs name
-  source.json          its newest entry: version, date and the tag inside downloadURL, plus the app-level fields
-                       that mirror it, and the newest-first order AltStore reads to pick the latest release
+  source.json          one of the three channel sources (source.json stable, source-alpha.json, source-nightly.json):
+                       each one's newest entry — version, date and the tag inside downloadURL — plus the app-level
+                       fields that mirror it, the newest-first order AltStore reads to pick a latest release, and
+                       an identifier of its own so a sideloader keeps the three apart
   landing/index.html   the three channel cards: Alpha against version.txt, Stable and Nightly against the newest
                        build of that channel in source.json
 
@@ -81,7 +83,7 @@ LANDING_CHANNEL = re.compile(
 CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
 CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
-SOURCE = ROOT / "source.json"
+SOURCES = (ROOT / "source.json", ROOT / "source-alpha.json", ROOT / "source-nightly.json")
 INSTALLED_BUNDLE_ID = "com.spotify.client"
 VERSION_FILE = ROOT / "version.txt"
 ISO_MONTHS = {name: index for index, name in enumerate(MONTHS, 1)}
@@ -118,15 +120,19 @@ def iso_of(date):
 
 
 def source_facts():
-    """source.json's apps, the newest entry of each channel, every declared bundle id, and every version."""
-    data = json.loads(SOURCE.read_text(encoding="utf-8"))
-    apps = data["apps"]
-    every = [entry for app in apps for entry in app["versions"]]
+    """Every channel source's apps, the newest entry of each channel, the declared bundle ids, every version and
+    every source identifier."""
+    apps, every, identifiers = [], [], []
+    for path in SOURCES:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        identifiers.append(data.get("identifier"))
+        apps.extend(data["apps"])
+        every.extend(entry for app in data["apps"] for entry in app["versions"])
     channels = {}
     for entry in sorted(every, key=lambda entry: entry.get("date", ""), reverse=True):
         label = entry["localizedDescription"].split(" — ")[0].strip().upper()
         channels.setdefault(label, entry)
-    return apps, channels, [app.get("bundleIdentifier") for app in apps], every
+    return apps, channels, [app.get("bundleIdentifier") for app in apps], every, identifiers
 
 
 def channel_cards():
@@ -155,47 +161,54 @@ def source_problems(head_version, row_tag, head_date):
                         "them moved and the other did not")
 
     try:
-        apps, channels, listed_ids, every = source_facts()
+        apps, channels, listed_ids, every, identifiers = source_facts()
     except (OSError, ValueError, KeyError, IndexError) as error:
-        return problems + [f"source.json cannot be read: {error!r}"]
+        return problems + [f"a channel source cannot be read: {error!r}"]
+
+    # Three files, three identifiers: a sideloader that sees one identifier twice cannot keep the channels apart.
+    duplicates = sorted({name for name in identifiers if name and identifiers.count(name) > 1})
+    if duplicates:
+        problems.append(f"two channel sources share the identifier(s) {duplicates}")
+    if any(not name for name in identifiers):
+        problems.append("a channel source has no identifier")
 
     # The IPAs are built as com.spotify.client, full stop. A source that lists anything else makes the sideloader
     # rename the bundle and then choke on the app extensions with "Mismatched bundle IDs" (IXErrorDomain 8), which
     # is exactly what the invented com.spotify.client.alpha and .nightly entries did.
     for listed in listed_ids:
         if listed != INSTALLED_BUNDLE_ID:
-            problems.append(f"source.json lists an app as {listed!r}, but every IPA is built as "
+            problems.append(f"a channel source lists an app as {listed!r}, but every IPA is built as "
                             f"{INSTALLED_BUNDLE_ID!r} — a sideloader given another id renames the bundle and then "
                             "fails on the app extensions")
 
     if not every:
-        return problems + ["source.json lists no versions at all"]
+        return problems + ["no channel source lists a version at all"]
     newest = max(every, key=lambda entry: entry.get("date", ""))
     if newest.get("version") != tree:
-        problems.append(f"source.json's newest version is {newest.get('version')!r}, version.txt says {tree!r}")
+        problems.append(f"the sources' newest version is {newest.get('version')!r}, version.txt says {tree!r}")
     if head_date:
         expected = iso_of(head_date)
         if newest.get("date") != expected:
-            problems.append(f"source.json's newest entry is dated {newest.get('date')}, the release was {expected}")
+            problems.append(f"the sources' newest entry is dated {newest.get('date')}, the release was {expected}")
         if row_tag and f"/download/{row_tag}/" not in newest.get("downloadURL", ""):
-            problems.append(f"source.json's newest downloadURL does not point at {row_tag}")
+            problems.append(f"the sources' newest downloadURL does not point at {row_tag}")
 
     # Each of the three cards is its own app entry, so each one has to stay internally consistent.
     for app in apps:
         own = app["versions"]
         if not own:
-            problems.append(f"source.json's {app.get('name')!r} lists no versions")
+            problems.append(f"the {app.get('name')!r} entry in a channel source lists no versions")
             continue
         top = own[0]
         mirrored = (("version", top.get("version")), ("versionDate", top.get("date")),
                     ("downloadURL", top.get("downloadURL")), ("size", top.get("size")))
         for key, want in mirrored:
             if app.get(key) != want:
-                problems.append(f"source.json's {app.get('name')!r} app-level {key} is {app.get(key)!r}, its newest "
+                problems.append(f"the {app.get('name')!r} entry's app-level {key} is {app.get(key)!r}, its newest "
                                 f"entry says {want!r}")
         dates = [entry.get("date", "") for entry in own]
         if dates != sorted(dates, reverse=True):
-            problems.append(f"source.json's {app.get('name')!r} versions are not newest-first, so AltStore would "
+            problems.append(f"the {app.get('name')!r} entry's versions are not newest-first, so AltStore would "
                             "read a stale one as latest")
 
     cards = channel_cards()

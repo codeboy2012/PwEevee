@@ -23,7 +23,7 @@ on:
       - README.md
       - CHANGELOG.md
       - landing/index.html
-      - source.json
+      - source*.json
       - version.txt
       - scripts/update-release-docs.py
   workflow_dispatch:
