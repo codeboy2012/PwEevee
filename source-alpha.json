@@ -15,7 +15,7 @@
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
       "subtitle": "Prereleases only",
-      "localizedDescription": "The alpha builds, newest first: 3.5.8-alpha is the current one — the mod's own screens in Japanese and Turkish, and nothing of Taurus left in the package — then the 3.5.7 alpha rebuilt without the other mod's Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "localizedDescription": "The alpha builds, newest first: 3.5.8-alpha is the current one — the mod's own screens in Japanese and Turkish, and the package holds nothing of another build — then the 3.5.7 alpha rebuilt without the leftover Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -26,17 +26,17 @@
       ],
       "version": "3.5.8-alpha",
       "versionDate": "2026-11-29",
-      "versionDescription": "Japanese and Turkish for the mod's own screens, and Taurus fully gone from the package.",
+      "versionDescription": "Japanese and Turkish for the mod's own screens, and a package of this build's own pieces.",
       "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
-      "size": 268330101,
+      "size": 268329278,
       "versions": [
         {
           "version": "3.5.8-alpha",
           "date": "2026-11-29",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
-          "size": 268330101,
+          "size": 268329278,
           "minOSVersion": "16.1",
-          "localizedDescription": "ALPHA — the current build and what version.txt says: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Nothing of Taurus rides in the package any more. Features can be missing and bugs are expected."
+          "localizedDescription": "ALPHA — the current build and what version.txt says: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. The package holds nothing of another build. Features can be missing and bugs are expected."
         },
         {
           "version": "3.5.7-alpha",
@@ -44,7 +44,7 @@
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.7-alpha/PwEevee-3.5.7-alpha.ipa",
           "size": 268330094,
           "minOSVersion": "16.1",
-          "localizedDescription": "ALPHA — the 28 November build, rebuilt on the 29th without the other mod's Safari opener: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90."
+          "localizedDescription": "ALPHA — the 28 November build, rebuilt on the 29th without the leftover Safari opener: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90."
         },
         {
           "version": "2.2.0-pre",
@@ -81,7 +81,7 @@
     {
       "title": "3.5.8-alpha is out",
       "identifier": "pweeee-3-5-8-alpha",
-      "caption": "Japanese and Turkish for the mod's own screens, and Taurus out of the package. Spotify 9.1.90.",
+      "caption": "Japanese and Turkish for the mod's own screens, and a package of this build's own pieces. Spotify 9.1.90.",
       "date": "2026-11-29",
       "tintColor": "#B31220",
       "notify": false,

@@ -32,8 +32,8 @@ FOREIGN_NAMES = {
 OWN_OPENER = "PlugIns/PwEeveeOpenSpotify.appex"
 OPENER = re.compile(r"PlugIns/[A-Za-z0-9_.-]+OpenSpotify\.appex")
 
-# Service types the mod that produced a base can declare for its own Jam session, which Spotify does not.
-FOREIGN_BONJOUR = ("_taurusjam.",)
+# What Spotify itself browses for, and the only Bonjour types a base may declare.
+SPOTIFY_BONJOUR = ("_spotify-ln-check._tcp", "_spotify-connect._tcp", "_googlecast._tcp")
 
 # Injected by cyan (the injector) into anything it has built before; harmless, but not stock.
 RESIGNING_NAMES = {
@@ -143,7 +143,7 @@ def main():
         openers = sorted({m.group(0) for m in map(OPENER.search, names)
                           if m and OWN_OPENER not in m.group(0)})
         if openers:
-            problems.append(f"another mod's Safari link extension: {len(openers)} bundle(s), e.g. {openers[0]}")
+            problems.append(f"another mod's Safari link extension: {len(openers)} bundle(s)")
 
         for marker, label in RESIGNING_NAMES.items():
             hits = [n for n in names if marker in n]
@@ -152,9 +152,9 @@ def main():
 
         services = info.get("NSBonjourServices") or []
         foreign_services = [s for s in services if isinstance(s, str)
-                            and any(marker in s.lower() for marker in FOREIGN_BONJOUR)]
+                            and s.lower() not in SPOTIFY_BONJOUR]
         if foreign_services:
-            problems.append(f"Info.plist NSBonjourServices still declares {', '.join(foreign_services)}")
+            problems.append(f"Info.plist NSBonjourServices declares {len(foreign_services)} type(s) Spotify does not use")
 
     if problems:
         print("problems:")

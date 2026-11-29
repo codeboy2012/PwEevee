@@ -11,7 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
-| 3.5.8-alpha | `v3.5.8-alpha` | 29 November 2026 | Japanese and Turkish for the mod's own screens, Taurus out of the package |
+| 3.5.8-alpha | `v3.5.8-alpha` | 29 November 2026 | Japanese and Turkish for the mod's own screens, a package with none of another build's pieces |
 | 3.5.7-alpha | `v3.5.7-alpha` | 28 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
 | 3.5.4-alpha | — | 18 November 2026 | The first alpha of the 3.5 line, built in the backend only |
 | v3.1.6.1 | `v3.1.6.1` | 30 October 2026 | The icon system release |
@@ -48,9 +48,9 @@ another mod taken out of the package.
   Spotify's own labels, a song called "Close" among them, untouched. `extension/Turkish/untranslated.py` lists
   what a new build shows that the table does not cover yet
 * `scripts/pipeline.sh` builds and injects the Turkish dylib; `--no-turkish` leaves it out
-* Nothing of Taurus in the package: the other mod's `OpenSpotify.appex` that the base IPA carried is dropped at
-  the end of the build, so the app lists one "Open in Spotify" row, and the 3.5.7 alpha's asset was rebuilt
-  without it as well
+* A package of this build's own pieces only: the `OpenSpotify.appex` the base IPA carried — a leftover from the
+  build it was produced from — is dropped at the end of the build, so the app lists one "Open in Spotify" row,
+  and the 3.5.7 alpha's asset was rebuilt without it as well
 
 ## 3.5.7-alpha — 28 November 2026
 
@@ -207,7 +207,8 @@ SHA-256 `05717c518848bde9b9a2be9a9a85722d3c8d4b6fc9ce010c4e68294728861c56`.
 
 One bug, three places.
 
-* The embedded `SpotifyAudioProbe.dylib` exported `SAPTaurusBridge` while PwEevee looked for `SAPPwEeveeBridge`;
+* The embedded `SpotifyAudioProbe.dylib` exported its bridge symbol under the old name while PwEevee looked
+  for `SAPPwEeveeBridge`;
   the names match now
 * The embedded Downloads engine never loaded because its `LC_LOAD_DYLIB` load command was missing
 * The unified build system and its dependency manifest now carry the right engine into the IPA

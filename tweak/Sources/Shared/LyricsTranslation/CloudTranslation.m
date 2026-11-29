@@ -12,8 +12,7 @@
 typedef NS_ENUM(NSInteger, SGCloudStyle) { SGCloudOpenAI, SGCloudAnthropic, SGCloudGoogle };
 
 static NSDictionary *geminiProvider(void) {
-    return @{@"name": @"Gemini", @"slug": @"gemini", @"style": @(SGCloudGoogle), @"service": @"PwEevee.Gemini",
-             @"legacy": @"Taurus.Gemini", @"model": @"gemini-flash-latest",
+    return @{@"name": @"Gemini", @"slug": @"gemini", @"style": @(SGCloudGoogle), @"service": @"PwEevee.Gemini", @"model": @"gemini-flash-latest",
              @"url": @"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent"};
 }
 
@@ -127,16 +126,8 @@ static void storeKey(NSString *service, NSString *key) {
 static NSString *storedKey(void) {
     NSDictionary *entry = provider();
     NSString *service = keyService(entry);
-    NSString *key = keyInService(service);
-    if (key) return key;
-    // A key kept by a build from before the rename lives under the old service name.
-    NSString *legacy = entry[@"legacy"];
-    if (!legacy) return nil;
-    key = keyInService(legacy);
-    if (!key) return nil;
-    storeKey(service, key);
-    SecItemDelete((__bridge CFDictionaryRef)keyQuery(legacy));
-    return key;
+    (void)entry;
+    return keyInService(service);
 }
 
 BOOL SGCloudHasKey(void) {

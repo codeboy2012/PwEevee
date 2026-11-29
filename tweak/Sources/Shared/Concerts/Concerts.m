@@ -1,13 +1,8 @@
 // Upcoming concerts, with no account and no key: the artist is found on Songkick's public search page (its slug
-// must be this very name), then the events are read from the structured data of its calendar page. If Songkick
-// does not answer at all, Bandsintown's events endpoint is tried, which only answers for app ids it approved.
+// must be this very name), then the events are read from the structured data of its calendar page.
 #import "Core/SGCore.h"
 #import "Concerts.h"
 
-static NSString *const kBase = @"https://rest.bandsintown.com/artists/";
-// Bandsintown answers only for app ids it approved, and this one is registered under the project's
-// earlier name, so it is left alone: changing it would stop the fallback from answering.
-static NSString *const kAppID = @"taurus-spotify-mod";
 static NSString *const kAgent = @"PwEevee/" SG_VERSION " (Spotify for iOS, upcoming concerts)";
 static const NSTimeInterval kKept = 6 * 3600, kPastGrace = 6 * 3600, kRefusedWait = 600;
 
@@ -51,32 +46,6 @@ static NSDate *venueClock(NSString *text, BOOL *hasTime) {
     return date;
 }
 
-static SGConcert *concertFrom(NSDictionary *event) {
-    if (![event isKindOfClass:NSDictionary.class]) return nil;
-    BOOL hasTime = NO;
-    NSDate *date = venueClock(stringIn(event, @"starts_at") ?: stringIn(event, @"datetime"), &hasTime);
-    if (!date) return nil;
-    NSDictionary *venue = dictIn(event, @"venue");
-    SGConcert *concert = [SGConcert new];
-    id identifier = event[@"id"];
-    concert.identifier = [identifier respondsToSelector:@selector(stringValue)] ? [identifier stringValue] : identifier;
-    concert.title = stringIn(event, @"title");
-    concert.venue = stringIn(venue, @"name");
-    concert.city = stringIn(venue, @"city");
-    concert.country = stringIn(venue, @"country");
-    concert.date = date;
-    concert.zone = [NSTimeZone timeZoneForSecondsFromGMT:0];
-    concert.hasTime = hasTime;
-    // Tickets when there is an offer, else the event's own page.
-    NSString *link = nil;
-    for (id offer in [event[@"offers"] isKindOfClass:NSArray.class] ? event[@"offers"] : @[]) {
-        link = stringIn(offer, @"url");
-        if (link) break;
-    }
-    concert.ticketURL = link ?: stringIn(event, @"url");
-    return concert;
-}
-
 #pragma mark - state and requests
 
 static NSMutableDictionary<NSString *, NSDictionary *> *sg_kept;            // key -> @{at, list}
@@ -85,24 +54,6 @@ static NSTimeInterval sg_refusedUntil;
 
 static NSTimeInterval uptime(void) {
     return NSProcessInfo.processInfo.systemUptime;
-}
-
-static void getJSON(NSString *name, NSString *path, void (^done)(id root, NSInteger status)) {
-    // A slash or a question mark in a name has its own spelling in the path.
-    NSString *escaped = [[name stringByReplacingOccurrencesOfString:@"/" withString:@"%252F"]
-                         stringByReplacingOccurrencesOfString:@"?" withString:@"%253F"];
-    NSString *encoded = [escaped stringByAddingPercentEncodingWithAllowedCharacters:
-                         [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~%"]];
-    NSString *url = [NSString stringWithFormat:@"%@%@%@?app_id=%@%@", kBase, encoded, path.length ? [@"/" stringByAppendingString:path] : @"",
-                     kAppID, path.length ? @"&date=upcoming" : @""];
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
-    [request setValue:kAgent forHTTPHeaderField:@"User-Agent"];
-    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? [(NSHTTPURLResponse *)response statusCode] : 0;
-        id root = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-        done(root, status);
-    }] resume];
 }
 
 static void finish(NSString *cacheKey, NSArray<SGConcert *> *list, BOOL keep) {
@@ -226,8 +177,6 @@ static NSArray<SGConcert *> *tidy(NSArray *events, SGConcert *(^convert)(NSDicti
     return list;
 }
 
-static void fetchBandsintown(NSString *artistName, NSString *cacheKey);
-
 static void fetchSongkick(NSString *artistName, NSString *cacheKey) {
     NSString *search = [NSString stringWithFormat:@"%@/search?query=%@&type=artists", kSKBase, queryEscape(artistName)];
     getHTML(search, ^(NSString *html, NSInteger status) {
@@ -237,8 +186,8 @@ static void fetchSongkick(NSString *artistName, NSString *cacheKey) {
             return;
         }
         if (status != 200 || !html) {
-            SGLog(@"concerts: songkick search for %@ answered %ld, trying bandsintown", artistName, (long)status);
-            fetchBandsintown(artistName, cacheKey);
+            SGLog(@"concerts: songkick search for %@ answered %ld", artistName, (long)status);
+            finish(cacheKey, @[], NO);
             return;
         }
         NSString *path = artistPath(html, cacheKey);
@@ -255,36 +204,6 @@ static void fetchSongkick(NSString *artistName, NSString *cacheKey) {
             }
             NSArray<SGConcert *> *list = tidy(eventsIn(page), ^SGConcert *(NSDictionary *e) { return concertFromLD(e); });
             SGLog(@"concerts: %@ has %lu upcoming on songkick", artistName, (unsigned long)list.count);
-            finish(cacheKey, list, YES);
-        });
-    });
-}
-
-#pragma mark - Bandsintown (only if Songkick does not answer)
-
-static void fetchBandsintown(NSString *artistName, NSString *cacheKey) {
-    getJSON(artistName, @"", ^(id artist, NSInteger status) {
-        if (status == 401 || status == 403 || status == 429) {
-            dispatch_async(dispatch_get_main_queue(), ^{ sg_refusedUntil = uptime() + kRefusedWait; });
-            SGLog(@"concerts: bandsintown answered %ld, not asking for %.0fs", (long)status, kRefusedWait);
-            finish(cacheKey, @[], NO);
-            return;
-        }
-        // A different artist with a similar name is not this one.
-        NSString *found = stringIn(artist, @"name");
-        if (status != 200 || !found || ![normalized(found) isEqualToString:cacheKey]) {
-            SGLog(@"concerts: no artist %@ on bandsintown (%ld)", artistName, (long)status);
-            finish(cacheKey, @[], status == 200 || status == 404);
-            return;
-        }
-        getJSON(artistName, @"events", ^(id events, NSInteger code) {
-            if (code != 200 || ![events isKindOfClass:NSArray.class]) {
-                SGLog(@"concerts: events for %@ answered %ld", artistName, (long)code);
-                finish(cacheKey, @[], NO);
-                return;
-            }
-            NSArray<SGConcert *> *list = tidy(events, ^SGConcert *(NSDictionary *e) { return concertFrom(e); });
-            SGLog(@"concerts: %@ has %lu upcoming", artistName, (unsigned long)list.count);
             finish(cacheKey, list, YES);
         });
     });

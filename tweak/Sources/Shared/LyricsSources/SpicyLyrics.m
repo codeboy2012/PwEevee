@@ -28,9 +28,6 @@ static NSString *const kAgent = @"PwEevee/" SG_VERSION " (Spotify for iOS lyrics
 static const NSUInteger kKeptTracks = 100;
 static const NSTimeInterval kMostWait = 3600, kDefaultWait = 60, kRefusedWait = 600;
 static NSString *const kService = @"PwEevee.SpicyLyrics", *const kAccount = @"api-key";
-// A key kept by a build from before the rename lives under the old service name; it is moved over the
-// first time it is read, so nobody has to paste it again.
-static NSString *const kLegacyService = @"Taurus.SpicyLyrics";
 NSString *const SGSpicyLyricsKey = @"spicylyrics";
 
 #pragma mark - the key
@@ -54,15 +51,7 @@ static NSString *keyInService(NSString *service) {
 }
 
 static NSString *storedKey(void) {
-    NSString *key = keyInService(kService);
-    if (key) return key;
-    key = keyInService(kLegacyService);
-    if (!key) return nil;
-    storeKey(key);
-    NSMutableDictionary *query = [keyQuery() mutableCopy];
-    query[(__bridge id)kSecAttrService] = kLegacyService;
-    SecItemDelete((__bridge CFDictionaryRef)query);
-    return key;
+    return keyInService(kService);
 }
 
 static void storeKey(NSString *key) {
