@@ -1,10 +1,11 @@
 # Changelog
 
-Everything PwEevee has shipped, newest first: the 3.5 line being built now, all eleven GitHub releases, the one
-pull request the repository has taken, every issue, the work that went into the repository between releases, and
-the upstream spoti.pw changelog the project grew out of.
+Everything PwEevee has shipped, newest first: the 3.5 line, whose first published build is 3.5.7-alpha, all twelve
+GitHub releases, the one pull request the repository has taken, every issue, the work that went into the repository
+between releases, and the upstream spoti.pw changelog the project grew out of.
 
-Dates are publication dates on GitHub. 3.5.7-alpha is the first build of the 3.5 line to be published; 3.5.4-alpha was made in the backend only.
+Dates are publication dates on GitHub. 3.5.7-alpha is the first build of the 3.5 line to be published; 3.5.4-alpha
+was made in the backend only.
 
 ## At a glance
 
