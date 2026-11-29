@@ -3,7 +3,7 @@
   "identifier": "com.codeboy2012.source",
   "subtitle": "Liquid Glass for Spotify — stable, nightly and alpha builds",
   "description": "PwEevee is an open-source Spotify mod for jailbroken and sideloaded iPhones: a real audio-effects chain with presets and curve editors, a lyrics backdrop, downloads, an app-icon picker with 93 icons, maintenance tools and the Liquid Glass settings page they hang off. Every entry here is a whole Spotify app with the mod inside.\n\nOne app, every build, newest first, and each version says which channel it came from: STABLE is a finished release, ALPHA is a prerelease — 3.5.7-alpha is the current one — and NIGHTLY is the rolling slot, which has been used exactly once. Versions install over one another, so picking one means replacing the last. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
-  "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/icon.png",
+  "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
   "featuredApps": [
@@ -16,7 +16,7 @@
       "developerName": "codeboy2012",
       "subtitle": "Stable, nightly and alpha builds of the same app",
       "localizedDescription": "The Spotify app PwEevee is built into, in every shape it has been published in. The version list is the history, newest first, each entry labelled with its channel: STABLE for a finished release, ALPHA for a prerelease, NIGHTLY for the rolling slot that has only been filled once. 3.5.7-alpha is the current build and 3.1.6.1 is the last stable one.\n\nTwo channels are worth knowing about before you download. The 3.5 alpha has the most in it and says so in its own version number; the nightly entry's only asset is the decrypted Spotify 9.1.88 IPA that build sat on, so it is a base rather than a finished mod. Everything installs as com.spotify.client and replaces whatever PwEevee or Spotify was there before.",
-      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/icon.png",
+      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
       "screenshots": [

@@ -5,7 +5,11 @@ GitHub Pages workflow and no hosting configuration in the repository, so the sit
 published by hand. It is not the v4 website and does not restore the retired v3 one.
 
 - `index.html` is the whole page — one file, no build, no package install.
-- `icon.png` is the app icon the page and its favicon use.
+- `icon.png` is the app icon the page and its favicon use — the transparent Winter wreath, which reads on the
+  page's dark ground.
+- `source-icon.png` is `icons/Seasonal/PwEevee-WINTER.icon`'s own 512 px art, and is the icon `source.json` points
+  at. It is opaque on purpose: a source client that fills transparent pixels with white (SideStore does) would
+  otherwise put the wreath on a white square.
 - Serve the directory with any static file server (`python3 -m http.server`) to look at it locally.
 
 Under the hero are three **channel cards** — Stable, Nightly and Alpha — each carrying a full-width band across the
