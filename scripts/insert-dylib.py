@@ -11,6 +11,8 @@ import sys
 
 LC_LOAD_WEAK_DYLIB = 0x80000018
 LC_SEGMENT_64 = 0x19
+# load, load-weak, reexport and load-upward, each with or without the weak bit set.
+DYNAMIC_LOAD_COMMANDS = (0xC, 0x18, 0x1F, 0x23)
 
 path, name = sys.argv[1:3]
 with open(path, "r+b") as f:
@@ -23,9 +25,11 @@ with open(path, "r+b") as f:
     off = 32
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from("<II", data, off)
-        if cmd in (0xC, 0x18, 0x1F) and data[off + 24:off + cmdsize].split(b"\0")[0] == name.encode():
-            print(f"    {name} already loaded")
-            sys.exit(0)
+        if cmd & 0x7FFFFFFF in DYNAMIC_LOAD_COMMANDS:
+            nameoff = struct.unpack_from("<I", data, off + 8)[0]
+            if data[off + nameoff:off + cmdsize].split(b"\0")[0] == name.encode():
+                print(f"    {name} already loaded")
+                sys.exit(0)
         if cmd == LC_SEGMENT_64:
             nsects = struct.unpack_from("<I", data, off + 64)[0]
             for s in range(nsects):

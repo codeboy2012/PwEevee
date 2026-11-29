@@ -277,6 +277,9 @@ if unzip -l "$OUT" "$WIDGET_BIN" >/dev/null 2>&1; then
   PATCH="$(mktemp -d)"
   unzip -q "$OUT" "$WIDGET_BIN" -d "$PATCH"
   python3 "$ROOT/scripts/insert-dylib.py" "$PATCH/$WIDGET_BIN" @rpath/SpotifyGlassAppGroups.dylib
+  # A base from before the injector knew weak links already carries the command, and the injector
+  # then added a second; dyld refuses a bundle that links one dylib twice.
+  python3 "$ROOT/scripts/fix-load-commands.py" "$PATCH/$WIDGET_BIN"
   # Fakesigned again with its own entitlements, the way cyan -s left it, for TrollStore.
   ldid -e "$PATCH/$WIDGET_BIN" > "$PATCH/ents.plist"
   ldid -S"$PATCH/ents.plist" "$PATCH/$WIDGET_BIN"
