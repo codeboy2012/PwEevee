@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/codeboy2012/PwEevee/releases"><img alt="Release" src="https://img.shields.io/github/v/release/codeboy2012/PwEevee?style=flat-square&amp;label=release"></a>
+  <a href="https://github.com/codeboy2012/PwEevee/releases"><img alt="Release" src="https://img.shields.io/github/v/release/codeboy2012/PwEevee?style=flat-square&amp;label=release&amp;include_prereleases"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-blue?style=flat-square"></a>
   <img alt="Spotify 9.1.90" src="https://img.shields.io/badge/Spotify-9.1.90-1DB954?style=flat-square">
   <img alt="iOS 16+" src="https://img.shields.io/badge/iOS-16%2B-lightgrey?style=flat-square">
@@ -41,10 +41,12 @@ the settings both mods share into a single settings page, and adds its own work 
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
 builds; it no longer is, but its icon artwork stays in the picker as its own group.
 
-> **This tree is the 3.5 alpha.** `version.txt` says **3.5.7** and the builds here target **Spotify 9.1.90**.
-> Features can be missing or change without notice, and bugs are expected. The last stable release is
-> **v3.1.6.1**, still on [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is
-> planned in [ROADMAP.md](ROADMAP.md).
+> **This tree is the 3.5 alpha, published as
+> [v3.5.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.7-alpha) on 29 November 2026.**
+> `version.txt` says **3.5.7** and the builds here target **Spotify 9.1.90**. Features can be missing or
+> change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
+> [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in
+> [ROADMAP.md](ROADMAP.md).
 
 ## What the 3.5 build has
 
