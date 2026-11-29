@@ -3,7 +3,7 @@
   "identifier": "com.codeboy2012.source.alpha",
   "subtitle": "PwEevee's prereleases",
   "description": "PwEevee's prereleases, and only those. This is the alpha channel: its newest entry is 3.5.8-alpha, the current build — Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
-  "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
+  "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
   "featuredApps": [
