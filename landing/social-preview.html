@@ -5,20 +5,18 @@
   <title>PwEevee social preview 1280 × 640</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
   <style>
     :root {
       --ground: #07080a;
       --ink: #f3f2ee;
-      --muted: #989fa8;
-      --faint: #6b727b;
-      --line: rgba(243, 242, 238, 0.14);
+      --muted: #8d949d;
+      --faint: #5f666f;
       --green: #1ed760;
       --cream: #f2dfc0;
     }
 
     * { box-sizing: border-box; }
-
     html, body { margin: 0; padding: 0; }
 
     body {
@@ -35,183 +33,82 @@
       position: relative;
       width: 1280px;
       height: 640px;
-      padding: 64px 72px 56px;
+      padding: 0 96px;
       display: flex;
       align-items: center;
-      gap: 56px;
-      isolation: isolate;
+      justify-content: space-between;
+      gap: 96px;
     }
 
-    /* light: a green flare behind the icon, a cream wash low left, and a hairline grid over everything */
     .card::before {
       content: "";
       position: absolute;
       inset: 0;
-      z-index: -2;
-      background:
-        radial-gradient(680px 420px at 88% 42%, rgba(30, 215, 96, 0.20), transparent 68%),
-        radial-gradient(520px 380px at 6% 108%, rgba(242, 223, 192, 0.10), transparent 70%),
-        radial-gradient(900px 700px at 50% -10%, rgba(255, 255, 255, 0.045), transparent 65%);
+      background: radial-gradient(620px 460px at 82% 50%, rgba(30, 215, 96, 0.16), transparent 70%);
     }
 
-    .card::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background-image:
-        linear-gradient(to right, rgba(243, 242, 238, 0.035) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(243, 242, 238, 0.035) 1px, transparent 1px);
-      background-size: 80px 80px;
-      background-position: -1px -1px;
-      mask-image: radial-gradient(900px 620px at 55% 45%, black, transparent 85%);
-      -webkit-mask-image: radial-gradient(900px 620px at 55% 45%, black, transparent 85%);
-      opacity: 0.26;
-    }
-
-    .text { flex: 1 1 auto; min-width: 0; }
-
-    .eyebrow {
-      margin: 0 0 20px;
-      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 15px;
-      font-weight: 500;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--green);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .eyebrow::before {
-      content: "";
-      width: 26px;
-      height: 1px;
-      background: var(--green);
-      display: block;
-      opacity: 0.7;
-    }
+    .text { position: relative; }
 
     h1 {
       margin: 0;
-      font-size: 116px;
-      line-height: 0.92;
-      letter-spacing: -0.035em;
+      font-size: 124px;
+      line-height: 0.9;
+      letter-spacing: -0.04em;
       font-weight: 600;
     }
 
-    h1 em {
-      font-style: normal;
-      color: var(--cream);
-    }
+    h1 em { font-style: normal; color: var(--cream); }
 
-    .lede {
+    p {
       margin: 26px 0 0;
-      max-width: 560px;
-      font-size: 25px;
-      line-height: 1.35;
+      font-size: 27px;
+      line-height: 1.3;
       color: var(--muted);
       letter-spacing: -0.005em;
     }
 
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 34px;
-    }
-
-    .chip {
+    .url {
+      position: absolute;
+      left: 96px;
+      bottom: 64px;
       font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 14px;
-      letter-spacing: 0.01em;
-      color: #cfd3d8;
-      border: 1px solid var(--line);
-      background: rgba(243, 242, 238, 0.04);
-      border-radius: 999px;
-      padding: 7px 14px;
-      white-space: nowrap;
+      font-size: 16px;
+      color: var(--faint);
     }
 
-    .chip.on { color: var(--green); border-color: rgba(30, 215, 96, 0.4); background: rgba(30, 215, 96, 0.08); }
+    .url b { color: var(--muted); font-weight: 400; }
 
-    .mark {
-      flex: 0 0 auto;
-      position: relative;
-      width: 184px;
-      height: 184px;
-      margin-right: 16px;
-    }
+    .mark { position: relative; flex: 0 0 auto; }
 
     .mark img {
-      position: relative;
-      width: 184px;
-      height: 184px;
-      border-radius: 52px;
       display: block;
-      box-shadow:
-        0 40px 80px rgba(0, 0, 0, 0.55),
-        0 2px 0 rgba(255, 255, 255, 0.06) inset;
-    }
-
-    .mark::before {
-      content: "";
-      position: absolute;
-      inset: -18px;
-      border-radius: 68px;
-      border: 1px solid rgba(243, 242, 238, 0.10);
+      width: 200px;
+      height: 200px;
+      border-radius: 46px;
+      box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6);
     }
 
     .mark::after {
       content: "";
       position: absolute;
-      inset: -36px;
-      border-radius: 84px;
-      border: 1px solid rgba(30, 215, 96, 0.18);
+      inset: -20px;
+      border-radius: 66px;
+      border: 1px solid rgba(243, 242, 238, 0.12);
     }
-
-    .foot {
-      position: absolute;
-      left: 72px;
-      right: 72px;
-      bottom: 44px;
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      padding-top: 18px;
-      border-top: 1px solid rgba(243, 242, 238, 0.10);
-      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 15px;
-      color: var(--faint);
-    }
-
-    .foot b { color: var(--muted); font-weight: 500; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="text">
-      <p class="eyebrow">3.5.7-alpha · Spotify 9.1.90 · iOS 16+</p>
       <h1>Pw<em>Eevee</em></h1>
-      <p class="lede">One Spotify build. EeveeSpotify inside. A lot of PwEevee on top: audio effects, 93 icons,
-        lyrics behind the cover, maintenance that keeps it clean.</p>
-      <div class="chips">
-        <span class="chip on">open source · GPL-3.0</span>
-        <span class="chip">unsigned IPA</span>
-        <span class="chip">15-band EQ + AutoEq</span>
-        <span class="chip">93 icons in five groups</span>
-      </div>
+      <p>One Spotify build. EeveeSpotify inside.</p>
     </div>
 
     <div class="mark">
-      <img src="icon.png" width="184" height="184" alt="">
+      <img src="icon.png" width="200" height="200" alt="">
     </div>
 
-    <div class="foot">
-      <span><b>github.com/codeboy2012/PwEevee</b></span>
-      <span>sign it with your own sideloader</span>
-    </div>
+    <div class="url"><b>github.com/codeboy2012/PwEevee</b></div>
   </div>
 </body>
 </html>
