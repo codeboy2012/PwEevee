@@ -4,7 +4,7 @@
   "subtitle": "Liquid Glass for Spotify — stable, nightly and alpha builds",
   "description": "PwEevee is an open-source Spotify mod for jailbroken and sideloaded iPhones: a real audio-effects chain with presets and curve editors, a lyrics backdrop, downloads, an app-icon picker with 93 icons, maintenance tools and the Liquid Glass settings page they hang off. Every entry here is a whole Spotify app with the mod inside.\n\nOne app, every build, newest first, and each version says which channel it came from: STABLE is a finished release, ALPHA is a prerelease — 3.5.7-alpha is the current one — and NIGHTLY is the rolling slot, which has been used exactly once. Versions install over one another, so picking one means replacing the last. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/icon.png",
-  "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/social-preview.png",
+  "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
   "featuredApps": [
     "com.spotify.client"
@@ -142,7 +142,7 @@
       "tintColor": "#B31220",
       "notify": false,
       "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.7-alpha",
-      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/social-preview.png"
+      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
     },
     {
       "title": "Stable: 3.1.6.1",
@@ -152,7 +152,7 @@
       "tintColor": "#1DB954",
       "notify": false,
       "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.1.6.1",
-      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/social-preview.png"
+      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
     },
     {
       "title": "The harness runs in the Simulator",
