@@ -1,5 +1,6 @@
 #import "App/ModSettings.h"
 #import "Core/SGCore.h"
+#import "Core/SGLanguage.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Settings/SGModPage.h"
@@ -46,8 +47,14 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
 
 static UIViewController *miscSettingsPage(void) {
     SGModRow *hideSigning = SGHideRow(@"Hide the lock screen alert", @"Hide the notice that this build cannot be opened from the lock screen", SGKeyHideSigningWarning);
+    SGModRow *language = SGChoiceRow(@"Language", @"The language of these pages; System follows the phone",
+                                     SGKeyLanguage, SGLanguageChoices(), 0);
+    language.chosen = ^(NSInteger index) {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGModPageRedrawNotification object:nil];
+    };
     return [[SGModPage alloc] initWithTitle:@"Misc" intro:SGRestartNote
-                                   sections:@[SGSection(nil, @[SGWithSymbol(hideSigning, @"lock.slash")])] footer:nil];
+                                   sections:@[SGSection(nil, @[SGWithSymbol(hideSigning, @"lock.slash"),
+                                                               SGWithSymbol(language, @"globe")])] footer:nil];
 }
 
 UIViewController *SGModSettingsPage(void) {
@@ -178,7 +185,7 @@ UIViewController *SGModSettingsPage(void) {
     if (!(self = [super initWithFrame:frame])) return nil;
     _icon = SGSymbolView(@"slider.horizontal.3", 20, UIImageSymbolWeightRegular, 24);
     _title = [UILabel new];
-    _title.text = @"PwEevee settings";
+    _title.text = SGLocalized(@"PwEevee settings");
     _title.textColor = UIColor.whiteColor;
     _chevron = SGSymbolView(@"chevron.right", 11, UIImageSymbolWeightSemibold, 12);
     for (UIView *v in @[_icon, _title, _chevron]) [self addSubview:v];

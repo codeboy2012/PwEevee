@@ -2,6 +2,7 @@
 #import "SGModPage.h"
 #import "SGPageStyle.h"
 #import "Core/SGCore.h"
+#import "Core/SGLanguage.h"
 
 NSString *const SGRestartNote = @"Changes apply after you restart Spotify.";
 
@@ -18,8 +19,8 @@ NSNotificationName const SGModPageRedrawNotification = @"SGModPageRedrawNotifica
 
 SGModRow *SGSwitchRow(NSString *title, NSString *subtitle, NSString *key) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
+    row.title = SGLocalized(title);
+    row.subtitle = SGLocalized(subtitle);
     row.key = key;
     row.defaultOn = YES;
     return row;
@@ -59,15 +60,15 @@ SGModRow *SGKillRow(NSString *title, NSString *key) {
 
 SGModRow *SGStatRow(NSString *title, NSString *(^value)(void)) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
+    row.title = SGLocalized(title);
     row.value = value;
     return row;
 }
 
 SGModRow *SGActionRow(NSString *title, NSString *subtitle, void (^action)(void)) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
+    row.title = SGLocalized(title);
+    row.subtitle = SGLocalized(subtitle);
     row.action = action;
     return row;
 }
@@ -82,7 +83,7 @@ SGModRow *SGWarningRow(NSString *title, NSString *subtitle, void (^action)(void)
 // No subtitle: a list of pages reads as a list, not as a wall of explanations.
 SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
+    row.title = SGLocalized(title);
     row.page = page;
     return row;
 }
@@ -103,7 +104,7 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
 - (instancetype)initWithTitle:(NSString *)title key:(NSString *)key choices:(NSArray<NSString *> *)choices notes:(NSArray<NSString *> *)notes
                        footer:(NSString *)footer fallback:(NSInteger)fallback chosen:(void (^)(NSInteger index))chosen {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = title;
+    self.title = SGLocalized(title);
     _key = key;
     _choices = choices;
     _notes = notes;
@@ -144,7 +145,7 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = SGDequeueCell(table, @"choice");
     NSUInteger index = (NSUInteger)path.row;
-    SGFillCell(cell, _choices[index], index < _notes.count ? _notes[index] : nil, nil, nil);
+    SGFillCell(cell, SGLocalized(_choices[index]), index < _notes.count ? SGLocalized(_notes[index]) : nil, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if (path.row == SGInt(_key, _fallback)) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
@@ -166,11 +167,11 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
 
 SGModRow *SGChoiceRow(NSString *title, NSString *subtitle, NSString *key, NSArray<NSString *> *choices, NSInteger fallback) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
+    row.title = SGLocalized(title);
+    row.subtitle = SGLocalized(subtitle);
     row.value = ^NSString *{
         NSInteger index = SGInt(key, fallback);
-        return index >= 0 && index < (NSInteger)choices.count ? choices[(NSUInteger)index] : choices.firstObject;
+        return SGLocalized(index >= 0 && index < (NSInteger)choices.count ? choices[(NSUInteger)index] : choices.firstObject);
     };
     __weak SGModRow *weakRow = row;
     row.page = ^UIViewController *{
@@ -181,18 +182,18 @@ SGModRow *SGChoiceRow(NSString *title, NSString *subtitle, NSString *key, NSArra
 
 SGModRow *SGMenuRow(NSString *title, NSArray<NSString *> *choices, NSString *(^value)(void), void (^chosen)(NSInteger index)) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
+    row.title = SGLocalized(title);
     row.value = value;
     row.action = ^{
         NSString *shown = value ? value() : nil;
         UIAlertController *menu = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleActionSheet];
         [choices enumerateObjectsUsingBlock:^(NSString *name, NSUInteger index, BOOL *stop) {
-            NSString *label = [name isEqualToString:shown] ? [@"✓  " stringByAppendingString:name] : name;
+            NSString *label = [name isEqualToString:shown] ? [@"✓  " stringByAppendingString:SGLocalized(name)] : SGLocalized(name);
             [menu addAction:[UIAlertAction actionWithTitle:label style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
                 if (chosen) chosen((NSInteger)index);
             }]];
         }];
-        [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        [menu addAction:[UIAlertAction actionWithTitle:SGLocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
         UIViewController *host = SGTopController();
         UIPopoverPresentationController *popover = menu.popoverPresentationController;
         if (popover) {
@@ -207,8 +208,8 @@ SGModRow *SGMenuRow(NSString *title, NSArray<NSString *> *choices, NSString *(^v
 SGModRow *SGSliderRow(NSString *title, NSString *subtitle, double minimum, double maximum, double step,
                       double (^get)(void), void (^set)(double value), NSString *(^format)(double value)) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
+    row.title = SGLocalized(title);
+    row.subtitle = SGLocalized(subtitle);
     row.minimum = minimum;
     row.maximum = maximum;
     row.step = step;
@@ -224,8 +225,8 @@ SGModRow *SGLinkRow(NSString *title, NSString *subtitle, NSString *url) {
 
 SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value)(void), void (^action)(void)) {
     SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
+    row.title = SGLocalized(title);
+    row.subtitle = SGLocalized(subtitle);
     row.value = value;
     row.action = action;
     return row;
@@ -233,14 +234,14 @@ SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value
 
 SGModSection *SGSection(NSString *title, NSArray<SGModRow *> *rows) {
     SGModSection *s = [SGModSection new];
-    s.title = title;
+    s.title = SGLocalized(title);
     s.rows = rows;
     return s;
 }
 
 SGModSection *SGNotedSection(NSString *title, NSArray<SGModRow *> *rows, NSString *footer) {
     SGModSection *s = SGSection(title, rows);
-    s.footer = footer;
+    s.footer = SGLocalized(footer);
     return s;
 }
 
@@ -458,7 +459,7 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
 
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = title;
+    self.title = SGLocalized(title);
     _sections = sections;
     _shown = [self rowsToShow];
     _intro = intro ? SGNote(intro) : nil;

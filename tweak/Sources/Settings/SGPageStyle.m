@@ -1,5 +1,6 @@
 #import "SGPageStyle.h"
 #import "Core/SGCore.h"
+#import "Core/SGLanguage.h"
 
 static UIFont *sg_titleFont, *sg_subtitleFont;
 
@@ -19,7 +20,7 @@ UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weig
 // A grey note in a wrapper view, for the table header and footer.
 UIView *SGNote(NSString *text) {
     UILabel *label = [UILabel new];
-    label.text = text;
+    label.text = SGLocalized(text);
     label.font = SGSubtitleFont();
     label.textColor = SGGrey();
     label.numberOfLines = 0;
@@ -152,7 +153,7 @@ static CGFloat footerTextHeight(UITableView *table, NSString *text) {
 
 UIView *SGSectionFooter(UITableView *table, NSString *text) {
     UILabel *label = [UILabel new];
-    label.text = text;
+    label.text = SGLocalized(text);
     label.font = SGSubtitleFont();
     label.textColor = SGGrey();
     label.numberOfLines = 0;
