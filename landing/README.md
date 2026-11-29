@@ -8,6 +8,13 @@ published by hand. It is not the v4 website and does not restore the retired v3 
 - `icon.png` is the app icon the page and its favicon use.
 - Serve the directory with any static file server (`python3 -m http.server`) to look at it locally.
 
+Under the hero are three **channel cards** — Stable, Nightly and Alpha — each carrying a full-width band across the
+bottom of the card in green, midnight purple or red. Their versions are not written by hand alone:
+`scripts/update-release-docs.py --check` compares the Alpha card with `version.txt` and the Stable and Nightly cards
+with the newest build of that channel in `source.json`, so a release that is not reflected here turns the drift job
+red. That script's header also records why `source.json`'s version field holds the PwEevee build number rather than
+Spotify's 9.1.90.
+
 Copying this directory to the website docroot is all it takes to put it up. It states the current build
 (3.5.7-alpha on Spotify 9.1.90), points every download at
 [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases), and carries the GPL-3.0 terms in its

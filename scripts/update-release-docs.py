@@ -8,10 +8,21 @@ Write mode takes a release's tag and publication time and rewrites, in place:
   landing/index.html   the Current build card (version and Published row), the hero eyebrow,
                        and the "newest build, published <date>" line in card 02
 
-Check mode (--check) takes no arguments: it reads what the three files currently say and fails if any expected
-line no longer matches, or if they disagree with each other. That is what a reworded sentence looks like from
-here, and it is the difference between a green run that means something and one that only means the script
-finished.
+Check mode (--check) takes no arguments: it reads what the files currently say and fails if any expected line no
+longer matches, or if they disagree with each other or with the newest release. That is what a reworded sentence
+looks like from here, and it is the difference between a green run that means something and one that only means the
+script finished. Beside the three docs above it checks:
+
+  version.txt          the tree's version, which has to be the release the docs name
+  source.json          its newest entry: version, date and the tag inside downloadURL, plus the app-level fields
+                       that mirror it, and the newest-first order AltStore reads to pick the latest release
+  landing/index.html   the three channel cards: Alpha against version.txt, Stable and Nightly against the newest
+                       build of that channel in source.json
+
+The source's `version` field holds the PwEevee build (3.5.7-alpha), not Spotify's 9.1.90. The IPA keeps Spotify's
+CFBundleShortVersionString — the build pipeline only reads it — so every release of the mod would carry the same
+9.1.90, and an updater that compares version strings would never see a new one. The build number is the thing that
+actually changes, so it is the thing named here.
 
 Exit codes:
   0  the docs are current (write mode) or agree with each other (check mode)
@@ -26,6 +37,7 @@ Usage:
 
 import argparse
 import datetime
+import json
 import pathlib
 import re
 import sys
@@ -64,6 +76,14 @@ LANDING_CARD = re.compile(
 )
 LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
 LANDING_ICONS = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n[ \t]*)")
+LANDING_CHANNEL = re.compile(
+    r'<article class="channel channel--(stable|nightly|alpha)">(.*?)</article>', re.S)
+CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
+CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
+
+SOURCE = ROOT / "source.json"
+VERSION_FILE = ROOT / "version.txt"
+ISO_MONTHS = {name: index for index, name in enumerate(MONTHS, 1)}
 
 
 def published_date(value):
@@ -88,6 +108,92 @@ def display_of(version):
 def first(pattern, text):
     match = pattern.search(text)
     return match
+
+
+def iso_of(date):
+    """29 November 2026 becomes 2026-11-29, the form source.json dates use."""
+    day, month, year = date.split()
+    return f"{year}-{ISO_MONTHS[month]:02d}-{int(day):02d}"
+
+
+def source_facts():
+    """source.json's first app, and the first entry of each channel it labels."""
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    app = data["apps"][0]
+    channels = {}
+    for entry in app["versions"]:
+        label = entry["localizedDescription"].split(" — ")[0].strip().upper()
+        channels.setdefault(label, entry)
+    return app, channels
+
+
+def channel_cards():
+    """What the three landing cards say: {(channel, (version, tag))}."""
+    text = LANDING.read_text(encoding="utf-8")
+    cards = {}
+    for name, block in LANDING_CHANNEL.findall(text):
+        version = CHANNEL_VERSION.search(block)
+        tag = CHANNEL_TAG.search(block)
+        cards[name.upper()] = (version.group(1).strip() if version else None,
+                               tag.group(1) if tag else None)
+    return cards
+
+
+def source_problems(head_version, row_tag, head_date):
+    """version.txt, source.json and the landing channel cards, against each other and against the release."""
+    problems = []
+    try:
+        tree = VERSION_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ["version.txt is missing"]
+    if not tree:
+        return ["version.txt is empty"]
+    if head_version and tree != head_version:
+        problems.append(f"version.txt says {tree!r} but the newest CHANGELOG heading says {head_version!r} — one of "
+                        "them moved and the other did not")
+
+    try:
+        app, channels = source_facts()
+    except (OSError, ValueError, KeyError, IndexError) as error:
+        return problems + [f"source.json cannot be read: {error!r}"]
+
+    newest = app["versions"][0]
+    if newest.get("version") != tree:
+        problems.append(f"source.json's newest version is {newest.get('version')!r}, version.txt says {tree!r}")
+    if head_date:
+        expected = iso_of(head_date)
+        if newest.get("date") != expected:
+            problems.append(f"source.json's newest entry is dated {newest.get('date')}, the release was {expected}")
+        if row_tag and f"/download/{row_tag}/" not in newest.get("downloadURL", ""):
+            problems.append(f"source.json's newest downloadURL does not point at {row_tag}")
+    mirrored = (("version", newest.get("version")), ("versionDate", newest.get("date")),
+                ("downloadURL", newest.get("downloadURL")), ("size", newest.get("size")))
+    for key, want in mirrored:
+        if app.get(key) != want:
+            problems.append(f"source.json's app-level {key} is {app.get(key)!r}, its newest entry says {want!r}")
+    dates = [entry.get("date", "") for entry in app["versions"]]
+    if dates != sorted(dates, reverse=True):
+        problems.append("source.json's versions are not newest-first, so AltStore would read a stale one as latest")
+
+    cards = channel_cards()
+    wanted = {"ALPHA": tree}
+    for label, entry in channels.items():
+        wanted.setdefault(label, entry.get("version"))
+    for channel, (card_version, card_tag) in cards.items():
+        want = wanted.get(channel)
+        if want is None:
+            problems.append(f"the landing {channel.lower()} card names {card_version!r}, which no source.json "
+                            "version is labelled")
+            continue
+        if card_version != want:
+            problems.append(f"the landing {channel.lower()} card says {card_version!r}, the newest "
+                            f"{channel.lower()} build is {want!r}")
+        elif card_tag and version_of(card_tag) != want:
+            problems.append(f"the landing {channel.lower()} card links to {card_tag}, which is not {want!r}")
+    for channel in ("STABLE", "NIGHTLY", "ALPHA"):
+        if channel not in cards:
+            problems.append(f"the landing page has no {channel.lower()} channel card")
+    return problems
 
 
 def gather():
@@ -148,6 +254,7 @@ def check():
         mismatched_tags = [t for t in tags.values() if version_of(t) != spec_version.rstrip()]
         if mismatched_tags:
             problems.append(f"version {spec_version!r} does not match tag(s) {mismatched_tags}")
+        problems.extend(source_problems(head_version, row_tag, head_date))
 
     if problems:
         for problem in problems:
@@ -284,6 +391,17 @@ def update(tag, date_text, dry_run):
         print(f"prose pending: CHANGELOG.md has no section for {version} yet — write the entry, then run this "
               "again (or re-run the Release docs workflow)", file=sys.stderr)
         return 3
+
+    try:
+        app, _channels = source_facts()
+    except (OSError, ValueError, KeyError, IndexError):
+        pass
+    else:
+        newest = app["versions"][0].get("version")
+        if newest != version or version != VERSION_FILE.read_text(encoding="utf-8").strip():
+            print(f"note: source.json still lists {newest!r} as newest and the landing channel cards are "
+                  f"unchanged — add {version!r} to source.json and the cards, or the drift check fails on the "
+                  "next push", file=sys.stderr)
     return 0
 
 

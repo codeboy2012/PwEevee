@@ -1,9 +1,10 @@
 # Keeps the docs that name the current build in step with the newest release, and keeps a green run honest.
 #
 # Two jobs:
-#   drift   on a push to main that touches the three docs or the script: runs the script in --check mode, which
-#           fails when an expected line no longer matches (somebody reworded it) or when the files disagree with
-#           each other about the version, tag or date. This is what makes green mean something between releases.
+#   drift   on a push to main that touches the docs, source.json, version.txt or the script: runs the script in
+#           --check mode, which fails when an expected line no longer matches (somebody reworded it), when the files
+#           disagree about the version, tag or date, or when version.txt, source.json or the landing channel cards
+#           have fallen behind the newest release. This is what makes green mean something between releases.
 #   update  when a release is published (or Run workflow with a tag): writes the release's version and date into
 #           the docs, commits whatever changed, and then fails the run if the script could not update everything —
 #           a missing CHANGELOG section has to be written by a person, so that case is red, not green.
@@ -22,6 +23,8 @@ on:
       - README.md
       - CHANGELOG.md
       - landing/index.html
+      - source.json
+      - version.txt
       - scripts/update-release-docs.py
   workflow_dispatch:
     inputs:
