@@ -2,13 +2,14 @@
 
 The tweak's own pages, built as a plain UIKit app you can run in the iOS Simulator. It exists so anyone can open
 the project, read and change the settings interface, and see the result without Spotify, a jailbreak, a signing
-certificate or a phone. Spotify itself cannot go in the Simulator, and no amount of setup changes that: the
-app PwEevee patches is the arm64 **device** build — `Payload/Spotify.app/Spotify` is a Mach-O arm64 executable
-whose `DTPlatformName` is `iphoneos` — so there is no Simulator slice to run on any Mac, Apple Silicon
-included. The copy the pipeline starts from is decrypted, which is what makes injecting a dylib possible at
-all; an App Store copy is not, and that is a separate problem from the missing Simulator slice. Decrypted is
-not the same as Simulator-buildable, which is exactly why this harness is made of the tweak's sources rather
-than of Spotify.
+certificate or a phone. Spotify itself cannot go in the Simulator as it stands: the app PwEevee patches is the
+arm64 **device** build — `Payload/Spotify.app/Spotify` is a Mach-O arm64 executable whose `DTPlatformName` is
+`iphoneos` — so there is no Simulator slice to run. Rewriting that binary's platform can make a device app run
+in an arm64 Simulator, which takes an Apple Silicon Mac and has no published result for Spotify; see
+[Could the real Spotify run in the Simulator?](#could-the-real-spotify-run-in-the-simulator) below. The copy
+the pipeline starts from is decrypted, which is what makes injecting a dylib possible at all; an App Store copy
+is not, and that is a separate problem from the missing Simulator slice. Decrypted is not the same as
+Simulator-buildable, which is exactly why this harness is made of the tweak's sources rather than of Spotify.
 
 PwEevee is free software under the [GNU GPL v3.0](../LICENSE), and that covers this harness too: you may build
 it, change it, publish it and sell it, as long as the GPL's conditions travel with it — the source, the notices,
@@ -82,6 +83,41 @@ To be explicit either way:
 A link error that names the other slice — "building for iOS Simulator, but linking in object file built for
 iOS Simulator-x86_64", or the arm64 mirror of it — is that mismatch and nothing more: the object being linked was
 built for a different architecture than the one selected.
+
+## Could the real Spotify run in the Simulator?
+
+People do get App Store apps into the Simulator, by rewriting the Mach-O so it stops claiming to be a device build.
+dyld refuses an unpatched one with "Binary with wrong platform"; [the original
+write-up](https://jhftss.github.io/Run-any-iOS-Apps-in-the-Xcode-Simulator) names the three load commands that say
+so — `LC_BUILD_VERSION`'s platform becomes 7 (`PLATFORM_IOSSIMULATOR`), and `LC_ENCRYPTION_INFO` and
+`LC_VERSION_MIN_*` are dropped — after which the bundle is ad-hoc signed and installed with `xcrun simctl install`.
+[simforge](https://github.com/EthanArbuckle/simforge) packages that as a command and adds `simforge launch --dylib`,
+which converts a tweak and injects it in one step;
+[simforger](https://github.com/matteozappia/simforger) and
+[arm64_to_iossimulator](https://github.com/pawlaszczyk/arm64_to_iossimulator) are the same idea in a wrapper, and
+[ipakeep](https://deepwiki.com/seifreed/ipakeep/4-ios-simulator-integration) carries the pipeline inside a larger
+IPA tool.
+
+Two conditions come with it: a **decrypted** bundle, because the patch removes the encryption marker without
+decrypting anything, and an **Apple Silicon** Mac, because the patched binary is still arm64 and the Simulator on an
+Intel Mac is x86_64 — there the check is not dyld's to pass but the CPU's, and it cannot be passed.
+
+Published results, from those tools' own tables: YouTube (19.34.2), Discord (247.0), TikTok, X (9.2), WeChat,
+Tinder (15.17.0) and SQLiteFlow launch. Instagram, Facebook and WhatsApp crash at once with `Symbol not found:
+__MXSignpostMetricsSnapshot` — MetricKit exports that for iOS but not for the Simulator's runtime.
+
+Spotify has no published result either way, and the binaries here are only promising rather than proof. What
+`ipa/9.1.90-base.ipa` shows: `Spotify` declares `LC_BUILD_VERSION platform 2` (device, minos 16.1, SDK 27.0), so it
+is the patchable kind; it imports no `MXSignpost` symbol, so it is clear of that crash; and every binary in the
+bundle — the app, `SpotifyShared`, `MetaSmartGlassesKit`, `CydiaSubstrate` and the three dylibs — is arm64 with
+`cryptid 0`, so nothing is left encrypted to trip over. Playback, not the interface, is what would probably fail:
+the audio keys come from a DRM path a Simulator does not provide. That last part is a guess, since the attempt has
+not been reported on 9.1.90 or anywhere else.
+
+If the goal is to see stock Spotify on a Mac, the shorter road is sideloading the iPadOS app on an Apple Silicon Mac,
+which is what EeveeSpotify's FAQ suggests, rather than a Simulator. If the goal is to develop PwEevee without a
+jailbreak, `simforge launch --dylib` is the alternative to this harness — on an Apple Silicon Mac, from a decrypted
+IPA, and without any of the stubbing below.
 
 ## What it looks like
 
