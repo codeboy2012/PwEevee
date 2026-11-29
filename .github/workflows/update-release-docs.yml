@@ -1,0 +1,77 @@
+# When a release is published, the docs that name the current build follow it: the README status note, the
+# CHANGELOG heading and at-a-glance row, and the landing page's Current build card, hero eyebrow and releases
+# line. The rewrites come from scripts/update-release-docs.py, which only writes values that are actually wrong,
+# so a release the docs already describe leaves every file alone and no commit is made.
+#
+# The script can be run by hand too:
+#   scripts/update-release-docs.py --tag v3.5.8-alpha --published-at 2026-12-05T10:00:00Z --dry-run
+name: Release docs
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to write into the docs, e.g. v3.5.7-alpha
+        required: true
+      published_at:
+        description: Its published_at in ISO 8601; left empty, it is read from the release itself
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-docs
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'codeboy2012/PwEevee'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Write the release's tag and date into the docs
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          PUBLISHED_AT: ${{ github.event.release.published_at || inputs.published_at }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ -z "$TAG" ]; then
+            echo "::error::no release tag to write; pass one to workflow_dispatch"
+            exit 1
+          fi
+          if [ -z "$PUBLISHED_AT" ]; then
+            PUBLISHED_AT=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["published_at"])')
+            echo "published_at read from the release: $PUBLISHED_AT"
+          fi
+          python3 scripts/update-release-docs.py --tag "$TAG" --published-at "$PUBLISHED_AT"
+
+      - name: Commit when a value changed
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -eu
+          if git diff --quiet -- README.md CHANGELOG.md landing/index.html; then
+            echo "the docs already describe $TAG; nothing to commit"
+            exit 0
+          fi
+          git diff --stat
+          git add README.md CHANGELOG.md landing/index.html
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -F - <<MSG
+          docs: follow the published $TAG
+
+          README.md, CHANGELOG.md and landing/index.html: the version and published date now come from the $TAG
+          release, written by scripts/update-release-docs.py from the release event.
+          MSG
+          git push
