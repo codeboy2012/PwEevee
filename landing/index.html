@@ -431,13 +431,41 @@
       scroll-snap-type: x proximity;
       scroll-padding-inline: var(--gutter);
       scrollbar-width: thin;
-      scrollbar-color: rgba(243, 242, 238, .2) transparent;
+      scrollbar-color: rgba(243, 242, 238, .3) transparent;
+      cursor: grab;
       -webkit-overflow-scrolling: touch;
     }
 
-    .rail::-webkit-scrollbar { height: 6px; }
-    .rail::-webkit-scrollbar-track { background: transparent; }
-    .rail::-webkit-scrollbar-thumb { background: rgba(243, 242, 238, .16); border-radius: 999px; }
+    .rail::-webkit-scrollbar { height: 9px; }
+    .rail::-webkit-scrollbar-track { background: rgba(243, 242, 238, .04); border-radius: 999px; }
+    .rail::-webkit-scrollbar-thumb { background: rgba(243, 242, 238, .28); border-radius: 999px; }
+    .rail::-webkit-scrollbar-thumb:hover { background: rgba(243, 242, 238, .45); }
+    .rail.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+    .rail.is-dragging .shot { pointer-events: none; }
+
+    .shots-tools { display: flex; align-items: center; gap: .8rem; }
+    .shots-tools p { margin: 0; }
+
+    .rail-controls { display: flex; gap: .4rem; }
+
+    .rail-btn {
+      width: 1.95rem;
+      height: 1.95rem;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      cursor: pointer;
+      transition: color .18s ease, border-color .18s ease, background .18s ease, opacity .18s ease;
+    }
+
+    .rail-btn:hover:not(:disabled) { color: var(--ink); border-color: rgba(242, 223, 192, .45); background: rgba(255, 255, 255, 0.04); }
+    .rail-btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+    .rail-btn:disabled { opacity: .3; cursor: default; }
+    .rail-btn svg { width: 14px; height: 14px; }
 
     .shot {
       scroll-snap-align: start;
@@ -624,9 +652,19 @@
       <section class="shots" aria-labelledby="shots-title">
         <div class="shots-head">
           <h2 id="shots-title">Screens</h2>
-          <p>ten stills &middot; scroll sideways &rarr;</p>
+          <div class="shots-tools">
+            <p>ten stills &middot; drag, scroll or use the arrows</p>
+            <div class="rail-controls">
+              <button class="rail-btn" type="button" data-rail="prev" aria-label="Previous screenshots" aria-controls="screens-rail">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+              </button>
+              <button class="rail-btn" type="button" data-rail="next" aria-label="More screenshots" aria-controls="screens-rail">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="rail" tabindex="0" role="group" aria-label="Screenshots of the settings pane">
+        <div class="rail" id="screens-rail" tabindex="0" role="group" aria-label="Screenshots of the settings pane">
         <figure class="shot">
           <img src="ui/01-root.png" width="900" height="1955" loading="lazy" alt="Settings root: Playback and Interface lists">
           <figcaption>01 &middot; Root</figcaption>
@@ -657,7 +695,7 @@
         </figure>
         <figure class="shot">
           <img src="ui/08-premium-and-ads.png" width="900" height="1955" loading="lazy" alt="Premium, ads and privacy switches">
-          <figcaption>08 &middot; Premium, ads &amp; privacy</figcaption>
+          <figcaption>08 &middot; Premium &amp; ads</figcaption>
         </figure>
         <figure class="shot">
           <img src="ui/09-labs.png" width="900" height="1955" loading="lazy" alt="Labs page">
@@ -723,5 +761,79 @@
       </p>
     </footer>
   </div>
+  <script>
+    // The rail scrolls sideways, but a mouse wheel only goes down: map it, and offer arrows for people
+    // who would rather click. Everything here is additive — with JS off the rail is a normal scroller.
+    (function () {
+      var rail = document.querySelector('.rail');
+      if (!rail) return;
+      var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-rail]'));
+
+      function step() {
+        var card = rail.querySelector('.shot');
+        var gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+        return (card ? card.getBoundingClientRect().width + gap : 240) * 3;
+      }
+
+      function sync() {
+        var max = rail.scrollWidth - rail.clientWidth;
+        buttons.forEach(function (button) {
+          button.disabled = button.dataset.rail === 'prev' ? rail.scrollLeft <= 1 : rail.scrollLeft >= max - 1;
+        });
+      }
+
+      buttons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          rail.scrollBy({ left: button.dataset.rail === 'prev' ? -step() : step(), behavior: 'smooth' });
+        });
+      });
+
+      rail.addEventListener('wheel', function (event) {
+        if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+        var max = rail.scrollWidth - rail.clientWidth;
+        if (max <= 0) return;
+        var next = Math.max(0, Math.min(max, rail.scrollLeft + event.deltaY));
+        if (next === rail.scrollLeft) return;
+        event.preventDefault();
+        rail.scrollLeft = next;
+      }, { passive: false });
+
+      var dragging = false, moved = false, startX = 0, startLeft = 0, swallow = false;
+
+      rail.addEventListener('pointerdown', function (event) {
+        if (event.button !== 0 || event.pointerType !== 'mouse') return;
+        dragging = true; moved = false; startX = event.clientX; startLeft = rail.scrollLeft;
+      });
+
+      window.addEventListener('pointermove', function (event) {
+        if (!dragging) return;
+        if (Math.abs(event.clientX - startX) > 4) {
+          moved = true;
+          rail.classList.add('is-dragging');
+        }
+        rail.scrollLeft = startLeft - (event.clientX - startX);
+      });
+
+      window.addEventListener('pointerup', function () {
+        if (!dragging) return;
+        dragging = false;
+        rail.classList.remove('is-dragging');
+        if (moved) {
+          swallow = true;
+          window.setTimeout(function () { swallow = false; }, 0);
+        }
+      });
+
+      rail.addEventListener('click', function (event) {
+        if (!swallow) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+
+      rail.addEventListener('scroll', sync, { passive: true });
+      window.addEventListener('resize', sync);
+      sync();
+    })();
+  </script>
 </body>
 </html>
