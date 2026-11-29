@@ -71,6 +71,30 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 - **Experimental**: an honest page for Chroma 1.2.0-beta.3's free features, listing what has been ported
   (Balance, the settings backup) and what each remaining one still needs — no switch that does nothing.
 
+## Screenshots
+
+Ten stills of the settings pane, taken on a real **iPhone 17 Pro Max** running **iOS 27.0.1** with **PwEevee
+3.5.7 Alpha**, then scaled down to 900 px wide. The row scrolls sideways on a narrow window; every image also
+opens full size from [`landing/ui/`](landing/ui), and the page that uses them is in [`landing/`](landing).
+
+<table>
+  <tr>
+    <td align="center"><a href="landing/ui/01-root.png"><img src="landing/ui/01-root.png" width="150" alt="Root menu"></a><br><sub>Root</sub></td>
+    <td align="center"><a href="landing/ui/02-app-icon.png"><img src="landing/ui/02-app-icon.png" width="150" alt="App icon picker"></a><br><sub>App icon</sub></td>
+    <td align="center"><a href="landing/ui/03-appearance.png"><img src="landing/ui/03-appearance.png" width="150" alt="Appearance"></a><br><sub>Appearance</sub></td>
+    <td align="center"><a href="landing/ui/04-player.png"><img src="landing/ui/04-player.png" width="150" alt="Player, cover styles"></a><br><sub>Player</sub></td>
+    <td align="center"><a href="landing/ui/05-lyrics.png"><img src="landing/ui/05-lyrics.png" width="150" alt="Lyrics"></a><br><sub>Lyrics</sub></td>
+    <td align="center"><a href="landing/ui/06-audio-effects.png"><img src="landing/ui/06-audio-effects.png" width="150" alt="Audio effects"></a><br><sub>Audio effects</sub></td>
+    <td align="center"><a href="landing/ui/07-presets.png"><img src="landing/ui/07-presets.png" width="150" alt="Presets"></a><br><sub>Presets</sub></td>
+    <td align="center"><a href="landing/ui/08-premium-and-ads.png"><img src="landing/ui/08-premium-and-ads.png" width="150" alt="Premium, ads and privacy"></a><br><sub>Premium &amp; ads</sub></td>
+    <td align="center"><a href="landing/ui/09-labs.png"><img src="landing/ui/09-labs.png" width="150" alt="Labs"></a><br><sub>Labs</sub></td>
+    <td align="center"><a href="landing/ui/10-downloads.png"><img src="landing/ui/10-downloads.png" width="150" alt="Downloads"></a><br><sub>Downloads</sub></td>
+  </tr>
+</table>
+
+The player still has its cover card painted over with a flat plate, so the track that was playing is not in the
+picture.
+
 ## Install
 
 You need a decrypted Spotify IPA build of PwEevee, signed with your own certificate — AltStore, SideStore,

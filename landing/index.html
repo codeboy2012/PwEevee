@@ -390,6 +390,86 @@
     .channel--nightly { --band: #2b1a4d; --band-ink: #cbb6ff; }
     .channel--alpha { --band: #b31220; --band-ink: #ffe9e9; }
 
+    /* ── screenshots ─────────────────────────────────────────── */
+
+    .shots { margin: 0 0 clamp(2.5rem, 6vh, 3.75rem); }
+
+    .shots-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .4rem 1.5rem;
+      margin-bottom: .9rem;
+    }
+
+    .shots-head h2 {
+      margin: 0;
+      font-size: .95rem;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+
+    .shots-head p {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: .72rem;
+      letter-spacing: .04em;
+      color: var(--faint);
+    }
+
+    /* Runs past the page gutter so the rail reads as one strip rather than a boxed row. */
+    .rail {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(10.5rem, 13rem);
+      gap: .85rem;
+      margin-inline: calc(var(--gutter) * -1);
+      padding: .1rem var(--gutter) .7rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--gutter);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(243, 242, 238, .2) transparent;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .rail::-webkit-scrollbar { height: 6px; }
+    .rail::-webkit-scrollbar-track { background: transparent; }
+    .rail::-webkit-scrollbar-thumb { background: rgba(243, 242, 238, .16); border-radius: 999px; }
+
+    .shot {
+      scroll-snap-align: start;
+      margin: 0;
+      overflow: hidden;
+      border: 1px solid var(--line-soft);
+      border-radius: 14px;
+      background: #0a0b0d;
+    }
+
+    .shot img { display: block; width: 100%; height: auto; }
+
+    .shot figcaption {
+      padding: .55rem .7rem .6rem;
+      border-top: 1px solid var(--line-soft);
+      font-family: var(--mono);
+      font-size: .66rem;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shots-note {
+      margin: .7rem 0 0;
+      font-size: .82rem;
+      color: var(--faint);
+      max-width: 46rem;
+    }
+
     /* ── freebuff ───────────────────────────────────────────── */
 
     .sponsor {
@@ -539,6 +619,60 @@
           <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.7-alpha">Release notes</a>
           <div class="band">Alpha</div>
         </article>
+      </section>
+
+      <section class="shots" aria-labelledby="shots-title">
+        <div class="shots-head">
+          <h2 id="shots-title">Screens</h2>
+          <p>ten stills &middot; scroll sideways &rarr;</p>
+        </div>
+        <div class="rail" tabindex="0" role="group" aria-label="Screenshots of the settings pane">
+        <figure class="shot">
+          <img src="ui/01-root.png" width="900" height="1955" loading="lazy" alt="Settings root: Playback and Interface lists">
+          <figcaption>01 &middot; Root</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/02-app-icon.png" width="900" height="1955" loading="lazy" alt="App icon picker with the Winter icon previewed">
+          <figcaption>02 &middot; App icon</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/03-appearance.png" width="900" height="1955" loading="lazy" alt="Appearance page with accent colour and gradients">
+          <figcaption>03 &middot; Appearance</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/04-player.png" width="900" height="1955" loading="lazy" alt="Player page: cover style buttons with the artwork blanked">
+          <figcaption>04 &middot; Player</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/05-lyrics.png" width="900" height="1955" loading="lazy" alt="Lyrics page: landscape lyrics, word timing, delay">
+          <figcaption>05 &middot; Lyrics</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/06-audio-effects.png" width="900" height="1955" loading="lazy" alt="Audio effects page: effects, presets, headphones">
+          <figcaption>06 &middot; Audio effects</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/07-presets.png" width="900" height="1955" loading="lazy" alt="Preset list">
+          <figcaption>07 &middot; Presets</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/08-premium-and-ads.png" width="900" height="1955" loading="lazy" alt="Premium, ads and privacy switches">
+          <figcaption>08 &middot; Premium, ads &amp; privacy</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/09-labs.png" width="900" height="1955" loading="lazy" alt="Labs page">
+          <figcaption>09 &middot; Labs</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="ui/10-downloads.png" width="900" height="1955" loading="lazy" alt="Downloads page and PIXIE download manager">
+          <figcaption>10 &middot; Downloads</figcaption>
+        </figure>
+        </div>
+        <p class="shots-note">
+          Taken on a real iPhone 17 Pro Max running iOS 27.0.1, with PwEevee 3.5.7 Alpha, then scaled down to 900 px
+          wide. In the player still the cover card is a flat plate, so the track that was playing stays out of the
+          picture.
+        </p>
       </section>
 
       <section class="grid" aria-label="What is on this page instead">
