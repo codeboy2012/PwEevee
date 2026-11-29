@@ -1,0 +1,61 @@
+// About: the latest PwEevee release on GitHub, checked silently and cached for six hours.
+#import <UIKit/UIKit.h>
+#import "Settings/SGModPage.h"
+
+extern NSString *const SGUpdateCheckedNotification;   // on the main thread, after a check ends either way
+
+// The latest stable GitHub release.
+@interface SGUpdateRelease : NSObject
+@property (nonatomic, copy) NSString *version;   // without the tag's v
+@property (nonatomic, copy) NSString *url;       // the release page, where the .deb is
+@end
+
+SGUpdateRelease *SGUpdateNewestRelease(void);
+NSString *SGUpdateVersion(void);  // nil unless GitHub has a release newer than this build
+void SGCheckForUpdate(void);
+UIViewController *SGContributorsPage(void); // Contributors.m: everyone GitHub lists for the repository
+
+extern NSString *const SGSigningHelpURL;
+NSString *SGSigningAppIdentifier(void);      // App ID without the team prefix, nil if unreadable
+BOOL SGSigningOpensFromLockScreen(void);     // YES when unreadable, so a build that works stays quiet
+SGModRow *SGSigningWarningRow(void);          // nil while the signature is sound
+void SGCheckSigningOnce(void);
+// The sideloading profile's ExpirationDate: nil when the app carries none (TrollStore, Xcode install).
+NSDate *SGSigningExpiryDate(void);
+NSInteger SGSigningDaysLeft(void);            // NSIntegerMax without a profile, 0 once it has run out
+NSString *SGSigningExpiryText(void);          // "3 Dec 2026 at 14:32 · 6 days left"
+SGModRow *SGSigningExpiryRow(void);           // the date, or a warning while two days or fewer are left
+void SGCheckSigningExpiryOnce(void);          // launch: says so once a day inside those two
+void SGShowSigningFixIfPending(void);   // the sheet the tour held back, if any
+// The Misc switch (App/ModSettings.x) hides both the settings banner and the once-per-signature alert.
+#define SGKeyHideSigningWarning @"spotifyglass.hide.signingWarning"
+// AppIcon.m: set once an icon has been chosen, so the build's own default is applied only to a copy nobody
+// has picked an icon on yet.
+#define SGKeyIconChosen @"spotifyglass.appIcon.chosen"
+
+void SGExportSettings(void);
+void SGImportSettings(void);
+
+// AppIcon.m: the row that opens the list of app icons, nil in a build without them (scripts/app-icons.sh).
+SGModRow *SGAppIconRow(void);
+// AppIcon.m: the icon a fresh copy wears before anybody picks one — Winter — applied once, at launch.
+void SGDefaultIconOnce(void);
+// CustomIcon.m: the editor for the person's own icon, and the picture it last made (shown in the list).
+UIViewController *SGCustomIconPage(void);
+NSString *SGCustomIconPreviewPath(void);
+
+// Where the running build sits against the newest release, and where to say what is wrong with it.
+extern NSString *const SGReleasesURL;   // every release, on GitHub
+extern NSString *const SGIssuesURL;     // a new issue
+NSString *SGSupportEmail(void);         // the address the build's problems go to, and the only one used
+BOOL SGIsPrereleaseBuild(void);         // alpha, beta, nightly or dev in this build's version
+void SGOpenIssueEmail(void);            // a mail draft carrying this build's details
+SGModRow *SGLatestReleaseRow(void);     // "Latest release", live: it refreshes when a check ends
+// GitHub and email, with what to know about *.dpdns.org filtering before writing.
+SGModSection *SGReportSection(void);
+
+UIViewController *SGAboutPage(void);   // the Mod page
+UIViewController *SGMaintenancePage(void);
+UIViewController *SGSettingsBackupPage(void);   // Maintenance.m: the mode switch and the resets
+UIViewController *SGExperimentalPage(void);     // Experimental.m: Chroma 1.2.0-beta.3's free features, ported
+UIViewController *SGDeviceLogsPage(void);

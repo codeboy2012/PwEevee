@@ -1,49 +1,25 @@
-# Local AI/build tooling
-.freebuff/
-
-# Build outputs
-dist/
-
-# Temporary unified build workspace
-PwEvevee/build-system/_work/
-
-# Theos build workspace and tweak packages
-Spotipw/tweak/.theos/
-Spotipw/tweak/packages/
-Spotipw/out/
-Spotipw/ipa/*.ipa
-
-# Large IPA/source artifacts
-Evevee Spotify/source-artifacts/*.ipa
-
-# General IPA outputs
 *.ipa
-
-# Private reference material and extracted app bundles — never publish
-private-reference/
-audit/ipas/
-audit/brand-sweep/work/
-audit/reposnap/
-audit/upstream/
-parallel-tmp/
 *.mobileprovision
 *.p12
-*.p8
-*.cer
-*.key
-.signing.env
-
-# Internal assistant notes and vendor binary packages
-source/.agents/
-source/.claude/
-source/vendor/*.deb
-release-candidate/*.deb
-
-# Local logs, environment files, Python caches and OS metadata
-*.log
-.env
-.env.local
-__pycache__/
-*.pyc
 .DS_Store
-Thumbs.db
+.signing.env
+Developer/
+Distribution/
+Password*.txt
+__pycache__/
+out/
+trees/*.txt
+tweak/.theos/
+tweak/obj/
+tweak/packages/
+tweak/Sources/Shared/Flags/SGFlagList.m
+/trees/continuous
+/trees/clean
+harness/*/build/
+vendor/*/build/
+/video
+
+# exFAT volume metadata and Xcode per-user state: not content, only ever junk in a clone
+._*
+xcuserdata/
+*.xcuserstate

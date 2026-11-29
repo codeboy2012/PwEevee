@@ -6,6 +6,23 @@ This is a phase plan, not a release schedule. There are no release dates or esti
 
 The current release is **v3.1.6.1**. It will remain available through [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases/tag/v3.1.6.1) while v4 is developed.
 
+## Where the project is now
+
+The repository builds the 3.5 line today: **3.5.7-alpha**, on Spotify 9.1.90. What that build has:
+
+- **One mod in charge.** EeveeSpotify ships inside the IPA and PwEevee's settings own the switches both mods
+  share, greying out EeveeSpotify's copies. Chroma is no longer bundled or loaded; its icons remain as a group.
+- **An app icon system.** 79 icons in six groups — Official, PwEevee, Chroma, Eevee, Community and Seasonal —
+  search over the list, a live preview of the icon in use, and a picture per app appearance. Community takes
+  contributions as a folder per icon.
+- **Maintenance.** Regular Spotify Mode stops the mod applying anything while keeping every setting, and the
+  resets are split by scope: preferences only, cached files, or everything PwEevee wrote.
+- **Diagnostics and settings.** Device logs, settings export and import, the signing expiry this copy carries,
+  and the audio-effect presets.
+
+Everything below is the v4 plan, and stays a phase plan: status changes only when the work is implemented,
+verified and shipped.
+
 ## Phase 1 — v3 transition and cleanup
 
 **Status: in progress**

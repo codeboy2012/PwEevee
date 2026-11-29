@@ -1,0 +1,26 @@
+
+{
+  "name": "PwEevee",
+  "identifier": "com.codeboy2012.source",
+  "apps": [
+    {
+      "name": "PwEevee",
+      "bundleIdentifier": "com.spotify.client",
+      "developerName": "codeboy2012",
+      "subtitle": "An open-source Spotify customization project.",
+      "localizedDescription": "PwEevee: an open-source Spotify mod with audio effects and presets, lyrics, downloads and a Liquid Glass look.",
+      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/icon.png",
+      "tintColor": "#1DB954",
+      "category": "music",
+      "versions": [
+        {
+          "version": "3.5.7",
+          "date": "2026-11-28",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.4/PwEevee-3.5.7.ipa",
+          "size": 267767904,
+          "minOSVersion": "15.0"
+        }
+      ]
+    }
+  ]
+}

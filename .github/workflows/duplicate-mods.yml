@@ -1,0 +1,38 @@
+name: Duplicate mods are not supported
+
+# Allow duplicate mods lets two mods keep the same setting on at once, which is unsupported: the app can
+# break in ways PwEevee cannot fix. A report that says so is marked invalid and closed.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+jobs:
+  invalid:
+    if: contains(github.event.issue.body, 'On, and both mods had the same setting on')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const issue_number = context.issue.number
+            try {
+              await github.rest.issues.createLabel({ owner, repo, name: 'invalid', color: 'b60205',
+                description: 'Not reproducible in a supported setup' })
+            } catch (error) {
+              if (error.status !== 422) throw error   // 422: the label is already there
+            }
+            await github.rest.issues.addLabels({ owner, repo, issue_number, labels: ['invalid'] })
+            await github.rest.issues.createComment({ owner, repo, issue_number,
+              body: [
+                'Closed as invalid: this report was filed with **Allow duplicate mods** on while both mods had the',
+                'same setting on. Duplicates are not supported and can break Spotify on their own, so the problem',
+                'cannot be told apart from the mod’s.',
+                '',
+                'To have it looked at, turn **Mod Settings → Other mods → Allow duplicate mods** off, turn the same',
+                'setting off in the other mod (its page under Other mods greys it out), and open a new report.',
+              ].join('\n') })
+            await github.rest.issues.update({ owner, repo, issue_number, state: 'closed', state_reason: 'not_planned' })

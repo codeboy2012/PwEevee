@@ -1,0 +1,373 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		CC8F6E9A08F65498812C7304 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 8B03F105932FEF6C57E320BD /* main.m */; };
+		2F068EB073A008D1BCBD57F4 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = EE46B42989CEF6714F2D9E26 /* AppDelegate.m */; };
+		E70676E5F08E119D954CC3F6 /* SourcesDemo.m in Sources */ = {isa = PBXBuildFile; fileRef = A68AE590BDF197647B205ADC /* SourcesDemo.m */; };
+		EC70A45BF239CBBC55E6C491 /* stubs.m in Sources */ = {isa = PBXBuildFile; fileRef = 805A43548611710065F75BF2 /* stubs.m */; };
+		B4F7E1CD8852DE77D24B5C58 /* SettingsStubs.m in Sources */ = {isa = PBXBuildFile; fileRef = 0224CAF67BBA1D94D9C1F737 /* SettingsStubs.m */; };
+		F7AD2F8473E2082FADFB3E90 /* Core/SGLog.m in Sources */ = {isa = PBXBuildFile; fileRef = B1716420BD004247023C5889 /* Core/SGLog.m */; };
+		E06FD1AECAAFF92E2576EDBA /* Core/SGPrefs.m in Sources */ = {isa = PBXBuildFile; fileRef = CA0D60C664D0E9EB23C4A518 /* Core/SGPrefs.m */; };
+		D1A2758EB8E6F451A54C3A33 /* Core/SGViewTree.m in Sources */ = {isa = PBXBuildFile; fileRef = 30B2C5CA23C8212976073A44 /* Core/SGViewTree.m */; };
+		D7817EC22510B87897C1E18C /* Core/SGFlagForce.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C27DA616A8B51E11A194E3B /* Core/SGFlagForce.m */; };
+		DD2069F4E6D58F9FB260A29D /* Core/SGUIMode.m in Sources */ = {isa = PBXBuildFile; fileRef = A64742F5703EC0FF2E6C1626 /* Core/SGUIMode.m */; };
+		DC96218F9F3531DD071AD752 /* Settings/SGPage.m in Sources */ = {isa = PBXBuildFile; fileRef = 72A87BF4D8A6C8E01C201439 /* Settings/SGPage.m */; };
+		D81AFEBAD6EC26018D4E4A52 /* Settings/SGPageStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = 95D03D3A2186B457FBC3243A /* Settings/SGPageStyle.m */; };
+		EAFCBFDEBDB8B36B83E4CBDD /* Settings/SGSourcesPage.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A3EA93DDE9AB37A34E65942 /* Settings/SGSourcesPage.m */; };
+		70FF96674E7540A9CE0149DA /* App/ModSettings.m in Sources */ = {isa = PBXBuildFile; fileRef = 731D965F57E8385A8FB55B87 /* App/ModSettings.m */; };
+		8F675E5DAA89E796EBE8471E /* Settings/SGModPage.m in Sources */ = {isa = PBXBuildFile; fileRef = DB8B388BEF4F8F8CD169D5F0 /* Settings/SGModPage.m */; };
+		BCFA0D2B7DD8E336FB2CC4F7 /* Settings/SGMarquee.m in Sources */ = {isa = PBXBuildFile; fileRef = C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */; };
+		DEC3F53D3229C713BAF695C2 /* Settings/SGOrderPage.m in Sources */ = {isa = PBXBuildFile; fileRef = E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */; };
+		4191CD790BD0D14C0661B59B /* Shared/AudioEffects/AudioEffectsSettings.m in Sources */ = {isa = PBXBuildFile; fileRef = A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */; };
+		FD3EBAF9602175C68EF224DA /* Shared/AudioEffects/AudioEffectsPage.m in Sources */ = {isa = PBXBuildFile; fileRef = C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */; };
+		8919F0AD1271A42A2E768FDD /* Shared/AudioEffects/SGDSPCurveView.m in Sources */ = {isa = PBXBuildFile; fileRef = 26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */; };
+		80E14EA51BB463E86B05FCBB /* Shared/AudioEffects/AudioEffectsLibraryPage.m in Sources */ = {isa = PBXBuildFile; fileRef = 729B4C09B14D58A0A2B29E02 /* Shared/AudioEffects/AudioEffectsLibraryPage.m */; };
+		76FB2308642B7F2426E1EE04 /* Shared/AudioEffects/SGDSPFilters.m in Sources */ = {isa = PBXBuildFile; fileRef = F7C0274859ED309707D7EA77 /* Shared/AudioEffects/SGDSPFilters.m */; };
+		667073E79AB12BCB7D8CA031 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCE8909EFD0DCCF5C1555D91 /* UIKit.framework */; };
+		FCA73D44CDDA8225A147FE99 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7BA701875758C6D88F8E67B9 /* QuartzCore.framework */; };
+		EAD9F7F4C44711383343EACD /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 20F874CBD34735DE37F3FC35 /* CoreGraphics.framework */; };
+		6E9979A6B1E10D06CFC066EA /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EF7DFFCBB5A604F4D8D3155 /* UniformTypeIdentifiers.framework */; };
+		3CF9F2DF84E169C9F6F9FB07 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 57519412D79AB28F2FC3C240 /* Accelerate.framework */; };
+		A335F91B45C34F4925DEC557 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 888D6A1351EDFC523D441416 /* Foundation.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		8B03F105932FEF6C57E320BD /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		EE46B42989CEF6714F2D9E26 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
+		A68AE590BDF197647B205ADC /* SourcesDemo.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SourcesDemo.m; sourceTree = "<group>"; };
+		805A43548611710065F75BF2 /* stubs.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = stubs.m; sourceTree = "<group>"; };
+		0224CAF67BBA1D94D9C1F737 /* SettingsStubs.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SettingsStubs.m; sourceTree = "<group>"; };
+		B1716420BD004247023C5889 /* Core/SGLog.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGLog.m; sourceTree = "<group>"; };
+		CA0D60C664D0E9EB23C4A518 /* Core/SGPrefs.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGPrefs.m; sourceTree = "<group>"; };
+		30B2C5CA23C8212976073A44 /* Core/SGViewTree.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGViewTree.m; sourceTree = "<group>"; };
+		8C27DA616A8B51E11A194E3B /* Core/SGFlagForce.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGFlagForce.m; sourceTree = "<group>"; };
+		A64742F5703EC0FF2E6C1626 /* Core/SGUIMode.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGUIMode.m; sourceTree = "<group>"; };
+		72A87BF4D8A6C8E01C201439 /* Settings/SGPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGPage.m; sourceTree = "<group>"; };
+		95D03D3A2186B457FBC3243A /* Settings/SGPageStyle.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGPageStyle.m; sourceTree = "<group>"; };
+		7A3EA93DDE9AB37A34E65942 /* Settings/SGSourcesPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGSourcesPage.m; sourceTree = "<group>"; };
+		731D965F57E8385A8FB55B87 /* App/ModSettings.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/App/ModSettings.m; sourceTree = "<group>"; };
+		DB8B388BEF4F8F8CD169D5F0 /* Settings/SGModPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGModPage.m; sourceTree = "<group>"; };
+		C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGMarquee.m; sourceTree = "<group>"; };
+		E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGOrderPage.m; sourceTree = "<group>"; };
+		A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsSettings.m; sourceTree = "<group>"; };
+		C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsPage.m; sourceTree = "<group>"; };
+		26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/SGDSPCurveView.m; sourceTree = "<group>"; };
+		729B4C09B14D58A0A2B29E02 /* Shared/AudioEffects/AudioEffectsLibraryPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsLibraryPage.m; sourceTree = "<group>"; };
+		F7C0274859ED309707D7EA77 /* Shared/AudioEffects/SGDSPFilters.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/SGDSPFilters.m; sourceTree = "<group>"; };
+		BCE8909EFD0DCCF5C1555D91 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		7BA701875758C6D88F8E67B9 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		20F874CBD34735DE37F3FC35 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		7EF7DFFCBB5A604F4D8D3155 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
+		57519412D79AB28F2FC3C240 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
+		888D6A1351EDFC523D441416 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		B79944B0DFD2243673A23E14 /* PwEeveeSim.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PwEeveeSim.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EB741EB20F8932ADC61B0107 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				667073E79AB12BCB7D8CA031 /* UIKit.framework in Frameworks */,
+				FCA73D44CDDA8225A147FE99 /* QuartzCore.framework in Frameworks */,
+				EAD9F7F4C44711383343EACD /* CoreGraphics.framework in Frameworks */,
+				6E9979A6B1E10D06CFC066EA /* UniformTypeIdentifiers.framework in Frameworks */,
+				3CF9F2DF84E169C9F6F9FB07 /* Accelerate.framework in Frameworks */,
+				A335F91B45C34F4925DEC557 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		956934E60556FDCE0710C957 = {
+			isa = PBXGroup;
+			children = (
+				56A1B566039BA486F2D6DC66 /* PwEeveeSim */,
+				4728558F98D38C8C0B7830C8 /* Tweak sources */,
+				AFC114BDA491C6FB97919EFD /* Frameworks */,
+				CC0F68FE2D81F9614883F277 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		56A1B566039BA486F2D6DC66 /* PwEeveeSim */ = {
+			isa = PBXGroup;
+			children = (
+				8B03F105932FEF6C57E320BD /* main.m */,
+				EE46B42989CEF6714F2D9E26 /* AppDelegate.m */,
+				A68AE590BDF197647B205ADC /* SourcesDemo.m */,
+				805A43548611710065F75BF2 /* stubs.m */,
+				0224CAF67BBA1D94D9C1F737 /* SettingsStubs.m */,
+			);
+			path = PwEeveeSim;
+			sourceTree = "<group>";
+		};
+		4728558F98D38C8C0B7830C8 /* Tweak sources */ = {
+			isa = PBXGroup;
+			children = (
+				B1716420BD004247023C5889 /* Core/SGLog.m */,
+				CA0D60C664D0E9EB23C4A518 /* Core/SGPrefs.m */,
+				30B2C5CA23C8212976073A44 /* Core/SGViewTree.m */,
+				8C27DA616A8B51E11A194E3B /* Core/SGFlagForce.m */,
+				A64742F5703EC0FF2E6C1626 /* Core/SGUIMode.m */,
+				72A87BF4D8A6C8E01C201439 /* Settings/SGPage.m */,
+				95D03D3A2186B457FBC3243A /* Settings/SGPageStyle.m */,
+				7A3EA93DDE9AB37A34E65942 /* Settings/SGSourcesPage.m */,
+				731D965F57E8385A8FB55B87 /* App/ModSettings.m */,
+				DB8B388BEF4F8F8CD169D5F0 /* Settings/SGModPage.m */,
+				C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */,
+				E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */,
+				A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */,
+				C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */,
+				26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */,
+				729B4C09B14D58A0A2B29E02 /* Shared/AudioEffects/AudioEffectsLibraryPage.m */,
+				F7C0274859ED309707D7EA77 /* Shared/AudioEffects/SGDSPFilters.m */,
+			);
+			name = "Tweak sources";
+			sourceTree = "<group>";
+		};
+		AFC114BDA491C6FB97919EFD /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				BCE8909EFD0DCCF5C1555D91 /* UIKit.framework */,
+				7BA701875758C6D88F8E67B9 /* QuartzCore.framework */,
+				20F874CBD34735DE37F3FC35 /* CoreGraphics.framework */,
+				7EF7DFFCBB5A604F4D8D3155 /* UniformTypeIdentifiers.framework */,
+				57519412D79AB28F2FC3C240 /* Accelerate.framework */,
+				888D6A1351EDFC523D441416 /* Foundation.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		CC0F68FE2D81F9614883F277 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B79944B0DFD2243673A23E14 /* PwEeveeSim.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* PwEeveeSim */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0C42E992F8137C5B02B02528 /* Build configuration list for PBXNativeTarget "PwEeveeSim" */;
+			buildPhases = (
+				78B9FD9EA24CAE7E052DA17C /* Sources */,
+				EB741EB20F8932ADC61B0107 /* Frameworks */,
+				966E70EE9C017A93B235DDBA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PwEeveeSim;
+			productName = PwEeveeSim;
+			productReference = B79944B0DFD2243673A23E14 /* PwEeveeSim.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					42AEFBAE01D2DFD981F7DA7D = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 24DF83E70DFC898B71CD8E2E /* Build configuration list for PBXProject "PwEeveeSim" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 956934E60556FDCE0710C957;
+			productRefGroup = CC0F68FE2D81F9614883F277 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42AEFBAE01D2DFD981F7DA7D /* PwEeveeSim */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		966E70EE9C017A93B235DDBA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		78B9FD9EA24CAE7E052DA17C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC8F6E9A08F65498812C7304 /* main.m in Sources */,
+				2F068EB073A008D1BCBD57F4 /* AppDelegate.m in Sources */,
+				E70676E5F08E119D954CC3F6 /* SourcesDemo.m in Sources */,
+				EC70A45BF239CBBC55E6C491 /* stubs.m in Sources */,
+				B4F7E1CD8852DE77D24B5C58 /* SettingsStubs.m in Sources */,
+				F7AD2F8473E2082FADFB3E90 /* Core/SGLog.m in Sources */,
+				E06FD1AECAAFF92E2576EDBA /* Core/SGPrefs.m in Sources */,
+				D1A2758EB8E6F451A54C3A33 /* Core/SGViewTree.m in Sources */,
+				D7817EC22510B87897C1E18C /* Core/SGFlagForce.m in Sources */,
+				DD2069F4E6D58F9FB260A29D /* Core/SGUIMode.m in Sources */,
+				DC96218F9F3531DD071AD752 /* Settings/SGPage.m in Sources */,
+				D81AFEBAD6EC26018D4E4A52 /* Settings/SGPageStyle.m in Sources */,
+				EAFCBFDEBDB8B36B83E4CBDD /* Settings/SGSourcesPage.m in Sources */,
+				70FF96674E7540A9CE0149DA /* App/ModSettings.m in Sources */,
+				8F675E5DAA89E796EBE8471E /* Settings/SGModPage.m in Sources */,
+				BCFA0D2B7DD8E336FB2CC4F7 /* Settings/SGMarquee.m in Sources */,
+				DEC3F53D3229C713BAF695C2 /* Settings/SGOrderPage.m in Sources */,
+				4191CD790BD0D14C0661B59B /* Shared/AudioEffects/AudioEffectsSettings.m in Sources */,
+				FD3EBAF9602175C68EF224DA /* Shared/AudioEffects/AudioEffectsPage.m in Sources */,
+				8919F0AD1271A42A2E768FDD /* Shared/AudioEffects/SGDSPCurveView.m in Sources */,
+				80E14EA51BB463E86B05FCBB /* Shared/AudioEffects/AudioEffectsLibraryPage.m in Sources */,
+				76FB2308642B7F2426E1EE04 /* Shared/AudioEffects/SGDSPFilters.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		E59047DDF7144BA57DB5F654 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		E35F8313DC47B3F7EA4D9B5A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		DCE8378CD5B2447BEE0DC71E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+				);
+				GCC_PREFIX_HEADER = "$(SRCROOT)/PwEeveeSim/SGVersion.h";
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/../tweak/Sources",
+					"$(SRCROOT)/../tweak/Sources/Shared/AudioEffects",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = PwEeveeSim/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pweevee.simulator;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		419F9F6523D6FB123FCFE4B4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+				);
+				GCC_PREFIX_HEADER = "$(SRCROOT)/PwEeveeSim/SGVersion.h";
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/../tweak/Sources",
+					"$(SRCROOT)/../tweak/Sources/Shared/AudioEffects",
+					"$(inherited)",
+				);
+				INFOPLIST_FILE = PwEeveeSim/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pweevee.simulator;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		24DF83E70DFC898B71CD8E2E /* Build configuration list for PBXProject "PwEeveeSim" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E59047DDF7144BA57DB5F654 /* Debug */,
+				E35F8313DC47B3F7EA4D9B5A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0C42E992F8137C5B02B02528 /* Build configuration list for PBXNativeTarget "PwEeveeSim" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DCE8378CD5B2447BEE0DC71E /* Debug */,
+				419F9F6523D6FB123FCFE4B4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

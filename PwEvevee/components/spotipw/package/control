@@ -1,9 +1,0 @@
-Package: com.spotipw
-Name: PwEevee
-Description: Liquid Glass for the Spotify iOS app
-Maintainer: PwEevee
-Author: PwEevee
-Section: Tweaks
-Architecture: iphoneos-arm
-Version: 3.1.6.1
-Installed-Size: 3188
