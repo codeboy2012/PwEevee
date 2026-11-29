@@ -42,7 +42,7 @@ chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chrom
 builds; it no longer is, but its icon artwork stays in the picker as its own group.
 
 > **This tree is the 3.5 alpha, published as
-> [v3.5.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.7-alpha) on 29 November 2026.**
+> [v3.5.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.7-alpha) on 28 November 2026.**
 > `version.txt` says **3.5.7-alpha** and the builds here target **Spotify 9.1.90**. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
 > [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in

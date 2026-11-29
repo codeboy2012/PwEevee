@@ -11,7 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
-| 3.5.7-alpha | `v3.5.7-alpha` | 29 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
+| 3.5.7-alpha | `v3.5.7-alpha` | 28 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
 | 3.5.4-alpha | — | 18 November 2026 | The first alpha of the 3.5 line, built in the backend only |
 | v3.1.6.1 | `v3.1.6.1` | 30 October 2026 | The icon system release |
 | v3.1.5 | `v3.1.5` | 28 October 2026 | Downloads engine fix |
@@ -28,7 +28,7 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
-## 3.5.7-alpha — 29 November 2026
+## 3.5.7-alpha — 28 November 2026
 
 Everything this build carries from the 3.5.4 alpha on. Chroma is out of the package — it is neither bundled
 nor loaded — so what ships is PwEevee's own settings layer over EeveeSpotify.
