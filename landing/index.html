@@ -312,11 +312,83 @@
 
     .card ul { margin: 0; padding-left: 1rem; }
     .card li { margin-bottom: .35rem; }
-    .card code {
+    .card code, .channel code {
       font-family: var(--mono);
       font-size: .82em;
       color: var(--cream);
     }
+
+    /* ── build channels ─────────────────────────────────────── */
+
+    .channels {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .channel {
+      --band: var(--green);
+      --band-ink: #04160b;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: .3rem;
+      padding: 1.15rem 1.2rem 3.5rem;
+      border: 1px solid var(--line-soft);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.012);
+    }
+
+    .channel h3 {
+      margin: 0;
+      font-size: .92rem;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+
+    .channel .ver {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: .78rem;
+      color: var(--cream);
+    }
+
+    .channel p.line {
+      margin: 0;
+      font-size: .84rem;
+      color: var(--muted);
+    }
+
+    .channel .more {
+      margin-top: auto;
+      padding-top: .55rem;
+      font-size: .78rem;
+      color: var(--faint);
+    }
+
+    .channel .more:hover { color: var(--ink); }
+
+    .channel .band {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 2.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--band);
+      color: var(--band-ink);
+      font-family: var(--mono);
+      font-size: .66rem;
+      font-weight: 500;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      padding-left: .3em;
+    }
+
+    .channel--nightly { --band: #2b1a4d; --band-ink: #cbb6ff; }
+    .channel--alpha { --band: #b31220; --band-ink: #ffe9e9; }
 
     /* ── freebuff ───────────────────────────────────────────── */
 
@@ -370,11 +442,13 @@
     @media (max-width: 62rem) {
       .hero { grid-template-columns: 1fr; align-items: start; }
       .grid { grid-template-columns: 1fr 1fr; }
+      .channels { grid-template-columns: 1fr; }
       .spec { max-width: 30rem; }
     }
 
     @media (max-width: 40rem) {
       .grid { grid-template-columns: 1fr; }
+      .channels { grid-template-columns: 1fr; }
       .masthead { padding-block: 1rem; }
       .signal { font-size: .66rem; }
       .actions { align-items: stretch; flex-direction: column; }
@@ -438,6 +512,33 @@
           </dl>
           <p class="spec-note">Sign it with your own sideloader. Nothing here is signed for you.</p>
         </aside>
+      </section>
+
+      <section class="channels" aria-label="Build channels">
+        <article class="channel channel--stable">
+          <h3>Stable</h3>
+          <p class="ver">3.1.6.1</p>
+          <p class="line">The last finished release: 93 icons in five groups, Chroma out of the package.</p>
+          <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v3.1.6.1">Release notes</a>
+          <div class="band">Stable</div>
+        </article>
+
+        <article class="channel channel--nightly">
+          <h3>Nightly</h3>
+          <p class="ver">2.1.0-pre</p>
+          <p class="line">Published once, 10 October 2026, on Spotify 9.1.88 — its IPA is the decrypted base that
+            build sat on, not a finished mod.</p>
+          <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v2.1.0-pre">Release notes</a>
+          <div class="band">Nightly</div>
+        </article>
+
+        <article class="channel channel--alpha">
+          <h3>Alpha</h3>
+          <p class="ver">3.5.7-alpha</p>
+          <p class="line">What <code>version.txt</code> says today, and every alpha before it, on Spotify 9.1.90.</p>
+          <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.7-alpha">Release notes</a>
+          <div class="band">Alpha</div>
+        </article>
       </section>
 
       <section class="grid" aria-label="What is on this page instead">
