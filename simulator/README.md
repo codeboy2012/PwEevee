@@ -2,9 +2,13 @@
 
 The tweak's own pages, built as a plain UIKit app you can run in the iOS Simulator. It exists so anyone can open
 the project, read and change the settings interface, and see the result without Spotify, a jailbreak, a signing
-certificate or a phone. Spotify itself cannot go in the Simulator — its app is an arm64 device binary built against the iOS device SDK,
-not a Simulator build, and the App Store copy is encrypted on top of that — which is exactly why this harness
-is made of the tweak's sources rather than of Spotify.
+certificate or a phone. Spotify itself cannot go in the Simulator, and no amount of setup changes that: the
+app PwEevee patches is the arm64 **device** build — `Payload/Spotify.app/Spotify` is a Mach-O arm64 executable
+whose `DTPlatformName` is `iphoneos` — so there is no Simulator slice to run on any Mac, Apple Silicon
+included. The copy the pipeline starts from is decrypted, which is what makes injecting a dylib possible at
+all; an App Store copy is not, and that is a separate problem from the missing Simulator slice. Decrypted is
+not the same as Simulator-buildable, which is exactly why this harness is made of the tweak's sources rather
+than of Spotify.
 
 PwEevee is free software under the [GNU GPL v3.0](../LICENSE), and that covers this harness too: you may build
 it, change it, publish it and sell it, as long as the GPL's conditions travel with it — the source, the notices,
