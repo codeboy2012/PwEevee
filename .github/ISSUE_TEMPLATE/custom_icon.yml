@@ -2,6 +2,8 @@ name: Custom icon
 description: Hand over an app icon for the Community group
 title: "[Icon] "
 labels: ["icons"]
+assignees: ["codeboy2012"]
+type: Task
 body:
   - type: markdown
     attributes:
