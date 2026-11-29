@@ -1,6 +1,6 @@
 # Changelog
 
-Everything PwEevee has shipped, newest first: the 3.5 line, whose first published build is 3.5.7-alpha, all twelve
+Everything PwEevee has shipped, newest first: the 3.5 line, whose first published build is 3.5.7-alpha, all thirteen
 GitHub releases, the one pull request the repository has taken, every issue, the work that went into the repository
 between releases, and the upstream spoti.pw changelog the project grew out of.
 
@@ -11,6 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
+| 3.5.8 | `v3.5.8` | 29 November 2026 | Japanese and Turkish for the mod's own screens, Taurus out of the package |
 | 3.5.7-alpha | `v3.5.7-alpha` | 28 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
 | 3.5.4-alpha | — | 18 November 2026 | The first alpha of the 3.5 line, built in the backend only |
 | v3.1.6.1 | `v3.1.6.1` | 30 October 2026 | The icon system release |
@@ -27,6 +28,29 @@ was made in the backend only.
 
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
+
+## 3.5.8 — 29 November 2026
+
+The 3.5.7 alpha's build, with the mod's own screens now readable in two more languages and the last trace of
+another mod taken out of the package.
+
+### Features
+
+* Language, in Mod › Misc: System, English, 日本語 or Türkçe. System follows the phone, so a Japanese or Turkish
+  device gets those pages with no setting changed; the picker saves straight away and the pages redraw, and
+  Cancel is translated with everything else
+* The settings pages in Japanese: page titles, section headings, every row and the choice pages' labels and
+  notes, from a table keyed on the English the tweak already writes, so a string the table does not know stays
+  English rather than going blank
+* The rest of the mod in Turkish: a small dylib, inert unless Spotify itself runs in Turkish, swaps the English
+  drawn by `spotifyglass.dylib` and `SpotifyAudioProbe.dylib` for Turkish at the UIKit setters the tweak draws
+  through — lyrics, Sing, Downloads, the audio effects, alerts, menus and the tour included — and leaves
+  Spotify's own labels, a song called "Close" among them, untouched. `extension/Turkish/untranslated.py` lists
+  what a new build shows that the table does not cover yet
+* `scripts/pipeline.sh` builds and injects the Turkish dylib; `--no-turkish` leaves it out
+* Nothing of Taurus in the package: the other mod's `OpenSpotify.appex` that the base IPA carried is dropped at
+  the end of the build, so the app lists one "Open in Spotify" row, and the 3.5.7 alpha's asset was rebuilt
+  without it as well
 
 ## 3.5.7-alpha — 28 November 2026
 
