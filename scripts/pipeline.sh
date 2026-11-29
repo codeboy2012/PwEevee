@@ -229,6 +229,34 @@ fi
 cyan -i "$IN" -o "$OUT" -f "${FILES[@]}" -l "$ROOT/out/.injection.plist" ${BUNDLE_ID:+-b "$BUNDLE_ID"} ${NAME:+-n "$NAME"} ${ICON:+-k "$ICON"} -w -s --overwrite
 rm -f "$ROOT/out/.injection.plist"
 
+# A base IPA that another mod built carries that mod's copy of the Safari link opener too, and two of them in
+# one app make Safari list "Open in Spotify" twice, with nothing to choose between the rows. Only this build's
+# own extension ships, so every other opener bundle in the payload goes, before anything else rewrites it.
+OWN_APPEX="${APP_DIR}PlugIns/PwEeveeOpenSpotify.appex"
+# The listing goes to a file: `unzip -Z1 | grep -q` under pipefail answers for unzip's SIGPIPE (141), not for
+# the match, so the check would quietly never fire.
+ENTRIES="$ROOT/out/.payload-entries.txt"
+unzip -Z1 "$OUT" > "$ENTRIES"
+FOREIGN_OPENERS="$(grep -oE "${APP_DIR}PlugIns/[A-Za-z0-9_.-]+OpenSpotify\.appex" "$ENTRIES" \
+                   | sort -u | grep -vxF "$OWN_APPEX" || true)"
+if [ -n "$FOREIGN_OPENERS" ]; then
+  while IFS= read -r appex; do
+    echo "==> dropping another mod's Open in Spotify extension: ${appex##*/}"
+    # The pattern carries no trailing slash: the archive has the bundle's files, and whether it also lists
+    # the directory itself is up to zip. Both go.
+    zip -qd "$OUT" "$appex*" \
+      || { echo "could not remove $appex from $OUT" >&2; exit 1; }
+  done <<< "$FOREIGN_OPENERS"
+  unzip -Z1 "$OUT" > "$ENTRIES"
+  while IFS= read -r appex; do
+    if grep -qF "$appex" "$ENTRIES"; then
+      echo "$appex is still in $OUT" >&2
+      exit 1
+    fi
+  done <<< "$FOREIGN_OPENERS"
+fi
+rm -f "$ENTRIES"
+
 echo "==> loading the App Group shim in the home screen widget"
 WIDGET_BIN="${APP_DIR}PlugIns/WidgetExtension.appex/WidgetExtension"
 if unzip -l "$OUT" "$WIDGET_BIN" >/dev/null 2>&1; then
