@@ -1,6 +1,6 @@
 # PwEevee: commercial use, attribution, and what the licence allows
 
-Effective 29 November 2026. This replaces the policy of 27 November 2026, which required written
+Effective 28 November 2026. This replaces the policy of 27 November 2026, which required written
 authorization for commercial use; that requirement has been withdrawn (see the last section).
 
 PwEevee is free software under the **GNU General Public License, version 3.0**. The full text is
@@ -65,7 +65,7 @@ Spotify.
 
 ## Why the earlier policy is gone
 
-Until 29 November 2026 this file required explicit written authorization for any commercial use
+Until 28 November 2026 this file required explicit written authorization for any commercial use
 and threatened enforcement without it. PwEevee's own code is now published under GPL-3.0, and
 that licence does not permit an extra "commercial use needs permission" term on top of it — the
 old policy was, for the code it claimed to cover, unenforceable and contradicted the licence the
