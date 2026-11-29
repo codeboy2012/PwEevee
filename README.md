@@ -143,7 +143,8 @@ See [`simulator/README.md`](simulator/README.md) for what it covers and what it 
 
 Use the [issue chooser](https://github.com/codeboy2012/PwEevee/issues/new/choose) for bugs, crashes,
 compatibility reports and feature requests, or write to
-[pweevee.feedback@gmail.com](mailto:pweevee.feedback@gmail.com) if you would rather not use GitHub. Include the
+[codeboy2012@pweevee.skytweak.dpdns.org](mailto:codeboy2012@pweevee.skytweak.dpdns.org) if you would rather not use
+GitHub. Include the
 exact PwEevee, Spotify, iOS and device versions — each alpha's release notes say what was verified in that
 build and what was not.
 
