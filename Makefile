@@ -38,6 +38,10 @@ log:     ## stream the tweak's log lines from the phone
 flags:    ## regenerate tweak/Sources/Shared/Flags/SGFlagList.m, Spotify's remote-config flags, from the IPA
 	./scripts/extract-flags.py $(IPA)
 
+.PHONY: check-base
+check-base:  ## check that ipa/ holds a stock decrypted Spotify the tree can build on
+	python3 ./scripts/check-base-ipa.py $(IPA)
+
 .PHONY: test-safari
 test-safari:  ## link routing, lifecycle and extension packaging regression checks
 	node --test tests/open-spotify/*.test.cjs
