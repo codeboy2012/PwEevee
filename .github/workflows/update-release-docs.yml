@@ -1,15 +1,28 @@
-# When a release is published, the docs that name the current build follow it: the README status note, the
-# CHANGELOG heading and at-a-glance row, and the landing page's Current build card, hero eyebrow and releases
-# line. The rewrites come from scripts/update-release-docs.py, which only writes values that are actually wrong,
-# so a release the docs already describe leaves every file alone and no commit is made.
+# Keeps the docs that name the current build in step with the newest release, and keeps a green run honest.
 #
-# The script can be run by hand too:
+# Two jobs:
+#   drift   on a push to main that touches the three docs or the script: runs the script in --check mode, which
+#           fails when an expected line no longer matches (somebody reworded it) or when the files disagree with
+#           each other about the version, tag or date. This is what makes green mean something between releases.
+#   update  when a release is published (or Run workflow with a tag): writes the release's version and date into
+#           the docs, commits whatever changed, and then fails the run if the script could not update everything —
+#           a missing CHANGELOG section has to be written by a person, so that case is red, not green.
+#
+# The work itself is scripts/update-release-docs.py, which can be run by hand:
+#   scripts/update-release-docs.py --check
 #   scripts/update-release-docs.py --tag v3.5.8-alpha --published-at 2026-12-05T10:00:00Z --dry-run
 name: Release docs
 
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - CHANGELOG.md
+      - landing/index.html
+      - scripts/update-release-docs.py
   workflow_dispatch:
     inputs:
       tag:
@@ -27,8 +40,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  drift:
+    if: github.repository == 'codeboy2012/PwEevee' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that the docs still match, and agree with each other
+        run: python3 scripts/update-release-docs.py --check
+
   update:
-    if: github.repository == 'codeboy2012/PwEevee'
+    if: github.repository == 'codeboy2012/PwEevee' && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -36,6 +57,8 @@ jobs:
           ref: main
 
       - name: Write the release's tag and date into the docs
+        id: docs
+        continue-on-error: true
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
           PUBLISHED_AT: ${{ github.event.release.published_at || inputs.published_at }}
@@ -44,7 +67,7 @@ jobs:
           set -eu
           if [ -z "$TAG" ]; then
             echo "::error::no release tag to write; pass one to workflow_dispatch"
-            exit 1
+            exit 2
           fi
           if [ -z "$PUBLISHED_AT" ]; then
             PUBLISHED_AT=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
@@ -55,7 +78,9 @@ jobs:
           fi
           python3 scripts/update-release-docs.py --tag "$TAG" --published-at "$PUBLISHED_AT"
 
+      # Whatever the script did manage to write is worth keeping even when it exits non-zero, so this runs either way.
       - name: Commit when a value changed
+        if: always()
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
@@ -75,3 +100,10 @@ jobs:
           release, written by scripts/update-release-docs.py from the release event.
           MSG
           git push
+
+      # The run has to be red when the docs it was asked to update are not all updated.
+      - name: Fail when the docs were not all written
+        if: always() && steps.docs.outcome == 'failure'
+        run: |
+          echo "::error::the docs could not all be updated for this release — see the step above for the line that drifted (exit 2) or the CHANGELOG section still to write (exit 3)"
+          exit 1

@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Keep the docs that name the current build in step with a published release.
+"""Keep the docs that name the current build in step with a published release, and say so when they drift.
 
-Takes the release's tag and its publication time and rewrites, in place:
+Write mode takes a release's tag and publication time and rewrites, in place:
 
   README.md            the status note's "published as vX on <date>"
   CHANGELOG.md         the "## <version> — <date>" heading and the at-a-glance row for that version
   landing/index.html   the Current build card (version and Published row), the hero eyebrow,
                        and the "newest build, published <date>" line in card 02
 
-Only values that are actually wrong are written, so a release the docs already describe changes nothing. A
-version with no CHANGELOG section or row is reported rather than invented: prose is a person's job.
+Check mode (--check) takes no arguments: it reads what the three files currently say and fails if any expected
+line no longer matches, or if they disagree with each other. That is what a reworded sentence looks like from
+here, and it is the difference between a green run that means something and one that only means the script
+finished.
+
+Exit codes:
+  0  the docs are current (write mode) or agree with each other (check mode)
+  2  drift: an expected line is missing or the files disagree — a person reworded something
+  3  prose pending: the release has no CHANGELOG heading or at-a-glance row yet; add it and re-run
 
 Usage:
-  scripts/update-release-docs.py --tag v3.5.7-alpha --published-at 2026-11-29T02:39:26Z
-  scripts/update-release-docs.py --tag v3.5.7-alpha --published-at 2026-11-29T02:39:26Z --dry-run
+  scripts/update-release-docs.py --tag v3.5.8-alpha --published-at 2026-12-05T10:00:00Z
+  scripts/update-release-docs.py --tag v3.5.8-alpha --published-at 2026-12-05T10:00:00Z --dry-run
+  scripts/update-release-docs.py --check
 """
 
 import argparse
@@ -32,6 +40,30 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
 LANDING = ROOT / "landing" / "index.html"
+
+DATE = r"\d{1,2} [A-Z][a-z]+ \d{4}"
+TAG = r"v[\w.\-]+"
+VERSION = r"[\w.\-]+"
+
+# The lines the docs are expected to keep. Every one of these is a promise: change the wording and these stop
+# matching, which is exactly what should happen.
+README_STATUS = re.compile(
+    r"> \*\*This tree is the ([^,\n]+), published as\n"
+    r"> \[(" + TAG + r")\]\(https://github\.com/codeboy2012/PwEevee/releases/tag/([^)\n]+)\) on (" + DATE + r")\.\*\*"
+)
+CHANGELOG_HEADING = re.compile(r"^## (" + VERSION + r") — (" + DATE + r")$", re.MULTILINE)
+CHANGELOG_ROW = re.compile(
+    r"^\| (" + VERSION + r") \| `(" + TAG + r")` \| (" + DATE + r") \| (.+?) \|$", re.MULTILINE
+)
+LANDING_HEAD = re.compile(
+    r'<div class="spec-head">\s*<span>Current build</span>\s*<b>([^<]+)</b>'
+)
+LANDING_EYEBROW = re.compile(r'<p class="eyebrow">([^<&]+?) ?&middot;')
+LANDING_CARD = re.compile(
+    r"<p>(" + TAG + r") is the newest build, published (" + DATE + r");"
+)
+LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
+LANDING_ICONS = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n[ \t]*)")
 
 
 def published_date(value):
@@ -53,17 +85,90 @@ def display_of(version):
     return version.replace("-", " ")
 
 
+def first(pattern, text):
+    match = pattern.search(text)
+    return match
+
+
+def gather():
+    """Read what the three files say now, for --check and for the write-mode drift guard."""
+    files = {path: path.read_text(encoding="utf-8") for path in (README, CHANGELOG, LANDING)}
+    found, missing = {}, []
+
+    def take(name, path, pattern):
+        match = first(pattern, files[path])
+        if not match:
+            missing.append(name)
+            return None
+        found[name] = match
+        return match
+
+    take("README status note", README, README_STATUS)
+    take("CHANGELOG heading", CHANGELOG, CHANGELOG_HEADING)
+    take("CHANGELOG at-a-glance row", CHANGELOG, CHANGELOG_ROW)
+    take("landing spec card version", LANDING, LANDING_HEAD)
+    take("landing hero eyebrow", LANDING, LANDING_EYEBROW)
+    take("landing newest-build line", LANDING, LANDING_CARD)
+    take("landing Published row", LANDING, LANDING_PUBLISHED)
+    return files, found, missing
+
+
+def check():
+    """The three files must agree: same version, same tag, same date, everywhere they say it."""
+    _files, found, missing = gather()
+    problems = [f"{name} no longer matches — the line was reworded, so a release would silently skip it"
+                for name in missing]
+    if not missing:
+        readme_tag, readme_url_tag, readme_date = (
+            found["README status note"].group(2), found["README status note"].group(3),
+            found["README status note"].group(4))
+        head_version, head_date = found["CHANGELOG heading"].group(1), found["CHANGELOG heading"].group(2)
+        row_version, row_tag, row_date = (
+            found["CHANGELOG at-a-glance row"].group(1), found["CHANGELOG at-a-glance row"].group(2),
+            found["CHANGELOG at-a-glance row"].group(3))
+        card_tag, card_date = found["landing newest-build line"].group(1), found["landing newest-build line"].group(2)
+        eyebrow = found["landing hero eyebrow"].group(1).strip()
+        spec_version = found["landing spec card version"].group(1).strip()
+        published = found["landing Published row"].group(1).strip()
+
+        versions = {"CHANGELOG heading": head_version, "CHANGELOG row": row_version,
+                    "landing spec card": spec_version}
+        tags = {"README": readme_tag, "README link": readme_url_tag, "CHANGELOG row": row_tag,
+                "landing card": card_tag}
+        dates = {"README": readme_date, "CHANGELOG heading": head_date, "CHANGELOG row": row_date,
+                 "landing card": card_date, "landing Published": published}
+        for label, group in (("version", versions), ("tag", tags), ("date", dates)):
+            if len(set(group.values())) > 1:
+                problems.append(f"the {label}s disagree: " + ", ".join(f"{k}={v}" for k, v in group.items()))
+        expected_eyebrow = display_of(spec_version)
+        if eyebrow != expected_eyebrow:
+            problems.append(f"the hero eyebrow says {eyebrow!r}, the spec card says {expected_eyebrow!r}")
+        if row_version != head_version:
+            problems.append("the at-a-glance row and the heading name different versions")
+        mismatched_tags = [t for t in tags.values() if version_of(t) != spec_version.rstrip()]
+        if mismatched_tags:
+            problems.append(f"version {spec_version!r} does not match tag(s) {mismatched_tags}")
+
+    if problems:
+        for problem in problems:
+            print(f"drift: {problem}", file=sys.stderr)
+        print(f"{len(problems)} drift(s): fix the docs, or scripts/update-release-docs.py and its patterns",
+              file=sys.stderr)
+        return 2
+    return 0
+
+
 class Report:
     def __init__(self, dry_run):
         self.dry_run = dry_run
         self.changes = []
-        self.warnings = []
+        self.missing = []
 
     def change(self, where, before, after):
         self.changes.append((where, before, after))
 
-    def warn(self, message):
-        self.warnings.append(message)
+    def miss(self, where):
+        self.missing.append(where)
 
     def touched(self):
         return bool(self.changes)
@@ -76,7 +181,7 @@ def rewrite(path, rules, report):
     for name, pattern, build in rules:
         match = pattern.search(text)
         if not match:
-            report.warn(f"{path.name}: nothing matched {name}")
+            report.miss(f"{path.name}: {name}")
             continue
         replacement = build(match)
         if replacement is None or replacement == match.group(0):
@@ -90,28 +195,22 @@ def rewrite(path, rules, report):
 
 
 def readme_rules(tag, date):
-    pattern = re.compile(
-        r"> \*\*This tree is the ([^,\n]+), published as\n"
-        r"> \[(v[^\]\n]+)\]\(https://github\.com/codeboy2012/PwEevee/releases/tag/[^)\n]+\) on ([^.\n]+)\.\*\*"
-    )
     url = f"https://github.com/codeboy2012/PwEevee/releases/tag/{tag}"
 
     def build(match):
-        line, _old_tag, _old_date = match.group(1), match.group(2), match.group(3)
-        return f"> **This tree is the {line}, published as\n> [{tag}]({url}) on {date}.**"
+        return f"> **This tree is the {match.group(1)}, published as\n> [{tag}]({url}) on {date}.**"
 
-    return [("status note", pattern, build)]
+    return [("status note", README_STATUS, build)]
 
 
 def changelog_rules(version, tag, date):
     heading = re.compile(
-        r"^## " + re.escape(version) + r"(?: — [^\n]*| \(in progress\))?$", re.MULTILINE
+        r"^## " + re.escape(version) + r"(?: — " + DATE + r"| \(in progress\))?$", re.MULTILINE
     )
+    row = re.compile(r"^\| " + re.escape(version) + r" \|([^\n]*)$", re.MULTILINE)
 
     def build_heading(match):
         return f"## {version} — {date}"
-
-    row = re.compile(r"^\| " + re.escape(version) + r" \|([^\n]*)$", re.MULTILINE)
 
     def build_row(match):
         cells = match.group(1).split("|")
@@ -124,58 +223,41 @@ def changelog_rules(version, tag, date):
 
 def landing_rules(version, tag, date):
     display = display_of(version)
-    head = re.compile(
-        r'(<div class="spec-head">\s*<span>Current build</span>\s*<b>)([^<]+)(</b>)'
-    )
-    eyebrow = re.compile(r'(<p class="eyebrow">)([^&<]+)(&middot;[^<]*)(</p>)')
-    card = re.compile(
-        r"(<p>)(v[\w.\-]+)( is the newest build, published )(\d{1,2} \w+ \d{4})(;)"
-    )
-
-    published = re.compile(r"(<dt>Published</dt><dd>)([^<]+)(</dd>)")
-    icons = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n\s*)")
 
     def build_head(match):
-        return f"{match.group(1)}{version}{match.group(3)}"
+        return match.group(0).replace(match.group(1), version)
 
     def build_eyebrow(match):
-        return f"{match.group(1)}{display} {match.group(3)}{match.group(4)}".replace("  ", " ")
+        return f'<p class="eyebrow">{display} &middot;'
 
     def build_card(match):
-        return f"{match.group(1)}{tag}{match.group(3)}{date}{match.group(5)}"
+        return f"<p>{tag} is the newest build, published {date};"
 
     def build_published(match):
-        return f"{match.group(1)}{date}{match.group(3)}"
+        return f"<dt>Published</dt><dd>{date}</dd>"
 
     def build_insert(match):
         indent = re.match(r"[ \t]*", match.group(2)).group(0)
         return f"{match.group(1)}\n{indent}<dt>Published</dt><dd>{date}</dd>{match.group(2)}"
 
-    rules = [("spec card version", head, build_head),
-             ("hero eyebrow", eyebrow, build_eyebrow),
-             ("newest-build line", card, build_card)]
-    if published.search(LANDING.read_text(encoding="utf-8")):
-        rules.append(("Published row", published, build_published))
+    rules = [("spec card version", LANDING_HEAD, build_head),
+             ("hero eyebrow", LANDING_EYEBROW, build_eyebrow),
+             ("newest-build line", LANDING_CARD, build_card)]
+    if LANDING_PUBLISHED.search(LANDING.read_text(encoding="utf-8")):
+        rules.append(("Published row", LANDING_PUBLISHED, build_published))
     else:
-        rules.append(("Published row (added after Icons)", icons, build_insert))
+        rules.append(("Published row (added after Icons)", LANDING_ICONS, build_insert))
     return rules
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--tag", required=True, help="the release tag, e.g. v3.5.7-alpha")
-    parser.add_argument("--published-at", required=True, help="the release's published_at, ISO 8601")
-    parser.add_argument("--dry-run", action="store_true", help="report the rewrites without writing them")
-    args = parser.parse_args()
-
+def update(tag, date_text, dry_run):
     for path in (README, CHANGELOG, LANDING):
         if not path.exists():
             raise SystemExit(f"missing {path}")
 
-    tag = args.tag.strip()
     version = version_of(tag)
-    date = published_date(args.published_at)
-    report = Report(args.dry_run)
+    date = published_date(date_text)
+    report = Report(dry_run)
 
     rewrite(README, readme_rules(tag, date), report)
     rewrite(CHANGELOG, changelog_rules(version, tag, date), report)
@@ -183,14 +265,42 @@ def main():
 
     for where, before, after in report.changes:
         print(f"changed {where}\n    was: {before}\n    now: {after}")
-    for warning in report.warnings:
-        print(f"warning: {warning}", file=sys.stderr)
 
-    if not report.touched():
+    pending = [m for m in report.missing if m.startswith("CHANGELOG.md")]
+    drift = [m for m in report.missing if not m.startswith("CHANGELOG.md")]
+    for miss in report.missing:
+        print(f"missing: {miss}", file=sys.stderr)
+
+    if report.touched():
+        print(f"{tag} ({date}): {len(report.changes)} rewrite(s){' planned' if dry_run else ' written'}")
+    else:
         print(f"{tag} ({date}): the docs already say this")
-        return 0
-    print(f"{tag} ({date}): {len(report.changes)} rewrite(s){' planned' if args.dry_run else ' written'}")
+
+    if drift:
+        print("drift: a line the script writes no longer matches — fix the doc or the pattern in "
+              "scripts/update-release-docs.py", file=sys.stderr)
+        return 2
+    if pending:
+        print(f"prose pending: CHANGELOG.md has no section for {version} yet — write the entry, then run this "
+              "again (or re-run the Release docs workflow)", file=sys.stderr)
+        return 3
     return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true",
+                        help="verify the three files still match and agree; writes nothing")
+    parser.add_argument("--tag", help="the release tag, e.g. v3.5.8-alpha")
+    parser.add_argument("--published-at", help="the release's published_at, ISO 8601")
+    parser.add_argument("--dry-run", action="store_true", help="report the rewrites without writing them")
+    args = parser.parse_args()
+
+    if args.check:
+        return check()
+    if not args.tag or not args.published_at:
+        parser.error("--tag and --published-at are required unless --check is used")
+    return update(args.tag.strip(), args.published_at, args.dry_run)
 
 
 if __name__ == "__main__":
