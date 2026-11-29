@@ -12,6 +12,10 @@ published by hand. It is not the v4 website and does not restore the retired v3 
   `#1C1C1E` → `#000000` vertical gradient standing in for `secondarySystemBackground` over `systemBackground`. It is
   opaque on purpose: a source client that fills transparent pixels with white (SideStore does) would otherwise put
   the disc on a white square.
+- `ui/` is ten 900 px stills taken from a 4:17 screen recording of the settings pane, one per page
+  (`01-root` through `10-downloads`), scaled from the device's own 1320 × 2868 frame so there is no surrounding
+  chrome to crop. Frames that had a track on them are redacted: in `04-player` the cover card is painted over with a
+  flat plate, so no song title, artist or artwork ends up in the repository.
 - Serve the directory with any static file server (`python3 -m http.server`) to look at it locally.
 
 Under the hero are three **channel cards** — Stable, Nightly and Alpha — each carrying a full-width band across the
