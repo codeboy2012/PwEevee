@@ -118,14 +118,15 @@ def iso_of(date):
 
 
 def source_facts():
-    """source.json's first app, the first entry of each channel, and every app's declared bundle id."""
+    """source.json's apps, the newest entry of each channel, every declared bundle id, and every version."""
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
-    app = data["apps"][0]
+    apps = data["apps"]
+    every = [entry for app in apps for entry in app["versions"]]
     channels = {}
-    for entry in app["versions"]:
+    for entry in sorted(every, key=lambda entry: entry.get("date", ""), reverse=True):
         label = entry["localizedDescription"].split(" — ")[0].strip().upper()
         channels.setdefault(label, entry)
-    return app, channels, [listed.get("bundleIdentifier") for listed in data["apps"]]
+    return apps, channels, [app.get("bundleIdentifier") for app in apps], every
 
 
 def channel_cards():
@@ -154,7 +155,7 @@ def source_problems(head_version, row_tag, head_date):
                         "them moved and the other did not")
 
     try:
-        app, channels, listed_ids = source_facts()
+        apps, channels, listed_ids, every = source_facts()
     except (OSError, ValueError, KeyError, IndexError) as error:
         return problems + [f"source.json cannot be read: {error!r}"]
 
@@ -167,7 +168,9 @@ def source_problems(head_version, row_tag, head_date):
                             f"{INSTALLED_BUNDLE_ID!r} — a sideloader given another id renames the bundle and then "
                             "fails on the app extensions")
 
-    newest = app["versions"][0]
+    if not every:
+        return problems + ["source.json lists no versions at all"]
+    newest = max(every, key=lambda entry: entry.get("date", ""))
     if newest.get("version") != tree:
         problems.append(f"source.json's newest version is {newest.get('version')!r}, version.txt says {tree!r}")
     if head_date:
@@ -176,14 +179,24 @@ def source_problems(head_version, row_tag, head_date):
             problems.append(f"source.json's newest entry is dated {newest.get('date')}, the release was {expected}")
         if row_tag and f"/download/{row_tag}/" not in newest.get("downloadURL", ""):
             problems.append(f"source.json's newest downloadURL does not point at {row_tag}")
-    mirrored = (("version", newest.get("version")), ("versionDate", newest.get("date")),
-                ("downloadURL", newest.get("downloadURL")), ("size", newest.get("size")))
-    for key, want in mirrored:
-        if app.get(key) != want:
-            problems.append(f"source.json's app-level {key} is {app.get(key)!r}, its newest entry says {want!r}")
-    dates = [entry.get("date", "") for entry in app["versions"]]
-    if dates != sorted(dates, reverse=True):
-        problems.append("source.json's versions are not newest-first, so AltStore would read a stale one as latest")
+
+    # Each of the three cards is its own app entry, so each one has to stay internally consistent.
+    for app in apps:
+        own = app["versions"]
+        if not own:
+            problems.append(f"source.json's {app.get('name')!r} lists no versions")
+            continue
+        top = own[0]
+        mirrored = (("version", top.get("version")), ("versionDate", top.get("date")),
+                    ("downloadURL", top.get("downloadURL")), ("size", top.get("size")))
+        for key, want in mirrored:
+            if app.get(key) != want:
+                problems.append(f"source.json's {app.get('name')!r} app-level {key} is {app.get(key)!r}, its newest "
+                                f"entry says {want!r}")
+        dates = [entry.get("date", "") for entry in own]
+        if dates != sorted(dates, reverse=True):
+            problems.append(f"source.json's {app.get('name')!r} versions are not newest-first, so AltStore would "
+                            "read a stale one as latest")
 
     cards = channel_cards()
     wanted = {"ALPHA": tree}
@@ -403,7 +416,7 @@ def update(tag, date_text, dry_run):
         return 3
 
     try:
-        app, _channels, _ids = source_facts()
+        _apps, _channels, _ids, _every = source_facts()
     except (OSError, ValueError, KeyError, IndexError):
         pass
     else:
