@@ -2,7 +2,7 @@
   "name": "PwEevee Alpha",
   "identifier": "com.codeboy2012.source.alpha",
   "subtitle": "PwEevee's prereleases",
-  "description": "PwEevee's prereleases, and only those. This is the alpha channel: its newest entry is 3.5.8, the current build — Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "description": "PwEevee's prereleases, and only those. This is the alpha channel: its newest entry is 3.5.8-alpha, the current build — Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
@@ -15,7 +15,7 @@
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
       "subtitle": "Prereleases only",
-      "localizedDescription": "The alpha builds, newest first: 3.5.8 is the current one — the mod's own screens in Japanese and Turkish, and nothing of Taurus left in the package — then the 3.5.7 alpha rebuilt without the other mod's Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "localizedDescription": "The alpha builds, newest first: 3.5.8-alpha is the current one — the mod's own screens in Japanese and Turkish, and nothing of Taurus left in the package — then the 3.5.7 alpha rebuilt without the other mod's Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -24,17 +24,17 @@
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/audio-effects.png",
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/simulator/screenshots/sources.png"
       ],
-      "version": "3.5.8",
+      "version": "3.5.8-alpha",
       "versionDate": "2026-11-29",
       "versionDescription": "Japanese and Turkish for the mod's own screens, and Taurus fully gone from the package.",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8/PwEevee-3.5.8.ipa",
-      "size": 268330065,
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
+      "size": 268330101,
       "versions": [
         {
-          "version": "3.5.8",
+          "version": "3.5.8-alpha",
           "date": "2026-11-29",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8/PwEevee-3.5.8.ipa",
-          "size": 268330065,
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
+          "size": 268330101,
           "minOSVersion": "16.1",
           "localizedDescription": "ALPHA — the current build and what version.txt says: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. Nothing of Taurus rides in the package any more. Features can be missing and bugs are expected."
         },
@@ -79,13 +79,13 @@
   ],
   "news": [
     {
-      "title": "3.5.8 is out",
-      "identifier": "pweeee-3-5-8",
+      "title": "3.5.8-alpha is out",
+      "identifier": "pweeee-3-5-8-alpha",
       "caption": "Japanese and Turkish for the mod's own screens, and Taurus out of the package. Spotify 9.1.90.",
       "date": "2026-11-29",
       "tintColor": "#B31220",
       "notify": false,
-      "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8",
+      "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8-alpha",
       "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
     }
   ]

@@ -41,9 +41,9 @@ the settings both mods share into a single settings page, and adds its own work 
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
 builds; it no longer is, but its icon artwork stays in the picker as its own group.
 
-> **This tree is 3.5.8, published as
-> [v3.5.8](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8) on 29 November 2026.**
-> `version.txt` says **3.5.8** and the builds here target **Spotify 9.1.90**. The mod's own screens can be drawn
+> **This tree is the 3.5 alpha, published as
+> [v3.5.8-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8-alpha) on 29 November 2026.**
+> `version.txt` says **3.5.8-alpha** and the builds here target **Spotify 9.1.90**. The mod's own screens can be drawn
 > in Japanese or Turkish, and nothing of Taurus rides in the package. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
 > [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in
