@@ -3,6 +3,11 @@ description: Something the mod could do or look like
 title: "[Feature Request] "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [ROADMAP.md](https://github.com/codeboy2012/PwEevee/blob/main/ROADMAP.md) first: it says what the v4
+        rebuild is meant to be, and a request it already covers is better as a comment there than as a new issue.
   - type: checkboxes
     id: checks
     attributes:
@@ -10,27 +15,47 @@ body:
       options:
         - label: I searched the [open and closed issues](https://github.com/codeboy2012/PwEevee/issues?q=is%3Aissue) and this isn't requested yet.
           required: true
+        - label: I read the roadmap and this isn't on it.
+          required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      options:
+        - Audio effects, presets or AutoMix
+        - Icons, appearance or the icon picker
+        - Lyrics, karaoke or the player
+        - Navbar, Home, Library or search
+        - Settings, maintenance or the exported settings
+        - Downloads or the Live Activity
+        - Build, repository or the GitHub Actions workflow
+        - Something else
+    validations:
+      required: true
   - type: dropdown
     id: look
     attributes:
-      label: Which look is this for?
+      label: Which look is it for?
+      description: Regular Spotify Mode is under About → Maintenance; off means the redesigned look.
       options:
-        - Redesign
-        - Spotify's own look
-        - Both
+        - Redesigned look
+        - Spotify's own look (Regular Spotify Mode on)
+        - Both, or it doesn't matter
     validations:
       required: true
   - type: textarea
     id: what
     attributes:
       label: What you'd like, and why
-      description: What would you use it for? If it's from Apple Music or another app, say which screen.
+      description: >-
+        What would you use it for, and what does it replace? If it's from Apple Music, Chroma, or another app,
+        say which screen and what it does there.
     validations:
       required: true
   - type: textarea
     id: media
     attributes:
       label: Screenshots or mockups
-      description: Of Spotify today, and of the app you're comparing to.
+      description: Of Spotify today, and of the app you're comparing to. A rough sketch is fine.
     validations:
       required: false

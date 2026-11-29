@@ -1,0 +1,93 @@
+name: Custom icon
+description: Hand over an app icon for the Community group
+title: "[Icon] "
+labels: ["icons"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Two ways in.** If you use Git, a pull request is fastest: add
+        `icons/Community/Community-<Name>.icon` as described in
+        [icons/Community/README.md](https://github.com/codeboy2012/PwEevee/blob/main/icons/Community/README.md),
+        one icon per request, with a picture of it.
+
+        Use this form if you don't: attach the artwork here and a maintainer turns it into the Icon Composer
+        document. Either way the icon ships under **Community** in Spotify → Settings → PwEevee settings →
+        **App icon**, after PwEevee's own, Chroma's and EeveeSpotify's and before Seasonal.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the [open and closed issues](https://github.com/codeboy2012/PwEevee/issues?q=is%3Aissue) and this icon isn't already there.
+          required: true
+        - label: I made this artwork, or I have the author's permission to submit it.
+          required: true
+        - label: It isn't a copy of Spotify's own icon or of another app's, and I'm happy for it to ship in PwEevee's builds and releases as the other icons do.
+          required: true
+  - type: input
+    id: name
+    attributes:
+      label: Icon name
+      description: >-
+        What the picker shows. Words run together make the folder name — "Neon Rings" in the picker is
+        `Community-NeonRings` in the repository — and the name is the alternate's key, so it can't change once
+        the icon has shipped.
+      placeholder: "Neon Rings"
+    validations:
+      required: true
+  - type: textarea
+    id: artwork
+    attributes:
+      label: The artwork
+      description: >-
+        Drag the files into this box. A ZIP of an Icon Composer document (`icon.json` plus `Assets/`) is ideal;
+        a 1024 × 1024 PNG or an SVG works too and will be converted. Keep the artwork inside a square panel
+        with a little room around it — a coloured icon is drawn dark from its light panel, and artwork that
+        touches the edges loses its margin there.
+    validations:
+      required: true
+  - type: dropdown
+    id: panel
+    attributes:
+      label: Light or dark artwork?
+      description: Only the icons meant to be white (Spotify White, Chroma White) keep a white plate.
+      options:
+        - "Light: white or pale artwork"
+        - "Dark: coloured artwork on its own panel"
+        - "Not sure — decide from the mockup"
+    validations:
+      required: true
+  - type: textarea
+    id: mockup
+    attributes:
+      label: What it should look like
+      description: A picture of it on the Home Screen, or the icon you're riffing on, helps more than words.
+    validations:
+      required: false
+  - type: input
+    id: credit
+    attributes:
+      label: Credit
+      description: The name or link to show on the Contributors page, or "no credit".
+      placeholder: "@yourhandle"
+    validations:
+      required: true
+  - type: dropdown
+    id: licence
+    attributes:
+      label: How may it be used?
+      options:
+        - I made it and I'm submitting it here
+        - I have the author's written permission, quoted below
+        - Public domain or CC0
+        - Something else, explained below
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Permission text, links to the original, or anything a maintainer should know before packaging it.
+    validations:
+      required: false

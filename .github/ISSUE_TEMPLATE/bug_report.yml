@@ -6,8 +6,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reports without the details below can't be reproduced and get closed.
-        Both versions are in Spotify → Settings → **Mod Settings → Mod**.
+        PwEevee is an alpha. Before filing, check the [newest release's notes](https://github.com/codeboy2012/PwEevee/releases)
+        for what that build did and did not verify — anything on the "not verified" list being wrong is still
+        worth reporting, but say that you saw it there.
+
+        The paths below are the ones in the build: **Spotify → Settings → PwEevee settings**, whose page is
+        Playback, Interface, Extras, Experimental, Advanced and About, from the top down. **About → Mod** holds
+        the versions, the export and the diagnostics; **About → Maintenance** holds Regular Spotify Mode and the
+        resets.
   - type: checkboxes
     id: checks
     attributes:
@@ -15,39 +21,60 @@ body:
       options:
         - label: I searched the [open and closed issues](https://github.com/codeboy2012/PwEevee/issues?q=is%3Aissue) and this isn't reported yet.
           required: true
-        - label: I'm on the newest release (Mod Settings → Mod → Updates).
+        - label: I'm on the newest release (About → Check for updates), and this still happens there.
           required: true
   - type: input
     id: mod-version
     attributes:
-      label: Mod version
-      description: Mod Settings → Mod → Version
-      placeholder: "0.18.0"
+      label: PwEevee version
+      description: About → Mod → Version
+      placeholder: "3.5.7"
     validations:
       required: true
   - type: input
     id: spotify-version
     attributes:
       label: Spotify version
-      description: Mod Settings → Mod → Spotify. The mod is built for 9.1.78; other versions may break.
-      placeholder: "9.1.78"
+      description: About → Mod → Spotify. This tree is built for 9.1.90; another version may break in ways that aren't bugs here.
+      placeholder: "9.1.90"
     validations:
       required: true
   - type: input
     id: device
     attributes:
       label: Device and iOS version
-      placeholder: "iPhone 16 Pro, iOS 26.0"
+      placeholder: "iPhone 16 Pro, iOS 26.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where in PwEevee settings?
+      description: The page or section the problem is on. Choose the last one if it isn't a settings page at all.
+      options:
+        - Playback → Audio effects (or presets, AutoMix)
+        - Playback → Downloads or Live Activity
+        - Interface → Appearance or App icon
+        - Interface → Navbar, Player, Lock Screen
+        - Interface → Lyrics or Karaoke
+        - Interface → Albums, Artists, Home & Library
+        - Extras (AirPods gestures, Listening stats, Vibrations, Misc)
+        - Experimental (Chroma ports)
+        - Advanced (Premium/ads/privacy, Labs, Developer tools, All flags, Other mods)
+        - About → Mod, Maintenance, or settings export/import
+        - Elsewhere in Spotify (not a settings page)
+        - Not sure
     validations:
       required: true
   - type: dropdown
     id: look
     attributes:
-      label: Look
-      description: The switch at the top of Mod Settings.
+      label: Regular Spotify Mode
+      description: About → Maintenance, at the top. It gates every feature PwEevee injects.
       options:
-        - Redesign
-        - Spotify's own look
+        - "Off"
+        - "On"
+        - "On, and I forgot it was"
     validations:
       required: true
   - type: dropdown
@@ -58,7 +85,9 @@ body:
         - AltStore / SideStore
         - Sideloadly
         - Feather
+        - ESign
         - TrollStore
+        - Xcode
         - Other
     validations:
       required: true
@@ -66,7 +95,7 @@ body:
     id: other-mods
     attributes:
       label: Other mods installed
-      description: Mod Settings → Other mods. EeveeSpotify or neither.
+      description: Advanced → Other mods. Say which, or "neither".
       placeholder: "Neither"
     validations:
       required: true
@@ -75,8 +104,8 @@ body:
     attributes:
       label: Allow duplicate mods
       description: >-
-        Mod Settings → Other mods → Allow duplicate mods. A report filed with it on while both mods had
-        the same setting on is closed as invalid: duplicates are unsupported and break Spotify.
+        Advanced → Other mods → Allow duplicate mods. A report filed with it on while both mods had the same
+        setting on is closed as invalid: duplicates are unsupported and break Spotify.
       options:
         - "Off (default)"
         - "On, and both mods had the same setting on"
@@ -87,6 +116,7 @@ body:
     id: what
     attributes:
       label: What happens, and what you expected
+      description: The switches and values involved help — a preset name, an icon, the page you came from.
     validations:
       required: true
   - type: textarea
@@ -94,22 +124,27 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open Library
-        2. Tap a playlist
+        1. Open Spotify
+        2. Settings → PwEevee settings → Interface → Lyrics
         3. …
     validations:
       required: true
   - type: textarea
     id: media
     attributes:
-      label: Screenshots or screen recording
-      description: Drag files in here. For a crash, a crash log helps most (Settings → Privacy & Security → Analytics & Improvements → Analytics Data → Spotify-…).
+      label: Screenshots, screen recording or crash log
+      description: >-
+        Drag files in here. For a crash, the log helps most: Settings → Privacy & Security → Analytics &
+        Improvements → Analytics Data → Spotify-…. A screen recording is the only way to show a playback or
+        animation problem, so attach one if you can.
     validations:
       required: false
   - type: textarea
     id: settings
     attributes:
-      label: Your settings (optional)
-      description: Mod Settings → Mod → Export settings, then attach the file. Makes switch-specific bugs much easier to find.
+      label: Your settings and diagnostics (optional)
+      description: >-
+        About → Mod → Export settings, attached as the JSON file, plus the diagnostics log from Maintenance.
+        Together these make a switch-specific bug reproducible without twenty questions.
     validations:
       required: false
