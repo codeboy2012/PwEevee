@@ -92,16 +92,23 @@ static void getHTML(NSString *url, void (^done)(NSString *html, NSInteger status
 }
 
 // The artist page's path ("/artists/1234-rosalia") whose slug is this very name: found in the search results by
-// the slug alone, so no markup but the links is relied on. A namesake or a tribute act has another slug.
-static NSString *artistPath(NSString *html, NSString *cacheKey) {
+// the slug alone, so no markup but the links is relied on. Songkick drops a leading article from a slug -- "The
+// National" is /artists/405285-national -- so a slug naming the artist without that "The" is kept as a fallback
+// and only used when no slug matches the whole name, which lets an exact match later in the list still win.
+// A namesake or a tribute act has another slug, and still matches neither spelling.
+static NSString *artistPath(NSString *html, NSString *name) {
+    NSString *exact = normalized(name);
+    NSString *trimmed = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *withoutThe = [trimmed.lowercaseString hasPrefix:@"the "] ? normalized([trimmed substringFromIndex:4]) : nil;
     NSRegularExpression *links = [NSRegularExpression regularExpressionWithPattern:@"/artists/(\\d+)-([A-Za-z0-9%_\\-]+)" options:0 error:nil];
+    NSString *loose = nil;
     for (NSTextCheckingResult *m in [links matchesInString:html options:0 range:NSMakeRange(0, html.length)]) {
-        NSString *slug = [[html substringWithRange:[m rangeAtIndex:2]] stringByRemovingPercentEncoding] ?: @"";
-        if ([normalized(slug) isEqualToString:cacheKey]) {
-            return [NSString stringWithFormat:@"/artists/%@-%@", [html substringWithRange:[m rangeAtIndex:1]], [html substringWithRange:[m rangeAtIndex:2]]];
-        }
+        NSString *key = normalized([[html substringWithRange:[m rangeAtIndex:2]] stringByRemovingPercentEncoding] ?: @"");
+        NSString *path = [NSString stringWithFormat:@"/artists/%@-%@", [html substringWithRange:[m rangeAtIndex:1]], [html substringWithRange:[m rangeAtIndex:2]]];
+        if ([key isEqualToString:exact]) return path;
+        if (!loose && withoutThe.length && [key isEqualToString:withoutThe]) loose = path;
     }
-    return nil;
+    return loose;
 }
 
 // Every event the page describes in its structured data (JSON-LD), however the blocks are nested.
@@ -189,7 +196,7 @@ static void fetchSongkick(NSString *artistName, NSString *cacheKey) {
             finish(cacheKey, @[], NO);
             return;
         }
-        NSString *path = artistPath(html, cacheKey);
+        NSString *path = artistPath(html, artistName);
         if (!path) {
             SGLog(@"concerts: no artist %@ on songkick", artistName);
             finish(cacheKey, @[], YES);
