@@ -102,12 +102,35 @@ make install     # build, sign with your certificate, push to the phone on USB
 link-routing and extension packaging checks, `make log` to stream the tweak's log lines, and `make trees` /
 `make session` to record view trees from a device.
 
-**No Mac of your own?** A fork can build it in the cloud. **Build your own PwEevee IPA**
-(`.github/workflows/build-ipa.yml`) runs on a macOS runner, asks for a link to a decrypted IPA, and leaves an
-unsigned IPA as a workflow artifact — or a `filebin.net` link if you choose that instead. `release` is the shipped
-build and `build` adds FLEX for inspecting screens. Everything it needs is in the repository — the EeveeSpotify and
-autoflex packages, the audio libraries, the icon set — so a fresh fork builds the same app this one does, with no
-secrets and no signing certificate of its own.
+**No Mac of your own?** A fork can build it in the cloud instead — see below.
+
+### Building in GitHub Actions
+
+`.github/workflows/build-ipa.yml` is `workflow_dispatch` only: fork the repository, press **Run workflow**, and
+take the IPA from the run. No secrets and no certificate — the artifact is unsigned, like every other build here.
+
+What it does, in order: checks out the tree, hides the IPA link from the log, sets up the latest Xcode, checks out
+Theos into the workspace with its submodules, runs `brew install make dpkg ldid` and `pip install cyan`, refuses to
+continue without an iPhoneOS 26 SDK, downloads the IPA from the `ipa_url` input, builds `release` (or `build`,
+which carries FLEX), writes each IPA's size and SHA-256 into the run summary, and uploads `out/*.ipa` as the
+`PwEevee-ipa` artifact — or to `filebin.net` instead, if that is what you picked.
+
+It needs nothing that is not committed. Every path it touches is at the root of this repository: `Makefile`,
+`scripts/pipeline.sh`, `vendor/eevee/` (EeveeSpotify), `vendor/audio/` (the audio effects' libraries), `ipa/` and
+`out/`. The FLEX that `mode: build` adds comes from
+`vendor/com.hopeless.autoflex_0.0.1_iphoneos-arm.deb`, which is committed, so both modes have what they need.
+`make release` is safe with the runner's BSD make because the build proper happens inside `scripts/pipeline.sh`,
+which calls `gmake` itself.
+
+**Verified rather than assumed.** Run
+[46206746077](https://github.com/codeboy2012/PwEevee/actions/runs/46206746077) — `release`, about twenty minutes —
+passed every step and produced `PwEevee-3.5.7.ipa`: 272,995,674 bytes, SHA-256
+`bbba0461b6ee61dc2b09ea6938bc4e0fcec7065bf6df6071deca6402def52483`, with `spotifyglass`, `EeveeSpotify`,
+`SpotifyAudioProbe` and `SpotifyGlassAppGroups` inside and no FLEX, which is what `release` means. A clean clone,
+nothing secret in the repository, an installable-unsigned IPA out.
+
+Two things worth knowing: the default `ipa_url` is a catbox.moe link to a decrypted 9.1.90 IPA and will rot
+eventually — paste your own link when it does — and the artifact expires on GitHub's 90-day retention.
 
 ### The simulator harness
 
