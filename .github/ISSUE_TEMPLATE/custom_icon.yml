@@ -14,6 +14,11 @@ body:
         Use this form if you don't: attach the artwork here and a maintainer turns it into the Icon Composer
         document. Either way the icon ships under **Community** in Spotify → Settings → PwEevee settings →
         **App icon**, after PwEevee's own, Chroma's and EeveeSpotify's and before Seasonal.
+
+        An **Icon Composer document is the best thing to send** — it is what the picker actually ships. On Linux,
+        Windows, or anywhere you can't build one, a picture works: the icon is then drawn on a white background in
+        the light appearance and on a black one in the dark appearance (that is the **Auto** option below), and
+        giving both pictures keeps it exactly as you drew it.
   - type: checkboxes
     id: checks
     attributes:
@@ -41,23 +46,37 @@ body:
     attributes:
       label: The artwork
       description: >-
-        Drag the files into this box. A ZIP of an Icon Composer document (`icon.json` plus `Assets/`) is ideal;
-        a 1024 × 1024 PNG or an SVG works too and will be converted. Keep the artwork inside a square panel
-        with a little room around it — a coloured icon is drawn dark from its light panel, and artwork that
-        touches the edges loses its margin there.
+        Drag the files into this box. If you have an Icon Composer document, attach it as a ZIP — `icon.json`
+        plus `Assets/`, because GitHub won't take the folder itself. Keep the artwork inside a square panel with
+        a little room around it, since a coloured icon loses that margin when it is drawn dark. No Mac, or on
+        Linux or Windows? A 1024 × 1024 PNG or an SVG is fine and will be converted.
     validations:
       required: true
   - type: dropdown
     id: panel
     attributes:
-      label: Light or dark artwork?
-      description: Only the icons meant to be white (Spotify White, Chroma White) keep a white plate.
+      label: How should it be drawn?
+      description: >-
+        Auto is the usual answer: a white background in the light appearance, a black one in the dark appearance.
+        Only a design meant to be white (Spotify White, Chroma White) keeps a white plate in both.
       options:
-        - "Light: white or pale artwork"
-        - "Dark: coloured artwork on its own panel"
+        - "Auto — white background when the app is light, black when it is dark (recommended)"
+        - "Light only — white or pale artwork, drawn the same way in both appearances"
+        - "Dark only — coloured artwork on its own panel, no dark version"
         - "Not sure — decide from the mockup"
     validations:
       required: true
+  - type: textarea
+    id: light-dark
+    attributes:
+      label: Light and dark pictures (only needed for Auto without a .icon)
+      description: >-
+        If you chose Auto and can't attach an Icon Composer document, give two pictures: the light one drawn on a
+        white background and the dark one drawn on black, 1024 × 1024 each, named with `-light` and `-dark`.
+        Without them the build derives the dark picture by darkening the light one — close to your design, but
+        not your design. Leave this empty if you attached a `.icon`, or chose Light only or Dark only.
+    validations:
+      required: false
   - type: textarea
     id: mockup
     attributes:
