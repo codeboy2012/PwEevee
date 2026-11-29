@@ -2,9 +2,9 @@
 
 The tweak's own pages, built as a plain UIKit app you can run in the iOS Simulator. It exists so anyone can open
 the project, read and change the settings interface, and see the result without Spotify, a jailbreak, a signing
-certificate or a phone. Spotify itself cannot go in the Simulator (its app is an arm64 device binary, and the
-Simulator on an Intel Mac is x86_64), which is exactly why this harness is made of the tweak's sources rather than
-of Spotify.
+certificate or a phone. Spotify itself cannot go in the Simulator — its app is an arm64 device binary built against the iOS device SDK,
+not a Simulator build, and the App Store copy is encrypted on top of that — which is exactly why this harness
+is made of the tweak's sources rather than of Spotify.
 
 PwEevee is free software under the [GNU GPL v3.0](../LICENSE), and that covers this harness too: you may build
 it, change it, publish it and sell it, as long as the GPL's conditions travel with it — the source, the notices,
@@ -39,6 +39,45 @@ Either page can be opened straight away, which is how the screenshots below were
     xcrun simctl launch <udid> com.pweevee.simulator -page settings
     xcrun simctl launch <udid> com.pweevee.simulator -page audio
     xcrun simctl launch <udid> com.pweevee.simulator -page sources
+
+## Which architecture it builds for
+
+The iOS Simulator is a macOS process, so it runs in the Mac's own architecture: **arm64 on Apple Silicon, x86_64 on
+an Intel Mac**. An Intel Mac has no arm64 Simulator to choose — nothing in it can execute arm64 — and Rosetta only
+ever translates one way, x86_64 code running on Apple Silicon. The two are not interchangeable, and picking the
+wrong one is what most "wrong architecture" build failures come down to.
+
+This harness needs no special handling either way: it is Objective-C compiled from the tweak's sources against
+Apple's frameworks, with no prebuilt binary, no CocoaPods and no `EXCLUDED_ARCHS`. The project sets
+`SDKROOT = iphoneos` with `ONLY_ACTIVE_ARCH = YES`, so a Debug build simply takes the architecture of the Simulator
+you picked.
+
+| Mac | Simulator you choose | What is built | When to choose it |
+|---|---|---|---|
+| Apple Silicon | any iPhone, no label | arm64, native | the normal case: fastest launch, lowest power |
+| Apple Silicon | one labelled **(Rosetta)** | x86_64, translated | only for a dependency that ships an x86_64-only Simulator slice |
+| Intel | any iPhone | x86_64, native to that Mac | the only option there; there is no arm64 Simulator |
+
+The screenshots above were taken on an Intel Mac, so they show the x86_64 build; the pages are identical either way.
+
+If a build on Apple Silicon insists on x86_64, something told it to — an `EXCLUDED_ARCHS[sdk=iphonesimulator*] =
+arm64` (a Podfile `post_install` is the usual culprit), a pinned `ARCHS`, or a dependency whose Simulator slice is
+x86_64 only. This harness has none of those, so the fix is to look at the settings rather than reach for Rosetta.
+To be explicit either way:
+
+    # the native slice, on Apple Silicon
+    xcodebuild -project simulator/PwEeveeSim.xcodeproj -scheme PwEeveeSim -configuration Debug \
+        -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+        ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+
+    # an Intel Mac, or the (Rosetta) simulator on Apple Silicon
+    xcodebuild -project simulator/PwEeveeSim.xcodeproj -scheme PwEeveeSim -configuration Debug \
+        -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+        ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO build
+
+A link error that names the other slice — "building for iOS Simulator, but linking in object file built for
+iOS Simulator-x86_64", or the arm64 mirror of it — is that mismatch and nothing more: the object being linked was
+built for a different architecture than the one selected.
 
 ## What it looks like
 
