@@ -23,3 +23,8 @@ vendor/*/build/
 ._*
 xcuserdata/
 *.xcuserstate
+
+# Editor and agent configuration: kept on the machine that works on the tree, never published
+.agents/
+.claude/
+.vscode/
