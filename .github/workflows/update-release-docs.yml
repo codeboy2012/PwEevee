@@ -6,8 +6,9 @@
 #           disagree about the version, tag or date, or when update.json, source.json or the landing channel cards
 #           have fallen behind the newest release. This is what makes green mean something between releases.
 #   update  when a release is published (or Run workflow with a tag): writes the release's version and date into
-#           the docs, commits whatever changed, and then fails the run if the script could not update everything —
-#           a missing CHANGELOG section has to be written by a person, so that case is red, not green.
+#           the docs and its notes, download and install buttons into update.json, commits whatever changed, and then
+#           fails the run if the scripts could not update everything — a missing CHANGELOG section has to be written by
+#           a person, so that case is red, not green.
 #
 # The work itself is scripts/update-release-docs.py, which can be run by hand:
 #   scripts/update-release-docs.py --check
@@ -26,6 +27,7 @@ on:
       - source*.json
       - update.json
       - scripts/update-release-docs.py
+      - scripts/update-feed.py
   workflow_dispatch:
     inputs:
       tag:
@@ -81,6 +83,12 @@ jobs:
           fi
           python3 scripts/update-release-docs.py --tag "$TAG" --published-at "$PUBLISHED_AT"
 
+      - name: Write the release's notes, download and install buttons into update.json
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/update-feed.py --tag "$TAG"
+
       # Whatever the script did manage to write is worth keeping even when it exits non-zero, so this runs either way.
       - name: Commit when a value changed
         if: always()
@@ -88,19 +96,19 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -eu
-          if git diff --quiet -- README.md CHANGELOG.md landing/index.html; then
+          if git diff --quiet -- README.md CHANGELOG.md landing/index.html update.json; then
             echo "the docs already describe $TAG; nothing to commit"
             exit 0
           fi
           git diff --stat
-          git add README.md CHANGELOG.md landing/index.html
+          git add README.md CHANGELOG.md landing/index.html update.json
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -F - <<MSG
           docs: follow the published $TAG
 
-          README.md, CHANGELOG.md and landing/index.html: the version and published date now come from the $TAG
-          release, written by scripts/update-release-docs.py from the release event.
+          README.md, CHANGELOG.md, landing/index.html and update.json: the version, date, what's new and install
+          buttons now come from the $TAG release, written by the release scripts.
           MSG
           git push
 

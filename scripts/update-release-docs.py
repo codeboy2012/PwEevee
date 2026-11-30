@@ -207,6 +207,33 @@ def source_problems(head_version, row_tag, head_date):
         if row_tag and f"/download/{row_tag}/" not in newest.get("downloadURL", ""):
             problems.append(f"the sources' newest downloadURL does not point at {row_tag}")
 
+    releases = feed.get("releases")
+    if not isinstance(releases, dict):
+        problems.append("update.json has no releases object")
+    else:
+        for name in ("stable", "nightly", "alpha"):
+            want = tree if name == "alpha" else feed.get(name)
+            entry = releases.get(name)
+            if not isinstance(entry, dict):
+                problems.append(f"update.json has no {name} release entry")
+                continue
+            if entry.get("version") != want:
+                problems.append(f"update.json's {name} release version is {entry.get('version')!r}, the channel "
+                                f"says {want!r}")
+            tag = entry.get("tag")
+            if not isinstance(tag, str) or version_of(tag) != want:
+                problems.append(f"update.json's {name} release tag is {tag!r}, not {want!r}")
+            page = entry.get("page")
+            if not isinstance(page, str) or f"/releases/tag/{tag}" not in page:
+                problems.append(f"update.json's {name} release page is {page!r}, not the {tag!r} page")
+            if not isinstance(entry.get("notes"), str) or not entry["notes"].strip():
+                problems.append(f"update.json's {name} release has no what's-new notes")
+            if not isinstance(entry.get("install"), list):
+                problems.append(f"update.json's {name} release has no install list")
+            download = entry.get("download")
+            if download is not None and (not isinstance(download, str) or f"/download/{tag}/" not in download):
+                problems.append(f"update.json's {name} download is {download!r}, not the {tag!r} asset")
+
     # Each of the three cards is its own app entry, so each one has to stay internally consistent.
     for app in apps:
         own = app["versions"]

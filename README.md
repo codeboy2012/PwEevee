@@ -71,8 +71,10 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
   resets are split by scope; every settings page says so at the top while the mode is on.
 - **Settings export and import**, and **device logs** under Mod.
 - **Update channels and alerts**: `update.json` names the stable, nightly and alpha versions; PwEevee settings ›
-  Updates picks the channel whose releases are offered. Alerts, on by default, shows the team's notices as a popup.
-  If GitHub cannot be reached, only that section says so.
+  Updates picks the channel whose releases are offered. Each release entry carries a short what's new and buttons for
+  the IPA, SideStore, LiveContainer, AltStore and the other installers, written automatically by the release workflow.
+  Alerts, on by default, shows the team's notices as a popup with their own title, message and buttons. If GitHub
+  cannot be reached, only that section says so.
 - **Other mods**: EeveeSpotify's own switches, read and written where it keeps them, with the ones PwEevee
   owns greyed out unless duplicates are explicitly allowed.
 - **Experimental**: an honest page for Chroma 1.2.0-beta.3's free features, listing what has been ported

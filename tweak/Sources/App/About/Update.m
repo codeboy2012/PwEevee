@@ -31,6 +31,30 @@ static NSString *clipped(id value, NSUInteger limit) {
     return text.length ? text : nil;
 }
 
+// Only links a button may open: the feed cannot ask the app to run an arbitrary scheme.
+static NSString *allowedURL(id value) {
+    NSString *url = clipped(value, 2048);
+    if (!url.length) return nil;
+    NSString *scheme = [NSURLComponents componentsWithString:url].scheme.lowercaseString;
+    if (!scheme.length) return nil;
+    if (![@[@"https", @"http", @"sidestore", @"altstore", @"livecontainer", @"esign"] containsObject:scheme]) return nil;
+    return url;
+}
+
+static NSArray<NSDictionary *> *buttonsFrom(id value, NSUInteger limit) {
+    if (![value isKindOfClass:NSArray.class]) return @[];
+    NSMutableArray<NSDictionary *> *buttons = [NSMutableArray array];
+    for (id item in (NSArray *)value) {
+        if (![item isKindOfClass:NSDictionary.class]) continue;
+        NSString *title = clipped(item[@"title"], 60);
+        NSString *url = allowedURL(item[@"url"]);
+        if (!title.length || !url.length) continue;
+        [buttons addObject:@{@"title": title, @"url": url}];
+        if (buttons.count >= limit) break;
+    }
+    return buttons;
+}
+
 #pragma mark - versions
 
 static NSString *stripTag(NSString *version) {
@@ -110,19 +134,38 @@ static NSDictionary *feedFrom(NSData *data) {
             NSString *message = clipped(item[@"message"], 1200);
             if (!message.length) continue;
             NSString *identifier = clipped(item[@"id"], 160) ?: [title stringByAppendingFormat:@"|%@", message];
-            [alerts addObject:@{@"id": identifier, @"title": title, @"message": message}];
+            NSMutableDictionary *alert = [@{@"id": identifier, @"title": title, @"message": message} mutableCopy];
+            NSArray<NSDictionary *> *buttons = buttonsFrom(item[@"buttons"], 4);
+            if (buttons.count) alert[@"buttons"] = buttons;
+            [alerts addObject:alert];
         }
     }
     out[@"alerts"] = alerts;
+    id releases = json[@"releases"];
+    if ([releases isKindOfClass:NSDictionary.class]) out[@"releases"] = releases;
     return out;
 }
 
+static NSDictionary *releaseEntry(void) {
+    NSDictionary *releases = feed()[@"releases"];
+    if (![releases isKindOfClass:NSDictionary.class]) return nil;
+    id entry = releases[channelVersionKey()];
+    return [entry isKindOfClass:NSDictionary.class] ? entry : nil;
+}
+
 SGUpdateRelease *SGUpdateNewestRelease(void) {
-    NSString *version = stringOr(feed()[channelVersionKey()], nil);
+    NSDictionary *entry = releaseEntry();
+    NSString *version = clipped(entry[@"version"], 40) ?: stringOr(feed()[channelVersionKey()], nil);
     if (!version.length) return nil;
+    version = stripTag(version);
     SGUpdateRelease *release = [SGUpdateRelease new];
     release.version = version;
-    release.url = [NSString stringWithFormat:@"%@/tag/v%@", SGReleasesURL, version];
+    release.tag = clipped(entry[@"tag"], 40) ?: [@"v" stringByAppendingString:version];
+    release.page = allowedURL(entry[@"page"]) ?: [NSString stringWithFormat:@"%@/tag/%@", SGReleasesURL, release.tag];
+    release.download = allowedURL(entry[@"download"]);
+    release.notes = clipped(entry[@"notes"], 600);
+    release.install = buttonsFrom(entry[@"install"], 6);
+    release.url = release.page;
     return release;
 }
 
@@ -134,6 +177,46 @@ NSString *SGUpdateVersion(void) {
 NSString *SGUpdateFeedErrorText(void) {
     NSString *text = stringOr([NSUserDefaults.standardUserDefaults stringForKey:kFeedError], nil);
     return text.length ? text : nil;
+}
+
+// The release's own message: title, what's new, and the download and on-device install buttons.
+void SGShowRelease(SGUpdateRelease *release) {
+    if (!release.version.length) {
+        SGOpenURL(SGReleasesURL);
+        return;
+    }
+    UIViewController *top = SGTopController();
+    if (!top || top.presentedViewController) return;
+    NSString *message = release.notes.length ? release.notes : @"See the release notes for what changed.";
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"PwEevee %@", release.version]
+                                                                   message:message
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    if (release.download.length) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Download" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            SGOpenURL(release.download);
+        }]];
+    }
+    for (NSDictionary *button in release.install) {
+        NSString *title = stringOr(button[@"title"], nil);
+        NSString *url = stringOr(button[@"url"], nil);
+        if (!title.length || !url.length) continue;
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            SGOpenURL(url);
+        }]];
+    }
+    if (release.page.length) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Release notes" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            SGOpenURL(release.page);
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:nil]];
+    UIPopoverPresentationController *popover = sheet.popoverPresentationController;
+    if (popover) {
+        popover.sourceView = top.view;
+        popover.sourceRect = (CGRect){CGPointMake(CGRectGetMidX(top.view.bounds), CGRectGetMidY(top.view.bounds)), CGSizeZero};
+        popover.permittedArrowDirections = 0;
+    }
+    [top presentViewController:sheet animated:YES completion:nil];
 }
 
 #pragma mark - alerts
@@ -158,9 +241,28 @@ static void showPendingAlert(void) {
     if (!message.length) return;
     UIAlertController *popup = [UIAlertController alertControllerWithTitle:title message:message
                                                           preferredStyle:UIAlertControllerStyleAlert];
-    [popup addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [NSUserDefaults.standardUserDefaults setObject:identifier forKey:kLastAlert];
-    }]];
+    void (^seen)(void) = ^{ [NSUserDefaults.standardUserDefaults setObject:identifier forKey:kLastAlert]; };
+    NSArray<NSDictionary *> *buttons = [alert[@"buttons"] isKindOfClass:NSArray.class] ? alert[@"buttons"] : nil;
+    NSUInteger actions = 0;
+    for (NSDictionary *button in buttons) {
+        NSString *label = stringOr(button[@"title"], nil);
+        NSString *url = stringOr(button[@"url"], nil);
+        if (!label.length || !url.length) continue;
+        [popup addAction:[UIAlertAction actionWithTitle:label style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            seen();
+            SGOpenURL(url);
+        }]];
+        actions++;
+    }
+    if (actions) {
+        [popup addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+            seen();
+        }]];
+    } else {
+        [popup addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            seen();
+        }]];
+    }
     [top presentViewController:popup animated:YES completion:nil];
 }
 
@@ -260,8 +362,7 @@ SGModRow *SGLatestReleaseRow(void) {
         if (!release.version.length) return @"Checking…";
         return SGUpdateVersion() ? [release.version stringByAppendingString:@" · new"] : release.version;
     }, ^{
-        SGUpdateRelease *release = SGUpdateNewestRelease();
-        SGOpenURL(release.url.length ? release.url : SGReleasesURL);
+        SGShowRelease(SGUpdateNewestRelease());
     });
     row.symbol = @"sparkles";
     row.refreshOn = SGUpdateCheckedNotification;   // the page reads the row again when a check lands

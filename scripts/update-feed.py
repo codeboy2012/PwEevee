@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Write a published release into update.json, the feed the app reads.
+
+A release gives its channel (alpha, nightly or stable) a version, the release page, the IPA's download
+URL when the release carries one, a short plain-text "what's new", and the on-device install buttons
+that the release can hand to SideStore, LiveContainer and AltStore. The alerts array belongs to the
+team and is never touched here.
+
+Usage:
+  scripts/update-feed.py --tag v3.5.8-alpha
+  scripts/update-feed.py --tag v3.5.8-alpha --dry-run
+  scripts/update-feed.py --release-json release.json
+"""
+
+import argparse
+import html
+import json
+import os
+import pathlib
+import re
+import urllib.parse
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FEED = ROOT / "update.json"
+REPOSITORY = "codeboy2012/PwEevee"
+SIDELOADLY = "https://sideloadly.io/"
+ESIGN = "https://esign-ios.app/"
+
+
+def version_of(tag):
+    return tag[1:] if tag.startswith("v") else tag
+
+
+def channel_of(version):
+    version = version.lower()
+    if "alpha" in version or "beta" in version:
+        return "alpha"
+    if "nightly" in version or version.endswith("-pre"):
+        return "nightly"
+    return "stable"
+
+
+def fetch_release(tag):
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "PwEevee-update-feed"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    url = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/{urllib.parse.quote(tag, safe='')}"
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def plain_notes(body):
+    """The first short paragraphs of the release body, without Markdown or packaging boilerplate."""
+    text = (body or "").replace("\r\n", "\n")
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text)
+
+    lines = []
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line:
+            lines.append("")
+            continue
+        if line == "---" or line.startswith("#"):
+            continue
+        line = re.sub(r"^>\s*", "", line)
+        line = re.sub(r"^[-*]\s+", "", line)
+        line = line.replace("**", "").replace("__", "").replace("`", "")
+        if re.match(r"^(Release channel|Project|Version|Spotify|Date|SHA-256|Install|Rebuilt on|Skipped Eevee|Integrated tweak|Base Spotify version|Build identifier|Status)\b",
+                    line, re.I):
+            continue
+        lines.append(line)
+
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(lines)) if p.strip()]
+    chosen, size = [], 0
+    for paragraph in paragraphs:
+        chosen.append(paragraph)
+        size += len(paragraph)
+        if size >= 280:
+            break
+    notes = "\n\n".join(chosen) or "See the release notes for what changed."
+    if len(notes) > 360:
+        notes = notes[:360].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
+    return notes
+
+
+def ipa_asset(release):
+    assets = release.get("assets") or []
+    candidates = [asset for asset in assets
+                  if str(asset.get("name", "")).lower().endswith(".ipa")
+                  and "pweevee" in str(asset.get("name", "")).lower()]
+    if not candidates:
+        return None
+    return candidates[0].get("browser_download_url")
+
+
+def install_buttons(ipa):
+    encoded = urllib.parse.quote(ipa, safe="")
+    return [
+        {"title": "Install with SideStore", "url": f"sidestore://install?url={encoded}"},
+        {"title": "Install with LiveContainer", "url": f"livecontainer://install?url={encoded}"},
+        {"title": "Install with AltStore", "url": f"altstore://install?url={encoded}"},
+        {"title": "Sideloadly (desktop)", "url": SIDELOADLY},
+        {"title": "eSign", "url": ESIGN},
+    ]
+
+
+def release_entry(release):
+    tag = release["tag_name"]
+    version = version_of(tag)
+    ipa = ipa_asset(release)
+    entry = {
+        "version": version,
+        "tag": tag,
+        "page": release.get("html_url") or f"https://github.com/{REPOSITORY}/releases/tag/{tag}",
+        "notes": plain_notes(release.get("body")),
+        "install": install_buttons(ipa) if ipa else [],
+    }
+    if ipa:
+        entry["download"] = ipa
+    return entry
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tag", help="release tag, e.g. v3.5.8-alpha")
+    parser.add_argument("--release-json", type=pathlib.Path, help="a saved GitHub release reply")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    try:
+        release = json.loads(args.release_json.read_text(encoding="utf-8")) if args.release_json else fetch_release(args.tag)
+    except FileNotFoundError:
+        raise SystemExit(f"no such release JSON: {args.release_json}")
+    except Exception as error:
+        raise SystemExit(f"cannot read the release: {error}")
+    tag = release.get("tag_name") or args.tag
+    if not tag:
+        raise SystemExit("no release tag; pass --tag or a release JSON")
+    version = version_of(tag)
+    channel = channel_of(version)
+    entry = release_entry(release)
+
+    feed = json.loads(FEED.read_text(encoding="utf-8"))
+    feed[channel] = version
+    feed.setdefault("releases", {})[channel] = entry
+    feed.setdefault("alerts", [])
+    ordered = {key: feed[key] for key in ("stable", "nightly", "alpha", "releases", "alerts") if key in feed}
+    text = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
+
+    if args.dry_run:
+        print(text)
+        return
+    FEED.write_text(text, encoding="utf-8")
+    print(f"{channel}: {version} · {len(entry['notes'])} notes · {len(entry['install'])} install button(s)")
+
+
+if __name__ == "__main__":
+    main()

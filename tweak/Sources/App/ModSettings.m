@@ -64,9 +64,8 @@ UIViewController *SGModSettingsPage(void) {
 
     // What needs saying before anything else: an update, and a signature Spotify will not open.
     NSMutableArray<SGModRow *> *notices = [NSMutableArray array];
-    SGModRow *update = SGActionRow(@"PwEevee update available", @"Tap to view the latest release", ^{
-        NSString *url = SGUpdateNewestRelease().url;
-        if (url.length) SGOpenURL(url);
+    SGModRow *update = SGActionRow(@"PwEevee update available", @"Tap for what's new and how to install", ^{
+        SGShowRelease(SGUpdateNewestRelease());
     });
     update.symbol = @"arrow.down.circle.fill";
     update.color = SGGreen();

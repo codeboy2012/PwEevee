@@ -10,7 +10,12 @@ extern NSString *const SGUpdateAlertsKey;    // switch: on until switched off
 
 @interface SGUpdateRelease : NSObject
 @property (nonatomic, copy) NSString *version;   // without a tag's v
+@property (nonatomic, copy) NSString *tag;       // the GitHub tag, with its v
 @property (nonatomic, copy) NSString *url;       // the release page for that version
+@property (nonatomic, copy) NSString *page;      // the same page, from the feed
+@property (nonatomic, copy) NSString *download;  // the IPA asset, nil when the release carries none
+@property (nonatomic, copy) NSString *notes;     // the short "what's new"
+@property (nonatomic, copy) NSArray<NSDictionary *> *install;   // {title, url}: SideStore, LiveContainer, ...
 @end
 
 SGUpdateRelease *SGUpdateNewestRelease(void);   // the selected channel's latest version, nil before a feed lands
@@ -20,6 +25,7 @@ NSArray<NSString *> *SGUpdateChannelChoices(void);
 NSInteger SGUpdateDefaultChannelIndex(void);    // the channel this build belongs to
 void SGCheckForUpdate(void);
 void SGStartUpdateChecks(void);                 // launch: fetch after the UI is up, for the alerts popup
+void SGShowRelease(SGUpdateRelease *release);   // notes + download/install buttons; the release page when nil
 UIViewController *SGContributorsPage(void); // Contributors.m: everyone GitHub lists for the repository
 
 extern NSString *const SGSigningHelpURL;
