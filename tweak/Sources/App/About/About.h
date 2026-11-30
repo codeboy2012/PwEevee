@@ -11,8 +11,7 @@ extern NSString *const SGUpdateAlertsKey;    // switch: on until switched off
 @interface SGUpdateRelease : NSObject
 @property (nonatomic, copy) NSString *version;   // without a tag's v
 @property (nonatomic, copy) NSString *tag;       // the GitHub tag, with its v
-@property (nonatomic, copy) NSString *url;       // the release page for that version
-@property (nonatomic, copy) NSString *page;      // the same page, from the feed
+@property (nonatomic, copy) NSString *page;      // the release page, from the feed
 @property (nonatomic, copy) NSString *download;  // the IPA asset, nil when the release carries none
 @property (nonatomic, copy) NSString *notes;     // the short "what's new"
 @property (nonatomic, copy) NSArray<NSDictionary *> *install;   // {title, url}: SideStore, LiveContainer, ...

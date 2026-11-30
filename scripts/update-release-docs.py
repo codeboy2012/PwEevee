@@ -103,6 +103,16 @@ def version_of(tag):
     return tag[1:] if tag.startswith("v") else tag
 
 
+def channel_of(version):
+    """3.5.8-alpha is alpha, 2.1.0-pre is nightly, 3.1.6.1 is stable."""
+    version = version.lower()
+    if "alpha" in version or "beta" in version:
+        return "alpha"
+    if "nightly" in version or version.endswith("-pre"):
+        return "nightly"
+    return "stable"
+
+
 def display_of(version):
     """3.5.7-alpha reads as 3.5.7 alpha in prose and in the hero eyebrow."""
     return version.replace("-", " ")
@@ -160,7 +170,8 @@ def source_problems(head_version, row_tag, head_date):
     if not isinstance(tree, str) or not tree.strip():
         return ["update.json has no alpha version"]
     tree = tree.strip()
-    if head_version and tree != head_version:
+    # The CHANGELOG's newest heading is the alpha the feed should name; a stable head leaves alpha alone.
+    if head_version and channel_of(head_version) == "alpha" and tree != head_version:
         problems.append(f"update.json's alpha version is {tree!r} but the newest CHANGELOG heading says "
                         f"{head_version!r} — one of them moved and the other did not")
 
@@ -187,9 +198,12 @@ def source_problems(head_version, row_tag, head_date):
 
     if not every:
         return problems + ["no channel source lists a version at all"]
-    newest = max(every, key=lambda entry: entry.get("date", ""))
-    if newest.get("version") != tree:
-        problems.append(f"the sources' newest version is {newest.get('version')!r}, update.json's alpha is {tree!r}")
+    # Each channel has a source of its own, so the alpha source is the one update.json's alpha names — a
+    # stable or nightly release published after it does not make the alpha version stale.
+    alpha = channels.get("ALPHA")
+    if alpha and alpha.get("version") != tree:
+        problems.append(f"the alpha source's newest version is {alpha.get('version')!r}, update.json's "
+                        f"alpha is {tree!r}")
 
     # update.json is the feed the app reads, so its stable and nightly versions have to be the ones published.
     for name in ("stable", "nightly"):
@@ -200,12 +214,19 @@ def source_problems(head_version, row_tag, head_date):
         elif entry and want.strip() != entry.get("version"):
             problems.append(f"update.json's {name} version is {want!r}, the newest {name} build is "
                             f"{entry.get('version')!r}")
-    if head_date:
-        expected = iso_of(head_date)
-        if newest.get("date") != expected:
-            problems.append(f"the sources' newest entry is dated {newest.get('date')}, the release was {expected}")
-        if row_tag and f"/download/{row_tag}/" not in newest.get("downloadURL", ""):
-            problems.append(f"the sources' newest downloadURL does not point at {row_tag}")
+    # The docs describe the CHANGELOG's newest heading, so that release has to be in its own channel's source.
+    if head_version:
+        channel = channel_of(head_version)
+        released = channels.get(channel.upper())
+        if released is None:
+            problems.append(f"no channel source lists a {channel} build")
+        elif head_date:
+            expected = iso_of(head_date)
+            if released.get("date") != expected:
+                problems.append(f"the {channel} source's newest entry is dated {released.get('date')}, "
+                                f"the release was {expected}")
+            if row_tag and f"/download/{row_tag}/" not in released.get("downloadURL", ""):
+                problems.append(f"the {channel} source's newest downloadURL does not point at {row_tag}")
 
     releases = feed.get("releases")
     if not isinstance(releases, dict):
@@ -469,16 +490,6 @@ def update(tag, date_text, dry_run):
               "again (or re-run the Release docs workflow)", file=sys.stderr)
         return 3
 
-    try:
-        _apps, _channels, _ids, _every = source_facts()
-    except (OSError, ValueError, KeyError, IndexError):
-        pass
-    else:
-        newest = app["versions"][0].get("version")
-        if newest != version or version != VERSION_FILE.read_text(encoding="utf-8").strip():
-            print(f"note: source.json still lists {newest!r} as newest and the landing channel cards are "
-                  f"unchanged — add {version!r} to source.json and the cards, or the drift check fails on the "
-                  "next push", file=sys.stderr)
     return 0
 
 

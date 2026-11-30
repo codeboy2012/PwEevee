@@ -9,7 +9,6 @@ team and is never touched here.
 Usage:
   scripts/update-feed.py --tag v3.5.8-alpha
   scripts/update-feed.py --tag v3.5.8-alpha --dry-run
-  scripts/update-feed.py --release-json release.json
 """
 
 import argparse
@@ -41,6 +40,13 @@ def channel_of(version):
     return "stable"
 
 
+def version_key(version):
+    """3.1.6.1 sorts above 3.1.6, and a release above the same numbers' prerelease."""
+    core, _, prerelease = version.lower().partition("-")
+    numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
+    return numbers, 1 if not prerelease else 0, prerelease
+
+
 def fetch_release(tag):
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "PwEevee-update-feed"}
@@ -53,7 +59,7 @@ def fetch_release(tag):
 
 
 def plain_notes(body):
-    """The first short paragraphs of the release body, without Markdown or packaging boilerplate."""
+    """The first two paragraphs of the release body, without Markdown or packaging boilerplate."""
     text = (body or "").replace("\r\n", "\n")
     text = re.sub(r"```.*?```", "", text, flags=re.S)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
@@ -78,13 +84,7 @@ def plain_notes(body):
         lines.append(line)
 
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(lines)) if p.strip()]
-    chosen, size = [], 0
-    for paragraph in paragraphs:
-        chosen.append(paragraph)
-        size += len(paragraph)
-        if size >= 280:
-            break
-    notes = "\n\n".join(chosen) or "See the release notes for what changed."
+    notes = "\n\n".join(paragraphs[:2]) or "See the release notes for what changed."
     if len(notes) > 360:
         notes = notes[:360].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
     return notes
@@ -129,25 +129,28 @@ def release_entry(release):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", help="release tag, e.g. v3.5.8-alpha")
-    parser.add_argument("--release-json", type=pathlib.Path, help="a saved GitHub release reply")
+    parser.add_argument("--tag", required=True, help="release tag, e.g. v3.5.8-alpha")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
     try:
-        release = json.loads(args.release_json.read_text(encoding="utf-8")) if args.release_json else fetch_release(args.tag)
-    except FileNotFoundError:
-        raise SystemExit(f"no such release JSON: {args.release_json}")
+        release = fetch_release(args.tag)
     except Exception as error:
         raise SystemExit(f"cannot read the release: {error}")
+
     tag = release.get("tag_name") or args.tag
-    if not tag:
-        raise SystemExit("no release tag; pass --tag or a release JSON")
     version = version_of(tag)
     channel = channel_of(version)
-    entry = release_entry(release)
-
     feed = json.loads(FEED.read_text(encoding="utf-8"))
+
+    # Re-publishing an older tag must not move a channel's feed backwards; a re-release of the current
+    # version still rewrites its entry, which is how a rebuilt asset gets its new size or notes.
+    current = feed.get(channel)
+    if isinstance(current, str) and version_key(version) < version_key(current):
+        print(f"{channel}: {version} is older than {current}, so the feed keeps {current}")
+        return
+
+    entry = release_entry(release)
     feed[channel] = version
     feed.setdefault("releases", {})[channel] = entry
     feed.setdefault("alerts", [])
@@ -155,7 +158,7 @@ def main():
     text = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
 
     if args.dry_run:
-        print(text)
+        print(text, end="")
         return
     FEED.write_text(text, encoding="utf-8")
     print(f"{channel}: {version} · {len(entry['notes'])} notes · {len(entry['install'])} install button(s)")

@@ -110,6 +110,8 @@ jobs:
           README.md, CHANGELOG.md, landing/index.html and update.json: the version, date, what's new and install
           buttons now come from the $TAG release, written by the release scripts.
           MSG
+          # main can move while this runs — the release itself pushes the sources — so replay the commit first.
+          git pull --rebase origin main
           git push
 
       # The run has to be red when the docs it was asked to update are not all updated.

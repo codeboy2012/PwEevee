@@ -37,7 +37,7 @@ static NSString *allowedURL(id value) {
     if (!url.length) return nil;
     NSString *scheme = [NSURLComponents componentsWithString:url].scheme.lowercaseString;
     if (!scheme.length) return nil;
-    if (![@[@"https", @"http", @"sidestore", @"altstore", @"livecontainer", @"esign"] containsObject:scheme]) return nil;
+    if (![@[@"https", @"sidestore", @"altstore", @"livecontainer"] containsObject:scheme]) return nil;
     return url;
 }
 
@@ -155,7 +155,7 @@ static NSDictionary *releaseEntry(void) {
 
 SGUpdateRelease *SGUpdateNewestRelease(void) {
     NSDictionary *entry = releaseEntry();
-    NSString *version = clipped(entry[@"version"], 40) ?: stringOr(feed()[channelVersionKey()], nil);
+    NSString *version = clipped(entry[@"version"], 40) ?: feed()[channelVersionKey()];
     if (!version.length) return nil;
     version = stripTag(version);
     SGUpdateRelease *release = [SGUpdateRelease new];
@@ -165,7 +165,6 @@ SGUpdateRelease *SGUpdateNewestRelease(void) {
     release.download = allowedURL(entry[@"download"]);
     release.notes = clipped(entry[@"notes"], 600);
     release.install = buttonsFrom(entry[@"install"], 6);
-    release.url = release.page;
     return release;
 }
 
@@ -196,19 +195,16 @@ void SGShowRelease(SGUpdateRelease *release) {
             SGOpenURL(release.download);
         }]];
     }
+    // release.install holds only the {title, url} pairs buttonsFrom accepted, so each one is an action as it is.
     for (NSDictionary *button in release.install) {
-        NSString *title = stringOr(button[@"title"], nil);
-        NSString *url = stringOr(button[@"url"], nil);
-        if (!title.length || !url.length) continue;
-        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            SGOpenURL(url);
+        [sheet addAction:[UIAlertAction actionWithTitle:button[@"title"] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            SGOpenURL(button[@"url"]);
         }]];
     }
-    if (release.page.length) {
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Release notes" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            SGOpenURL(release.page);
-        }]];
-    }
+    // page is never empty here: SGUpdateNewestRelease falls back to the tag's page.
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Release notes" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        SGOpenURL(release.page);
+    }]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:nil]];
     UIPopoverPresentationController *popover = sheet.popoverPresentationController;
     if (popover) {
@@ -242,27 +238,17 @@ static void showPendingAlert(void) {
     UIAlertController *popup = [UIAlertController alertControllerWithTitle:title message:message
                                                           preferredStyle:UIAlertControllerStyleAlert];
     void (^seen)(void) = ^{ [NSUserDefaults.standardUserDefaults setObject:identifier forKey:kLastAlert]; };
-    NSArray<NSDictionary *> *buttons = [alert[@"buttons"] isKindOfClass:NSArray.class] ? alert[@"buttons"] : nil;
-    NSUInteger actions = 0;
+    // feedFrom kept only the {title, url} pairs it accepted, so the stored buttons need no second check.
+    NSArray<NSDictionary *> *buttons = [alert[@"buttons"] isKindOfClass:NSArray.class] ? alert[@"buttons"] : @[];
     for (NSDictionary *button in buttons) {
-        NSString *label = stringOr(button[@"title"], nil);
-        NSString *url = stringOr(button[@"url"], nil);
-        if (!label.length || !url.length) continue;
-        [popup addAction:[UIAlertAction actionWithTitle:label style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [popup addAction:[UIAlertAction actionWithTitle:button[@"title"] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             seen();
-            SGOpenURL(url);
-        }]];
-        actions++;
-    }
-    if (actions) {
-        [popup addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
-            seen();
-        }]];
-    } else {
-        [popup addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            seen();
+            SGOpenURL(button[@"url"]);
         }]];
     }
+    [popup addAction:[UIAlertAction actionWithTitle:(buttons.count ? @"Cancel" : @"OK")
+                                              style:UIAlertActionStyleCancel
+                                            handler:^(UIAlertAction *action) { seen(); }]];
     [top presentViewController:popup animated:YES completion:nil];
 }
 
