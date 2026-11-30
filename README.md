@@ -43,6 +43,9 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 
 > **This tree is the 3.5 alpha, published as
 > [v3.5.8-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8-alpha) on 29 November 2026.**
+>
+> **Launch fix, 29 November 2026:** the first 3.5.8-alpha asset hung on the splash screen.
+> The current asset fixes it; reinstall it from the release page. 3.5.7-alpha is superseded.
 > `version.txt` says **3.5.8-alpha** and the builds here target **Spotify 9.1.90**. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
