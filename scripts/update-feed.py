@@ -107,7 +107,7 @@ def install_buttons(ipa):
         {"title": "Install with LiveContainer", "url": f"livecontainer://install?url={encoded}"},
         {"title": "Install with AltStore", "url": f"altstore://install?url={encoded}"},
         {"title": "Sideloadly (desktop)", "url": SIDELOADLY},
-        {"title": "eSign", "url": ESIGN},
+        {"title": "eSign (download)", "url": ESIGN},
     ]
 
 
