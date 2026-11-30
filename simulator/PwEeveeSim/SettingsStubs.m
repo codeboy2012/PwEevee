@@ -65,6 +65,12 @@ NSString *SGLiveActivitySummary(void) { return @"Off"; }
 NSString *SGRKaraokeSummary(void) { return @"Off"; }
 NSString *SGUpdateVersion(void) { return nil; }
 SGUpdateRelease *SGUpdateNewestRelease(void) { return nil; }
+NSString *const SGUpdateChannelKey = @"simulator.updateChannel";
+NSString *const SGUpdateAlertsKey = @"simulator.updateAlerts";
+NSArray<NSString *> *SGUpdateChannelChoices(void) { return @[@"Stable", @"Nightly", @"Alpha"]; }
+NSInteger SGUpdateDefaultChannelIndex(void) { return 2; }
+NSString *SGUpdateFeedErrorText(void) { return nil; }
+void SGStartUpdateChecks(void) {}
 
 // Nothing here can be in another app's process, and FLEX is not in this build.
 BOOL SGEeveeSpotifyPresent(void) { return NO; }

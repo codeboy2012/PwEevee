@@ -46,7 +46,7 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 >
 > **Launch fix, 29 November 2026:** the first 3.5.8-alpha asset hung on the splash screen.
 > The current asset fixes it; reinstall it from the release page. 3.5.7-alpha is superseded.
-> `version.txt` says **3.5.8-alpha** and the builds here target **Spotify 9.1.90**. The mod's own screens can be drawn
+> `update.json` names **3.5.8-alpha** on the alpha channel, and the builds here target **Spotify 9.1.90**. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
 > [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in
@@ -70,6 +70,9 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 - **Maintenance**: Regular Spotify Mode stops the mod applying anything while keeping every setting; the
   resets are split by scope; every settings page says so at the top while the mode is on.
 - **Settings export and import**, and **device logs** under Mod.
+- **Update channels and alerts**: `update.json` names the stable, nightly and alpha versions; PwEevee settings ›
+  Updates picks the channel whose releases are offered. Alerts, on by default, shows the team's notices as a popup.
+  If GitHub cannot be reached, only that section says so.
 - **Other mods**: EeveeSpotify's own switches, read and written where it keeps them, with the ones PwEevee
   owns greyed out unless duplicates are explicitly allowed.
 - **Experimental**: an honest page for Chroma 1.2.0-beta.3's free features, listing what has been ported

@@ -7,6 +7,7 @@ Add a tweak source to TWEAK_SOURCES (or an app source to APP_SOURCES) and run it
 regenerated rather than edited by hand, so the file references, build files and groups cannot drift apart.
 """
 import hashlib
+import json
 import pathlib
 import sys
 
@@ -47,7 +48,13 @@ missing = [p for p in TWEAK_SOURCES if not (ROOT.parent / "tweak" / "Sources" / 
 if missing:
     sys.exit("missing tweak source(s): " + ", ".join(missing))
 
-version = (ROOT.parent / "version.txt").read_text().strip() if (ROOT.parent / "version.txt").exists() else "0.0.0"
+update = ROOT.parent / "update.json"
+version = "0.0.0"
+if update.exists():
+    try:
+        version = json.loads(update.read_text(encoding="utf-8"))["alpha"]
+    except (ValueError, KeyError):
+        pass
 
 # The tweak is built with -DSG_VERSION="...", and Xcode strips the quotes out of a preprocessor definition, so the
 # version reaches the sources through a prefix header instead: same macro, still a string literal.

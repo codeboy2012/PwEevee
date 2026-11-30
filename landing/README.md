@@ -21,8 +21,8 @@ published by hand. It is not the v4 website and does not restore the retired v3 
 
 Under the hero are three **channel cards** — Stable, Nightly and Alpha — each carrying a full-width band across the
 bottom of the card in green, midnight purple or red. Their versions are not written by hand alone:
-`scripts/update-release-docs.py --check` compares the Alpha card with `version.txt` and the Stable and Nightly cards
-with the newest build of that channel in `source.json`, so a release that is not reflected here turns the drift job
+`scripts/update-release-docs.py --check` compares the Alpha card with `update.json`'s alpha and the Stable and Nightly cards
+with its stable and nightly versions, so a release that is not reflected here turns the drift job
 red. That script's header also records why `source.json`'s version field holds the PwEevee build number rather than
 Spotify's 9.1.90.
 

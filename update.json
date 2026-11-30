@@ -1,0 +1,12 @@
+{
+  "stable": "3.1.6.1",
+  "nightly": "2.1.0-pre",
+  "alpha": "3.5.8-alpha",
+  "alerts": [
+    {
+      "id": "2026-11-29-alpha-launch-fix",
+      "title": "3.5.8-alpha launch fix",
+      "message": "If PwEevee stopped on the splash screen, install the current 3.5.8-alpha asset from GitHub Releases. 3.5.7-alpha is superseded."
+    }
+  ]
+}

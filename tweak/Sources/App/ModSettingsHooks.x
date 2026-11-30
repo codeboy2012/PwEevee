@@ -1,6 +1,7 @@
 // The Logos half of the settings page: four hooks and the constructor. Everything they run is in ModSettings.m, so
 // the page and its row are one file that both the tweak and the simulator harness compile.
 #import "App/ModSettings.h"
+#import "App/About/About.h"
 
 %hook _TtC21Settings_PlatformImpl26SettingsListViewController
 - (void)viewDidLayoutSubviews {
@@ -36,4 +37,5 @@
     // rewrite hangs Spotify 9.1.90's launch, and every other Eevee feature works without it.
     [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"eeveeHasPatchedBootstrap"];
     SGModSettingsHookSetup();
+    SGStartUpdateChecks();
 }

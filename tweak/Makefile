@@ -2,7 +2,7 @@ TARGET := iphone:clang:latest:16.0
 ARCHS := arm64
 FINALPACKAGE := 1
 
-SG_VERSION := $(or $(shell cat ../version.txt 2>/dev/null),0.0.0)
+SG_VERSION := $(or $(shell python3 -c 'import json; print(json.load(open("../update.json"))["alpha"])' 2>/dev/null),0.0.0)
 PACKAGE_VERSION := $(SG_VERSION)
 
 include $(THEOS)/makefiles/common.mk

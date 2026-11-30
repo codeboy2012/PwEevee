@@ -13,13 +13,13 @@ longer matches, or if they disagree with each other or with the newest release. 
 looks like from here, and it is the difference between a green run that means something and one that only means the
 script finished. Beside the three docs above it checks:
 
-  version.txt          the tree's version, which has to be the release the docs name
+  update.json          the tree's alpha version, plus the stable and nightly versions and the alerts feed
   source.json          one of the three channel sources (source.json stable, source-alpha.json, source-nightly.json):
                        each one's newest entry — version, date and the tag inside downloadURL — plus the app-level
                        fields that mirror it, the newest-first order AltStore reads to pick a latest release, and
                        an identifier of its own so a sideloader keeps the three apart
-  landing/index.html   the three channel cards: Alpha against version.txt, Stable and Nightly against the newest
-                       build of that channel in source.json
+  landing/index.html   the three channel cards: Alpha against update.json's alpha, Stable and Nightly against its
+                       stable and nightly versions
 
 The source's `version` field holds the PwEevee build (3.5.7-alpha), not Spotify's 9.1.90. The IPA keeps Spotify's
 CFBundleShortVersionString — the build pipeline only reads it — so every release of the mod would carry the same
@@ -85,7 +85,7 @@ CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
 SOURCES = (ROOT / "source.json", ROOT / "source-alpha.json", ROOT / "source-nightly.json")
 INSTALLED_BUNDLE_ID = "com.spotify.client"
-VERSION_FILE = ROOT / "version.txt"
+VERSION_FILE = ROOT / "update.json"
 ISO_MONTHS = {name: index for index, name in enumerate(MONTHS, 1)}
 
 
@@ -148,17 +148,21 @@ def channel_cards():
 
 
 def source_problems(head_version, row_tag, head_date):
-    """version.txt, source.json and the landing channel cards, against each other and against the release."""
+    """update.json, source.json and the landing channel cards, against each other and against the release."""
     problems = []
     try:
-        tree = VERSION_FILE.read_text(encoding="utf-8").strip()
+        feed = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return ["version.txt is missing"]
-    if not tree:
-        return ["version.txt is empty"]
+        return ["update.json is missing"]
+    except ValueError as error:
+        return [f"update.json cannot be read: {error!r}"]
+    tree = feed.get("alpha") if isinstance(feed, dict) else None
+    if not isinstance(tree, str) or not tree.strip():
+        return ["update.json has no alpha version"]
+    tree = tree.strip()
     if head_version and tree != head_version:
-        problems.append(f"version.txt says {tree!r} but the newest CHANGELOG heading says {head_version!r} — one of "
-                        "them moved and the other did not")
+        problems.append(f"update.json's alpha version is {tree!r} but the newest CHANGELOG heading says "
+                        f"{head_version!r} — one of them moved and the other did not")
 
     try:
         apps, channels, listed_ids, every, identifiers = source_facts()
@@ -185,7 +189,17 @@ def source_problems(head_version, row_tag, head_date):
         return problems + ["no channel source lists a version at all"]
     newest = max(every, key=lambda entry: entry.get("date", ""))
     if newest.get("version") != tree:
-        problems.append(f"the sources' newest version is {newest.get('version')!r}, version.txt says {tree!r}")
+        problems.append(f"the sources' newest version is {newest.get('version')!r}, update.json's alpha is {tree!r}")
+
+    # update.json is the feed the app reads, so its stable and nightly versions have to be the ones published.
+    for name in ("stable", "nightly"):
+        want = feed.get(name)
+        entry = channels.get(name.upper())
+        if not isinstance(want, str) or not want.strip():
+            problems.append(f"update.json has no {name} version")
+        elif entry and want.strip() != entry.get("version"):
+            problems.append(f"update.json's {name} version is {want!r}, the newest {name} build is "
+                            f"{entry.get('version')!r}")
     if head_date:
         expected = iso_of(head_date)
         if newest.get("date") != expected:

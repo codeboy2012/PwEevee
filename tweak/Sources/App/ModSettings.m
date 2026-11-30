@@ -157,6 +157,28 @@ UIViewController *SGModSettingsPage(void) {
         otherMods,
     ])];
 
+    // The update feed: which channel's releases are offered, and the team's alerts.
+    SGModRow *channel = SGChoiceRow(@"Update channel", @"Only this channel's releases are offered",
+                                     SGUpdateChannelKey, SGUpdateChannelChoices(), SGUpdateDefaultChannelIndex());
+    channel.symbol = @"arrow.triangle.2.circlepath";
+    channel.chosen = ^(NSInteger index) {
+        (void)index;
+        SGCheckForUpdate();
+        [NSNotificationCenter.defaultCenter postNotificationName:SGModPageRedrawNotification object:nil];
+    };
+    SGModRow *alerts = SGSwitchRow(@"Alerts", @"Important notices from the PwEevee team", SGUpdateAlertsKey);
+    alerts.symbol = @"bell";
+    SGModRow *feedError = SGStatActionRow(@"Update feed", @"Tap to check GitHub again", ^NSString *{
+        return SGUpdateFeedErrorText() ?: @"";
+    }, ^{
+        SGCheckForUpdate();
+    });
+    feedError.symbol = @"exclamationmark.triangle.fill";
+    feedError.color = SGRed();
+    feedError.visible = ^BOOL { return SGUpdateFeedErrorText().length > 0; };
+    feedError.refreshOn = SGUpdateCheckedNotification;
+    [sections addObject:SGSection(@"Updates", @[channel, alerts, feedError])];
+
     SGModRow *mod = pageRow(@"Mod", @"info.circle", ^UIViewController *{ return SGAboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
     // The check runs when this page opens; the row follows it, so a new release shows up without a restart.

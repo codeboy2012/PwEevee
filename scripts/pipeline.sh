@@ -91,9 +91,9 @@ APP_DIR="$(unzip -Z1 "$IN" | grep -oE '^Payload/[^/]+\.app/' | sort -u | head -1
 SPOTIFY_VERSION="$(unzip -p "$IN" "${APP_DIR}Info.plist" > "$ROOT/out/.info.plist" && plutil -extract CFBundleShortVersionString raw -o - "$ROOT/out/.info.plist")"
 rm -f "$ROOT/out/.info.plist"
 # The name carries the mod's version, not Spotify's: it is the one the About page shows and the one
-# worth telling builds apart by. version.txt is read the way tweak/Makefile reads it, so a build from
-# a fork left behind by a release is named for the version it really is.
-MOD_VERSION="$(cat "$ROOT/version.txt" 2>/dev/null || true)"
+# worth telling builds apart by. update.json's alpha is read the way tweak/Makefile reads it, so a build
+# from a fork left behind by a release is named for the version it really is.
+MOD_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["alpha"])' "$ROOT/update.json" 2>/dev/null || true)"
 : "${MOD_VERSION:=0.0.0}"
 OUT="${OUT:-$ROOT/out/PwEevee-$MOD_VERSION.ipa}"
 echo "==> PwEevee $MOD_VERSION on Spotify $SPOTIFY_VERSION -> $OUT"
@@ -131,9 +131,9 @@ fi
 # The tweak itself only changes when its sources do, and a clean Theos build takes minutes, so the
 # .deb from the last build is used again while nothing under tweak/ has moved. Icons, scripts and the
 # IPA still go through the rest of the pipeline every time.
-TWEAK_HASH="$( { find "$ROOT/tweak/Sources" "$ROOT/tweak/Makefile" "$ROOT/version.txt" -type f \
+TWEAK_HASH="$( { find "$ROOT/tweak/Sources" "$ROOT/tweak/Makefile" "$ROOT/update.json" -type f \
                   -exec stat -f '%N %m %z' {} \; | LC_ALL=C sort
-                 cat "$ROOT/version.txt" 2>/dev/null || true
+                 cat "$ROOT/update.json" 2>/dev/null || true
                } | shasum -a 256 | cut -d' ' -f1)"
 if [ -f "$ROOT/out/.tweak-hash" ] && [ -f "$ROOT/out/.tweak-deb" ] \
    && [ "$(cat "$ROOT/out/.tweak-hash")" = "$TWEAK_HASH" ] \

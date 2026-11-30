@@ -1,18 +1,25 @@
-// About: the latest PwEevee release on GitHub, checked silently and cached for six hours.
+// About: the update.json feed on GitHub, the channel each person follows, and the team's alerts.
 #import <UIKit/UIKit.h>
 #import "Settings/SGModPage.h"
 
-extern NSString *const SGUpdateCheckedNotification;   // on the main thread, after a check ends either way
+extern NSString *const SGUpdateCheckedNotification;   // on the main thread, after a feed check ends either way
 
-// The latest stable GitHub release.
+// update.json's stable, nightly and alpha versions are picked by the channel in Mod Settings.
+extern NSString *const SGUpdateChannelKey;   // SGInt: 0 stable, 1 nightly, 2 alpha
+extern NSString *const SGUpdateAlertsKey;    // switch: on until switched off
+
 @interface SGUpdateRelease : NSObject
-@property (nonatomic, copy) NSString *version;   // without the tag's v
-@property (nonatomic, copy) NSString *url;       // the release page, where the .deb is
+@property (nonatomic, copy) NSString *version;   // without a tag's v
+@property (nonatomic, copy) NSString *url;       // the release page for that version
 @end
 
-SGUpdateRelease *SGUpdateNewestRelease(void);
-NSString *SGUpdateVersion(void);  // nil unless GitHub has a release newer than this build
+SGUpdateRelease *SGUpdateNewestRelease(void);   // the selected channel's latest version, nil before a feed lands
+NSString *SGUpdateVersion(void);                // nil unless the selected channel is newer than this build
+NSString *SGUpdateFeedErrorText(void);          // nil after a successful check; shown only in Mod Settings
+NSArray<NSString *> *SGUpdateChannelChoices(void);
+NSInteger SGUpdateDefaultChannelIndex(void);    // the channel this build belongs to
 void SGCheckForUpdate(void);
+void SGStartUpdateChecks(void);                 // launch: fetch after the UI is up, for the alerts popup
 UIViewController *SGContributorsPage(void); // Contributors.m: everyone GitHub lists for the repository
 
 extern NSString *const SGSigningHelpURL;
