@@ -1,7 +1,7 @@
 {
   "stable": "3.1.6.1",
   "nightly": "2.1.0-pre",
-  "alpha": "3.5.8-alpha",
+  "alpha": "3.5.8.7-alpha",
   "releases": {
     "stable": {
       "version": "3.1.6.1",
@@ -40,22 +40,22 @@
       "install": []
     },
     "alpha": {
-      "version": "3.5.8-alpha",
-      "tag": "v3.5.8-alpha",
-      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8-alpha",
-      "notes": "Notice — 29 November 2026: the first build of this alpha hung on the splash screen. Reinstall the current asset; it fixes the hang. If you are on 3.5.7-alpha, update to this build.\n\nThe 3.5.8 alpha's build, with the mod's own screens in two more languages and the package cut back to this build's own pieces.",
+      "version": "3.5.8.7-alpha",
+      "tag": "v3.5.8.7-alpha",
+      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha",
+      "notes": "PwEevee now updates itself: it reads update.json from the repository, and Mod › Updates picks the channel whose releases you are offered.\n\nThe banner and About › Latest release open the notes with Download and on-device install buttons for SideStore, LiveContainer and AltStore, plus Sideloadly and eSign. Team alerts pop up with their own buttons.",
       "install": [
         {
           "title": "Install with SideStore",
-          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.8-alpha%2FPwEevee-3.5.8-alpha.ipa"
+          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.8.7-alpha%2FPwEevee-3.5.8.7-alpha.ipa"
         },
         {
           "title": "Install with LiveContainer",
-          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.8-alpha%2FPwEevee-3.5.8-alpha.ipa"
+          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.8.7-alpha%2FPwEevee-3.5.8.7-alpha.ipa"
         },
         {
           "title": "Install with AltStore",
-          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.8-alpha%2FPwEevee-3.5.8-alpha.ipa"
+          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.8.7-alpha%2FPwEevee-3.5.8.7-alpha.ipa"
         },
         {
           "title": "Sideloadly (desktop)",
@@ -66,22 +66,22 @@
           "url": "https://esign-ios.app/"
         }
       ],
-      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa"
+      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8.7-alpha/PwEevee-3.5.8.7-alpha.ipa"
     }
   },
   "alerts": [
     {
       "id": "2026-11-29-alpha-launch-fix",
       "title": "3.5.8-alpha launch fix",
-      "message": "If PwEevee stopped on the splash screen, install the current 3.5.8-alpha asset from GitHub Releases. 3.5.7-alpha is superseded.",
+      "message": "If PwEevee stopped on the splash screen, install the current alpha from GitHub Releases. 3.5.7-alpha and the first 3.5.8-alpha build are superseded.",
       "buttons": [
         {
           "title": "Download current alpha",
-          "url": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa"
+          "url": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8.7-alpha/PwEevee-3.5.8.7-alpha.ipa"
         },
         {
           "title": "Release notes",
-          "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8-alpha"
+          "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha"
         }
       ]
     }

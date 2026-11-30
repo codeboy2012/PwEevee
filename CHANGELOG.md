@@ -11,6 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
+| 3.5.8.7-alpha | `v3.5.8.7-alpha` | 30 November 2026 | The in-app update feed: channels, release notes with install buttons, and team alerts |
 | 3.5.8-alpha | `v3.5.8-alpha` | 29 November 2026 | Japanese and Turkish for the mod's own screens, a package with none of another build's pieces |
 | 3.5.7-alpha | `v3.5.7-alpha` | 28 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
 | 3.5.4-alpha | — | 18 November 2026 | The first alpha of the 3.5 line, built in the backend only |
@@ -28,6 +29,29 @@ was made in the backend only.
 
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
+
+## 3.5.8.7-alpha — 30 November 2026
+
+The 3.5.8 alpha's build, with PwEevee updating itself from `update.json` and the update feed's own screens.
+
+### Features
+
+* **Update channels**, in Mod › Updates: Stable, Nightly and Alpha. Only the chosen channel's releases are
+  offered, and the section redraws as soon as the choice is made.
+* **A release sheet**, from the update banner and About › Latest release: the release's what's new, a Download
+  button for the IPA, one-tap install buttons for SideStore, LiveContainer and AltStore, Sideloadly and eSign's
+  download page, and the release page itself.
+* **Team alerts**: on until switched off, shown as a popup with a title, a message and the team's own buttons.
+* **Honest failures**: a feed GitHub will not serve is reported only in Mod Settings, on an Update feed row that
+  opens a fresh check.
+
+### Notes
+
+* `update.json` replaces `version.txt`: the stable, nightly and alpha versions, each channel's release entry,
+  and the alerts.
+* The release workflow writes every published release into `update.json`, so the feed follows the releases
+  without anybody editing it by hand.
+* Everything in 3.5.8-alpha stays, including the splash-screen hang fix.
 
 ## 3.5.8-alpha — 29 November 2026
 
