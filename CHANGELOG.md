@@ -51,7 +51,9 @@ The 3.5.8 alpha's build, with PwEevee updating itself from `update.json` and the
   and the alerts.
 * The release workflow writes every published release into `update.json`, so the feed follows the releases
   without anybody editing it by hand.
-* Everything in 3.5.8-alpha stays, including the splash-screen hang fix.
+* Everything in 3.5.8-alpha stays. Its splash-screen fix was incomplete: EeveeSpotify 7.5.0 never read
+  the pref it wrote, so issue #9 is still open, and the pref write is now removed. A debug log from the
+  affected device is needed to find the real trigger.
 
 ## 3.5.8-alpha — 29 November 2026
 
