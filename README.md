@@ -78,6 +78,9 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
   the IPA, SideStore, LiveContainer, AltStore and the other installers, written automatically by the release workflow.
   Alerts, on by default, shows the team's notices as a popup with their own title, message and buttons. If GitHub
   cannot be reached, only that section says so.
+- **stats.fm**: connect a public stats.fm profile to see its listening time, top tracks and artists for the
+  last 4 weeks, 6 months and all time, its recent history, and the playing track's play count on the full
+  player's cover. No password or token is stored; the public profile username is all the mod keeps.
 - **Other mods**: EeveeSpotify's own switches, read and written where it keeps them, with the ones PwEevee
   owns greyed out unless duplicates are explicitly allowed.
 - **Experimental**: an honest page for Chroma 1.2.0-beta.3's free features, listing what has been ported
