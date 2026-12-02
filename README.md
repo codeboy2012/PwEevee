@@ -18,10 +18,10 @@
 
 ## Freebuff
 
-Building with AI? [Freebuff](https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a6&via=rewards_link)
+Building with AI? [Freebuff](https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a6&via=token_milestone_link)
 is free to join and runs high-end models while your code stays on your machine — **AI remote, work local.**
 
-Join for free: https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a6&via=rewards_link
+Join for free: https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a6&via=token_milestone_link
 
 ## Project statistics
 
