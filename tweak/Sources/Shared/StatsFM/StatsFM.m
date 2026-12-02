@@ -2,7 +2,6 @@
 // pages and player badge share. Every request is unauthenticated: stats.fm serves public profiles this
 // way, and a private one is reported as unreadable rather than asked for a token.
 #import "StatsFM.h"
-#import "Core/SGCore.h"
 
 NSNotificationName const SGStatsFMAccountDidChangeNotification = @"SGStatsFMAccountDidChangeNotification";
 NSNotificationName const SGStatsFMDataDidChangeNotification = @"SGStatsFMDataDidChangeNotification";
@@ -277,20 +276,21 @@ void SGStatsFMFetchStats(SGStatsFMRange range, void (^done)(SGStatsFMStats *stat
     __block NSDictionary *totals, *tracks, *artists;
     __block NSString *failure;
     dispatch_group_t group = dispatch_group_create();
-    void (^get)(NSString *, void (^)(NSDictionary *)) = ^(NSString *path, void (^take)(NSDictionary *)) {
+    void (^get)(NSString *, void (^)(id)) = ^(NSString *path, void (^take)(id)) {
         dispatch_group_enter(group);
         SGStatsFMGet(path, ^(NSDictionary *json, NSString *message) {
             if (message && !failure) failure = message;
-            take(SGStatsFMDictionary(json[@"items"]));
+            take(json[@"items"]);
             dispatch_group_leave(group);
         });
     };
+    // Totals are an object; each top list is an array under the same `items` key.
     get([NSString stringWithFormat:@"/users/%@/streams/stats?range=%@",
-            SGStatsFMEncode(account), period], ^(NSDictionary *json) { totals = json; });
+            SGStatsFMEncode(account), period], ^(id items) { totals = SGStatsFMDictionary(items); });
     get([NSString stringWithFormat:@"/users/%@/top/tracks?range=%@&limit=10",
-            SGStatsFMEncode(account), period], ^(NSDictionary *json) { tracks = json; });
+            SGStatsFMEncode(account), period], ^(id items) { tracks = @{@"items": SGStatsFMArray(items)}; });
     get([NSString stringWithFormat:@"/users/%@/top/artists?range=%@&limit=10",
-            SGStatsFMEncode(account), period], ^(NSDictionary *json) { artists = json; });
+            SGStatsFMEncode(account), period], ^(id items) { artists = @{@"items": SGStatsFMArray(items)}; });
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
         if (generation != sg_generation) {
             if (done) done(nil, @"The stats.fm account changed.");
