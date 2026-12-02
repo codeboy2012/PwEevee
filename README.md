@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/codeboy2012/PwEevee/releases"><img alt="Release" src="https://img.shields.io/github/v/release/codeboy2012/PwEevee?style=flat-square&amp;label=release&amp;include_prereleases"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-blue?style=flat-square"></a>
-  <img alt="Spotify 9.1.90" src="https://img.shields.io/badge/Spotify-9.1.90-1DB954?style=flat-square">
+  <img alt="Spotify 9.2.4" src="https://img.shields.io/badge/Spotify-9.2.4-1DB954?style=flat-square">
   <img alt="iOS 16+" src="https://img.shields.io/badge/iOS-16%2B-lightgrey?style=flat-square">
 </p>
 
@@ -46,7 +46,7 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 >
 > **Launch fix, 29 November 2026:** the first 3.5.8-alpha asset hung on the splash screen; every
 > 3.5.8-alpha asset published since fixes it. 3.5.7-alpha is superseded.
-> `update.json` names **3.5.8.7-alpha** on the alpha channel, and the builds here target **Spotify 9.1.90**. The mod's own screens can be drawn
+> `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is not in a 9.2.4 build yet: its engine is verified only for 9.1.90, so the pipeline skips it. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
 > [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in
@@ -137,7 +137,7 @@ Never post a password, token, certificate or signing profile in a report.
 ### The IPA
 
 Needs macOS, [Theos](https://theos.dev) in `$THEOS` (default `~/theos`), an iPhoneOS 26+ SDK, `gmake`, `ldid`,
-`dpkg-deb` and `cyan`. The Spotify IPA is yours to supply: put a decrypted `9.1.90` IPA in `ipa/`.
+`dpkg-deb` and `cyan`. The Spotify IPA is yours to supply: put a decrypted `9.2.4` IPA in `ipa/`.
 
 ```sh
 make release     # the shipped build: no FLEX, into out/
@@ -177,7 +177,7 @@ passed every step and produced `PwEevee-3.5.7.ipa`: 272,995,674 bytes, SHA-256
 `SpotifyAudioProbe` and `SpotifyGlassAppGroups` inside and no FLEX, which is what `release` means. A clean clone,
 nothing secret in the repository, an installable-unsigned IPA out.
 
-Two things worth knowing: the default `ipa_url` is a catbox.moe link to a decrypted 9.1.90 IPA and will rot
+Two things worth knowing: the default `ipa_url` is a catbox.moe link to a decrypted 9.1.90 IPA (paste a 9.2.4 link to build the current target) and will rot
 eventually — paste your own link when it does — and the artifact expires on GitHub's 90-day retention.
 
 ### The simulator harness

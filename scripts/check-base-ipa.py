@@ -5,7 +5,7 @@ The base has to be stock Spotify at the version this tree targets, decrypted (a 
 installs and then dies at launch once it is signed with another certificate), and free of another
 mod's payload -- a modded base carries that mod's dylibs, extensions and plist keys into the build.
 
-    scripts/check-base-ipa.py ipa/9.1.90-base.ipa [--version 9.1.90] [--build 919002269]
+    scripts/check-base-ipa.py ipa/9.2.4-base.ipa [--version 9.2.4] [--build 920402656]
 
 Exit status is 0 when nothing is wrong and 1 when the IPA cannot serve as a stock base.
 """
@@ -78,8 +78,8 @@ def cryptid(data):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0])
     parser.add_argument("ipa", help="the IPA to check")
-    parser.add_argument("--version", default="9.1.90", help="the Spotify version this tree targets")
-    parser.add_argument("--build", default="919002269", help="that version's build number")
+    parser.add_argument("--version", default="9.2.4", help="the Spotify version this tree targets")
+    parser.add_argument("--build", default="920402656", help="that version's build number")
     args = parser.parse_args(argv)
     path, want_version, want_build = args.ipa, args.version, args.build
 

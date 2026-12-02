@@ -39,7 +39,7 @@ BOOL SGEeveeSpotifyPresent(void) {
 #pragma mark - EeveeSpotify
 
 // The keys PwEevee decides, the page that decides them, and the value EeveeSpotify is left with. Taken from
-// EeveeSpotify 7.5.0: UserDefaults+Extension.swift, Theme.swift, TelemetryBlock.x.swift, PatchingSettingsView.
+// EeveeSpotify 7.5.1: UserDefaults+Extension.swift, Theme.swift, TelemetryBlock.x.swift, PatchingSettingsView.
 typedef struct {
     NSString *__unsafe_unretained key, *__unsafe_unretained owner;
     NSNumber *__unsafe_unretained off;   // what its own settings page would store for off

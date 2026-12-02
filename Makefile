@@ -1,5 +1,6 @@
-# Entry points; the real work is in scripts/. IPA defaults to the first file in ipa/.
-IPA ?= $(firstword $(wildcard ipa/*.ipa))
+# Entry points; the real work is in scripts/. Prefer a stock decrypted Spotify IPA named the way
+# the decrypted releases are; otherwise fall back to the first file in ipa/.
+IPA ?= $(firstword $(wildcard ipa/com.spotify.client_v*.ipa) $(wildcard ipa/*.ipa))
 
 # Include the Safari link opener unless SAFARI=0 is requested.
 SAFARI ?= 1

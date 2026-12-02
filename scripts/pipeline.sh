@@ -90,12 +90,13 @@ APP_DIR="$(unzip -Z1 "$IN" | grep -oE '^Payload/[^/]+\.app/' | sort -u | head -1
 [ -n "$APP_DIR" ] || { echo "no Payload/*.app in $IN" >&2; exit 1; }
 SPOTIFY_VERSION="$(unzip -p "$IN" "${APP_DIR}Info.plist" > "$ROOT/out/.info.plist" && plutil -extract CFBundleShortVersionString raw -o - "$ROOT/out/.info.plist")"
 rm -f "$ROOT/out/.info.plist"
-# The name carries the mod's version, not Spotify's: it is the one the About page shows and the one
-# worth telling builds apart by. update.json's alpha is read the way tweak/Makefile reads it, so a build
-# from a fork left behind by a release is named for the version it really is.
+# The name carries the mod's version and the Spotify version it was built on: the first is what the
+# About page shows, and the second tells two builds of the same mod apart. update.json's alpha is read the
+# way tweak/Makefile reads it, so a build from a fork left behind by a release is named for the version it
+# really is.
 MOD_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["alpha"])' "$ROOT/update.json" 2>/dev/null || true)"
 : "${MOD_VERSION:=0.0.0}"
-OUT="${OUT:-$ROOT/out/PwEevee-$MOD_VERSION.ipa}"
+OUT="${OUT:-$ROOT/out/PwEevee-$MOD_VERSION-Spotify-$SPOTIFY_VERSION.ipa}"
 echo "==> PwEevee $MOD_VERSION on Spotify $SPOTIFY_VERSION -> $OUT"
 
 # The flag table is generated rather than committed, so it always matches the IPA being built.

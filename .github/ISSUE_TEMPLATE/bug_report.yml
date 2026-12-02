@@ -35,8 +35,8 @@ body:
     id: spotify-version
     attributes:
       label: Spotify version
-      description: About → Mod → Spotify. This tree is built for 9.1.90; another version may break in ways that aren't bugs here.
-      placeholder: "9.1.90"
+      description: About → Mod → Spotify. This tree is built for 9.2.4; another version may break in ways that aren't bugs here.
+      placeholder: "9.2.4"
     validations:
       required: true
   - type: input

@@ -6,7 +6,7 @@
 NSNotificationName const SGAutoMixStatusDidChangeNotification = @"spotifyglass.automix.statusChanged";
 
 BOOL SGAutoMixSupportedVersion(NSString *version) {
-    return [version isEqualToString:@"9.1.90"] || [version isEqualToString:@"9.1.94"];
+    return [version isEqualToString:@"9.1.90"] || [version isEqualToString:@"9.1.94"] || [version isEqualToString:@"9.2.4"];
 }
 
 BOOL SGAutoMixEnabled(void) {

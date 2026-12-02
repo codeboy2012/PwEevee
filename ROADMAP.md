@@ -8,7 +8,7 @@ The current release is **v3.1.6.1**. It will remain available through [GitHub Re
 
 ## Where the project is now
 
-The repository builds the 3.5 line today: **3.5.7-alpha**, on Spotify 9.1.90. What that build has:
+The repository builds the 3.5 line today: **3.5.8.7-alpha**, targeting Spotify 9.2.4. What that build has:
 
 - **One mod in charge.** EeveeSpotify ships inside the IPA and PwEevee's settings own the switches both mods
   share, greying out EeveeSpotify's copies. Chroma is no longer bundled or loaded; its icons remain as a group.

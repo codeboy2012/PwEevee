@@ -21,9 +21,9 @@ script finished. Beside the three docs above it checks:
   landing/index.html   the three channel cards: Alpha against update.json's alpha, Stable and Nightly against its
                        stable and nightly versions
 
-The source's `version` field holds the PwEevee build (3.5.7-alpha), not Spotify's 9.1.90. The IPA keeps Spotify's
+The source's `version` field holds the PwEevee build (3.5.7-alpha), not Spotify's 9.2.4. The IPA keeps Spotify's
 CFBundleShortVersionString — the build pipeline only reads it — so every release of the mod would carry the same
-9.1.90, and an updater that compares version strings would never see a new one. The build number is the thing that
+9.2.4, and an updater that compares version strings would never see a new one. The build number is the thing that
 actually changes, so it is the thing named here.
 
 Exit codes:

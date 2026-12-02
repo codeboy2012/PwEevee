@@ -3,7 +3,7 @@ name: Build your own PwEevee IPA
 # Fork this repository, run this workflow, and take the built IPA from the run's artifacts. Nothing here is
 # signed: sign the IPA with your own certificate before installing it.
 #
-# The link to the decrypted Spotify IPA is filled in already (the 9.1.90 build this tree targets), so pressing
+# The link to a decrypted Spotify IPA is filled in already (the older 9.1.90 base; this tree now targets 9.2.4), so pressing
 # Run is enough; paste another link to build against a different app.
 #
 # Everything the build needs is in the repository, EeveeSpotify included (vendor/eevee/*.deb), so a fork builds
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       ipa_url:
-        description: "Direct link to a decrypted Spotify IPA (this tree is built against 9.1.90)"
+        description: "Direct link to a decrypted Spotify IPA (the default is 9.1.90; this tree now targets 9.2.4)"
         required: false
         default: https://files.catbox.moe/9tmvx3.ipa
         type: string

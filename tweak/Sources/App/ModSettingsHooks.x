@@ -33,9 +33,6 @@
 
 %ctor {
     %init;
-    // The same guard for builds without the downloads probe: EeveeSpotify 7.5.0's bootstrap
-    // rewrite hangs Spotify 9.1.90's launch, and every other Eevee feature works without it.
-    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"eeveeHasPatchedBootstrap"];
     SGModSettingsHookSetup();
     SGStartUpdateChecks();
 }
