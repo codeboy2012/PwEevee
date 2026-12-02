@@ -19,6 +19,7 @@
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Downloads/Downloads.h"
 #import "Shared/ListeningStats/ListeningStats.h"
+#import "Shared/StatsFM/StatsFMPage.h"
 #import "Shared/Navigation/Links.h"
 #import "App/About/About.h"
 #import "Pages.h"
@@ -133,9 +134,13 @@ UIViewController *SGModSettingsPage(void) {
         if (!SGOpenSpotifyURI(uri)) SGOpenURL(uri.absoluteString);
     });
     wrapped.symbol = @"sparkles";
+    SGModRow *statsFM = pageRow(@"stats.fm", @"chart.line.uptrend.xyaxis", ^UIViewController *{ return SGStatsFMSettingsPage(); });
+    statsFM.value = ^NSString *{ return SGStatsFMUsername() ?: @"Not connected"; };
+    statsFM.refreshOn = SGStatsFMAccountDidChangeNotification;
     [sections addObject:SGSection(@"Extras", @[
         pageRow(@"AirPods gestures", @"airpods.pro", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
         pageRow(@"Listening stats", @"chart.bar", ^UIViewController *{ return SGListeningStatsPage(); }),
+        statsFM,
         wrapped,
         pageRow(@"Vibrations", @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
         pageRow(@"Misc", @"ellipsis.circle", ^UIViewController *{ return miscSettingsPage(); }),
