@@ -28,3 +28,6 @@ xcuserdata/
 .agents/
 .claude/
 .vscode/
+
+# Local input IPAs and their companion packages: the builds read them, the repo does not ship them.
+/ipa/
