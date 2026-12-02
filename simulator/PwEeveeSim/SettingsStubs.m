@@ -72,6 +72,9 @@ NSInteger SGUpdateDefaultChannelIndex(void) { return 2; }
 NSString *SGUpdateFeedErrorText(void) { return nil; }
 void SGStartUpdateChecks(void) {}
 
+// No Spotify dispatcher in the harness; the Wrapped row falls back to the system opener.
+BOOL SGOpenSpotifyURI(NSURL *uri) { return NO; }
+
 // Nothing here can be in another app's process, and FLEX is not in this build.
 BOOL SGEeveeSpotifyPresent(void) { return NO; }
 BOOL SGFlexPresent(void) { return NO; }

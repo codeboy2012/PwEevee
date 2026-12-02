@@ -19,6 +19,7 @@
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Downloads/Downloads.h"
 #import "Shared/ListeningStats/ListeningStats.h"
+#import "Shared/Navigation/Links.h"
 #import "App/About/About.h"
 #import "Pages.h"
 #import "Shared/AutoMix/AutoMix.h"
@@ -125,9 +126,17 @@ UIViewController *SGModSettingsPage(void) {
     }
     [sections addObject:SGSection(@"Interface", interface)];
 
+    // Wrapped has no settings row of its own, so offer its story URI here.
+    SGModRow *wrapped = SGActionRow(@"Wrapped", @"Opens Spotify's Wrapped story", ^{
+        NSURL *uri = [NSURL URLWithString:@"spotify:datastories:wrapped"];
+        // The dispatcher is nil until Spotify has captured a link; then use the system opener.
+        if (!SGOpenSpotifyURI(uri)) SGOpenURL(uri.absoluteString);
+    });
+    wrapped.symbol = @"sparkles";
     [sections addObject:SGSection(@"Extras", @[
         pageRow(@"AirPods gestures", @"airpods.pro", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
         pageRow(@"Listening stats", @"chart.bar", ^UIViewController *{ return SGListeningStatsPage(); }),
+        wrapped,
         pageRow(@"Vibrations", @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
         pageRow(@"Misc", @"ellipsis.circle", ^UIViewController *{ return miscSettingsPage(); }),
     ])];
