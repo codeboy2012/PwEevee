@@ -28,9 +28,12 @@ BOOL SGEeveeSpotifyPresent(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+        NSArray *bundled = NSBundle.mainBundle.infoDictionary[@"PwEeveeBundledMods"];
         present = hasClassPrefix("EeveeSpotify.")
+               || ([bundled isKindOfClass:NSArray.class] && [bundled containsObject:@"EeveeSpotify"])
                || [store objectForKey:@"EeveeSpotify_LastBannerVersion"] != nil
-               || [NSFileManager.defaultManager fileExistsAtPath:@"/Library/Application Support/EeveeSpotify.bundle"];
+               || [NSFileManager.defaultManager fileExistsAtPath:@"/Library/Application Support/EeveeSpotify.bundle"]
+               || [NSFileManager.defaultManager fileExistsAtPath:@"/var/jb/Library/Application Support/EeveeSpotify.bundle"];
         if (present) SGLog(@"other mods: EeveeSpotify is in the app");
     });
     return present;

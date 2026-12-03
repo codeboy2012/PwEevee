@@ -9,6 +9,7 @@
 // EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1 either.
 #import "Core/SGCore.h"
 #import "Core/SGURLSession.h"
+#import "Shared/Compatibility/Mods.h"
 #import "AdBlock.h"
 
 static BOOL ads, premium;
@@ -87,13 +88,25 @@ static BOOL isRefetch(NSString *path) {
         || has(path, @"pushka-tokens") || has(path, @"apresolve") || has(path, @"pses/screenconfig") || isCustomize(path);
 }
 
+// EeveeSpotify 7.5.x installs its own hooks on the same delegates and rewrites the same bootstrap,
+// customize and feed responses. When both mods buffer one task, Eevee's hook consumes the body
+// PwEevee replays and Spotify receives a completion without it, then waits at the splash until the
+// watchdog kills it. One mod has to own those responses: Eevee does while its request patching is on,
+// and PwEevee still answers the ad and logout probes that are its own.
+static BOOL eeveeOwnsPatches(void) {
+    if (!SGEeveeSpotifyPresent()) return NO;
+    // EeveePatchType: 0 notSet, 1 disabled, 2 requests. A missing key means requests.
+    NSNumber *type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
+    return type == nil || type.integerValue == 2;
+}
+
 static SGNet classify(NSURL *url) {
     NSString *path = url.path.lowercaseString ?: @"";
     if (premium && isLogout(path)) return SGNetBlock;
     if (ads && isAd(url, path)) return SGNetBlock;
     if (premium && elapsed() > 30 && isRefetch(path)) return SGNetBlock;
-    if (premium && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
-    if (ads && isFeed(path)) return SGNetPatch;
+    if (premium && !eeveeOwnsPatches() && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
+    if (ads && !eeveeOwnsPatches() && isFeed(path)) return SGNetPatch;
     return SGNetPass;
 }
 
