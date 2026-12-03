@@ -46,7 +46,8 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 >
 > **3.5.9 is in progress.** The first stable build of the 3.5 line is built and checked locally on Spotify
 > 9.2.4. Its RC1 is attached to the [v3.5.9-rc.1 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.1),
-> but it has not been run on a device: the stable channel remains **3.1.6.1** until the final `v3.5.9` release
+> a download-only prerelease that is not in the update feed or sources. It has not been run on a device: the stable
+> channel remains **3.1.6.1** until the final `v3.5.9` release
 > is promoted and a clean launch is confirmed. Issue #9 is still open for that reason.
 >
 > **Launch fix, 3 December 2026:** the 3.5.8.7 release carries EeveeSpotify 7.5.0, whose response hook and
