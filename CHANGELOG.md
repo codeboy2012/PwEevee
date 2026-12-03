@@ -35,8 +35,9 @@ were built from, and the repository's own numbering starts at v1.0.0.
 
 The 3.5 line's first stable release, on Spotify 9.2.4. It carries everything from 3.5.8.7-alpha, the
 Downloads port and the launch, Wrapped and Headphones work below, with the mod updating itself from a stable
-channel instead of an alpha one. The candidate IPA is built; the release is published only after it is
-attached to the tag and a clean launch is confirmed on a device.
+channel instead of an alpha one. The candidate IPA is attached to the
+[v3.5.9-rc.1 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.1); the stable release
+is gated on a clean launch on a device.
 
 ### Downloads on Spotify 9.2.4
 
