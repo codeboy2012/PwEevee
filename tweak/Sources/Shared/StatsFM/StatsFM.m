@@ -287,9 +287,9 @@ void SGStatsFMFetchStats(SGStatsFMRange range, void (^done)(SGStatsFMStats *stat
     // Totals are an object; each top list is an array under the same `items` key.
     get([NSString stringWithFormat:@"/users/%@/streams/stats?range=%@",
             SGStatsFMEncode(account), period], ^(id items) { totals = SGStatsFMDictionary(items); });
-    get([NSString stringWithFormat:@"/users/%@/top/tracks?range=%@&limit=10",
+    get([NSString stringWithFormat:@"/users/%@/top/tracks?range=%@&limit=10&orderBy=count",
             SGStatsFMEncode(account), period], ^(id items) { tracks = @{@"items": SGStatsFMArray(items)}; });
-    get([NSString stringWithFormat:@"/users/%@/top/artists?range=%@&limit=10",
+    get([NSString stringWithFormat:@"/users/%@/top/artists?range=%@&limit=10&orderBy=count",
             SGStatsFMEncode(account), period], ^(id items) { artists = @{@"items": SGStatsFMArray(items)}; });
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
         if (generation != sg_generation) {

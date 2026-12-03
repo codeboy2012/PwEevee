@@ -175,7 +175,9 @@ static UIViewController *SGStatsFMStatsPage(SGStatsFMRange range, SGStatsFMStats
 static UIViewController *SGStatsFMHistoryPage(NSArray<SGStatsFMStream *> *streams) {
     NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
     for (SGStatsFMStream *stream in streams) {
-        SGModRow *row = SGStatRow(stream.name, ^NSString *{ return durationText(stream.ms); });
+        // stats.fm's recent-history response has no listened duration (only the track's length), so
+        // leave the value empty rather than claim it was a zero-minute play.
+        SGModRow *row = SGStatRow(stream.name, ^NSString *{ return stream.ms > 0 ? durationText(stream.ms) : @""; });
         NSMutableArray<NSString *> *parts = [NSMutableArray array];
         if (stream.artist.length) [parts addObject:stream.artist];
         if (stream.album.length) [parts addObject:stream.album];
