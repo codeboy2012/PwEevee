@@ -11,6 +11,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "extension/Downloads/tools"))
 import verify_downloads as verifier
+from patch_key_request_mode import key_header
+from patch_native_restrictions import PROFILE_190, PROFILE_924, guard_header, native_profile_header
 
 
 def executable(load=True):
@@ -31,7 +33,8 @@ class VerificationTests(unittest.TestCase):
             archive.writestr("Payload/Spotify.app/Spotify", executable(load))
             if companion:
                 archive.writestr("Payload/Spotify.app/Frameworks/SpotifyAudioProbe.dylib",
-                                 b"\xcf\xfa\xed\xfe" + (b"SAPPwEeveeBridge\0" if bridge else b"other library"))
+                                 b"\xcf\xfa\xed\xfe" + (b"SAPPwEeveeBridge\0" if bridge else b"other library")
+                                 + PROFILE_190.uuid)
         return path
 
     def test_load_command_paths_and_invalid_offsets(self):
@@ -42,7 +45,7 @@ class VerificationTests(unittest.TestCase):
             verifier.load_paths(bad)
 
     def test_companion_must_be_loaded_and_have_the_bridge(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(verifier, "verify_native", return_value="verified-by-separate-native-check"):
+        with tempfile.TemporaryDirectory() as directory, patch.object(verifier, "verify_native", return_value=PROFILE_190):
             self.assertEqual(verifier.verify(self.fixture(directory))["verification"], "passed")
             for options, error in (({"load": False}, "load the Downloads companion"),
                                    ({"companion": False}, "companion is missing"),
@@ -55,6 +58,14 @@ class VerificationTests(unittest.TestCase):
         binary += struct.pack("<II", 0x1b, 24) + b"\0" * 16
         with self.assertRaisesRegex(ValueError, "UUID"):
             verifier.verify_native(binary)
+
+    def test_924_constants_follow_the_profile(self):
+        self.assertIn("0x4dc5bec", native_profile_header(PROFILE_924))
+        self.assertIn("0x643c460", native_profile_header(PROFILE_924))
+        self.assertIn("0x340", native_profile_header(PROFILE_924))
+        self.assertIn("0x23f00", guard_header(PROFILE_924))
+        self.assertIn("SAPKeyModeCaveOffset=0", key_header(PROFILE_924))
+        self.assertIn("d7a6a3ae", PROFILE_924.uuid.hex())
 
 
 if __name__ == "__main__":

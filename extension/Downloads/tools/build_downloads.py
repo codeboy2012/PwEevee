@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""PwEevee Downloads: patch Spotify 9.1.90 and build the companion library.
+"""PwEevee Downloads: patch a verified Spotify build and build the companion library.
 
     build_downloads.py <decrypted Spotify.ipa> --out-ipa <patched.ipa> --out-dylib <SpotifyAudioProbe.dylib>
 
-Three guarded edits to the executable (see the patch_*.py files), each checked against the exact bytes of the
-9.1.90 binary before anything is written, plus the companion library the tweak talks to. cyan injects the
-library afterwards, together with the tweak, so nothing is redirected here: PwEevee's audio pipeline keeps the
-AudioToolbox imports it rebinds itself.
+Guarded edits to the executable (see the patch_*.py files), each checked against the exact bytes of the
+selected profile (9.1.90 or 9.2.4) before anything is written, plus the companion library the tweak talks to.
+9.1.90 also gets its diagnostic observation boundaries. cyan injects the library afterwards, together with the
+tweak, so nothing is redirected here: PwEevee's audio pipeline keeps the AudioToolbox imports it rebinds
+itself.
 
 Exit status 3 means this is not the Spotify the edits were verified against; the caller builds without Downloads.
 """
@@ -15,18 +16,19 @@ import hashlib
 import json
 import plistlib
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
-from patch_native_restrictions import patch as patch_limits, guard_header, limits_header, layout
-from patch_key_request_mode import patch as patch_key_mode, key_header
-from patch_native_trace import patch as patch_native_trace, header as native_trace_header
+from patch_native_restrictions import (PROFILES, guard_header, limits_header, layout, native_profile_header,
+                                       patch as patch_limits, profile_for)
+from patch_key_request_mode import key_header, patch as patch_key_mode
+from patch_native_trace import header as native_trace_header, patch as patch_native_trace
 
 ROOT = Path(__file__).resolve().parents[1]
-UUID = bytes.fromhex("fbce22c17e1b3e0d9be866ff9291943e")
 UNSUPPORTED = 3
 SOURCE_FILES = [
     "ProbeStubs.c", "ProbeStubs.m", "Diagnostics.m", "Localization.m", "OfflineFlags.m", "WireProto.m",
@@ -50,13 +52,6 @@ def main():
     if not source.is_file():
         parser.error("Input IPA not found")
 
-    for path, expected, what in ((ROOT / "src/NativeRestrictionsPatch.h", guard_header(), "Native restriction"),
-                                 (ROOT / "src/OfflineLimits.h", limits_header(), "Offline limits"),
-                                 (ROOT / "src/NativeKeyModePatch.h", key_header(), "Native key-mode"),
-                                 (ROOT / "src/NativeTracePatch.h", native_trace_header(), "Native trace")):
-        if path.read_text() != expected:
-            raise RuntimeError(f"{what} header is out of sync with its patch tool")
-
     with ZipFile(source) as archive:
         app = next((n.split("/")[1] for n in archive.namelist() if n.startswith("Payload/") and n.split("/")[1].endswith(".app")), None)
         if not app:
@@ -66,20 +61,33 @@ def main():
         version = info.get("CFBundleShortVersionString")
         native = archive.read(executable)
         try:
+            profile = profile_for(native)
             uuid = layout(native)[3]
-        except ValueError as error:
+        except (ValueError, struct.error) as error:
             print(f"downloads: {error}", file=sys.stderr)
             return UNSUPPORTED
-    if version != "9.1.90" or uuid != UUID:
-        print(f"downloads: Spotify {version} (UUID {uuid.hex() if uuid else '?'}) is not the 9.1.90 build the "
-              "download patches were verified against; building without Downloads.", file=sys.stderr)
+    if not profile or version != profile.version:
+        supported = ", ".join(p.version for p in PROFILES.values())
+        print(f"downloads: Spotify {version} (UUID {uuid.hex() if uuid else '?'}) is not one of the verified builds "
+              f"({supported}); building without Downloads.", file=sys.stderr)
         return UNSUPPORTED
 
-    patched, limits = patch_limits(native)
-    patched, key = patch_key_mode(patched, runtime_selectable=False)
-    patched, trace = patch_native_trace(patched)
-    key["implementation"] = "verified static observation boundary restores fixed w2=0 before the original indirect call"
-    key["configuration_source"] = "verified_static_trace_argument"
+    # The native constants are target-specific and must match the executable
+    # that the companion is loaded into.
+    (ROOT / "src/NativeRestrictionsPatch.h").write_text(guard_header(profile))
+    (ROOT / "src/NativeKeyModePatch.h").write_text(key_header(profile))
+    (ROOT / "src/NativeProfile.h").write_text(native_profile_header(profile))
+    (ROOT / "src/OfflineLimits.h").write_text(limits_header())
+    (ROOT / "src/NativeTracePatch.h").write_text(native_trace_header())
+
+    patched, limits = patch_limits(native, profile)
+    patched, key = patch_key_mode(patched, runtime_selectable=False, profile=profile)
+    if profile.trace:
+        patched, trace = patch_native_trace(patched)
+    else:
+        trace = {"skipped": "native observation boundaries are only installed on the 9.1.90 profile"}
+    key["implementation"] = "verified direct mode-0 instruction at the native key request call site"
+    key["configuration_source"] = "verified_direct_instruction"
 
     sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
     args.out_dylib.parent.mkdir(parents=True, exist_ok=True)
@@ -104,8 +112,8 @@ def main():
         if check.testzip() is not None:
             raise RuntimeError("IPA ZIP integrity check failed")
     print(json.dumps({"output": str(args.out_ipa), "sha256": hashlib.sha256(args.out_ipa.read_bytes()).hexdigest(),
-                      "spotify_uuid": UUID.hex(), "native_limits": limits, "key_request_mode": key,
-                      "native_observation": trace}, indent=2))
+                      "spotify_version": profile.version, "spotify_uuid": profile.uuid.hex(),
+                      "native_limits": limits, "key_request_mode": key, "native_observation": trace}, indent=2))
     return 0
 
 

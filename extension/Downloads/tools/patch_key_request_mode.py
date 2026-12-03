@@ -1,15 +1,16 @@
-"""Install a guarded, runtime-selectable offline key-request argument.
+"""Install the verified offline key-request argument for a supported Spotify build.
 
-Only the verified Spotify 9.1.90 caller is redirected. A fixed build-time
-trampoline saves its live registers, reads a C atomic in SpotifyAudioProbe,
-then executes the original virtual call. No executable page is changed later.
+9.1.90 also gets a runtime-selectable fixed build-time trampoline: it saves its
+live registers, reads a C atomic in SpotifyAudioProbe, then executes the
+original virtual call. 9.2.4 installs the direct mode-0 instruction at its
+verified call site. No executable page is changed later.
 """
 import struct
 import subprocess
 import tempfile
 from pathlib import Path
 
-from patch_native_restrictions import UUID, branch, layout
+from patch_native_restrictions import PROFILE_190, branch, layout, profile_for
 
 PREFERRED = 0x100000000
 CALL_SITE = 0x103594F60
@@ -114,12 +115,46 @@ def _verify_dlsym_binding(data):
         raise ValueError('Expected dlsym stub is bound to another symbol')
 
 
-def patch(data, runtime_selectable=True):
+def patch(data, runtime_selectable=True, profile=None):
+    profile = profile or profile_for(data)
     commands_end, first_section, segments, uuid = layout(data)
-    if uuid != UUID:
+    if not profile or uuid != profile.uuid:
         raise ValueError('Unsupported Spotify UUID')
+    call = _offset(segments, profile.key_call_site, 4)
+    if not runtime_selectable:
+        # The direct form only needs the verified call site. It is the form the
+        # 9.2.4 build uses; the older 9.1.90 profile can also use it.
+        applied = struct.unpack_from('<I', data, call)[0] == 0x52800002
+        window = profile.key_original[:12] if applied else profile.key_original
+        at = _offset(segments, profile.key_window, len(window))
+        if data[at:at + len(window)] != window:
+            raise ValueError(f'Key requester code differs at {profile.key_window:#x}')
+        expected_call = struct.pack('<I', 0x52800022)
+        call_at = _offset(segments, profile.key_call_site, 4)
+        if not applied and data[call_at:call_at + 4] != expected_call:
+            raise ValueError('Key requester call is not the verified mode-1 instruction')
+        if profile is PROFILE_190:
+            # Keep the original provider and dlsym checks for the older build:
+            # the shorter 9.2.4 profile must not weaken its verification.
+            _verify_dlsym_binding(data)
+            full_window = ORIGINAL[:12] if applied else ORIGINAL
+            for address, expected in ((WINDOW, full_window), (PROVIDER, PROVIDER_HEAD),
+                                      (MAPPING, MAPPING_BYTES), (DLSYM_STUB, DLSYM_STUB_HEAD)):
+                at = _offset(segments, address, len(expected))
+                if data[at:at + len(expected)] != expected:
+                    raise ValueError(f'Key requester code differs at {address:#x}')
+        if applied:
+            return data, {'caller': hex(profile.key_call_site), 'original_mode': 1, 'initial_mode': 0,
+                'runtime_selectable': False, 'implementation': 'direct mov w2, #0; recovery rollback',
+                'native_callbacks_and_persistence_unchanged': True, 'already_patched': True}
+        out = bytearray(data)
+        struct.pack_into('<I', out, call, 0x52800002)
+        return bytes(out), {'caller': hex(profile.key_call_site), 'original_mode': 1, 'initial_mode': 0,
+            'runtime_selectable': False, 'implementation': 'direct mov w2, #0; recovery rollback',
+            'native_callbacks_and_persistence_unchanged': True}
+    if profile is not PROFILE_190:
+        raise ValueError('The runtime-selectable key thunk is only verified for Spotify 9.1.90')
     _verify_dlsym_binding(data)
-    call = _offset(segments, CALL_SITE, 4)
     # This patch writes mov w2, #0 at the call; the native trace patch, which runs after it, branches over it.
     applied = struct.unpack_from('<I', data, call)[0] in (0x52800002, branch(CALL_SITE, TRACE_CAVE))
     window = ORIGINAL[:12] if applied else ORIGINAL
@@ -132,12 +167,6 @@ def patch(data, runtime_selectable=True):
         return data, {'caller': hex(CALL_SITE), 'original_mode': 1, 'initial_mode': 0,
             'runtime_selectable': False, 'implementation': 'direct mov w2, #0; recovery rollback',
             'native_callbacks_and_persistence_unchanged': True, 'already_patched': True}
-    if not runtime_selectable:
-        out=bytearray(data)
-        struct.pack_into('<I',out,call,0x52800002)
-        return bytes(out), {'caller':hex(CALL_SITE),'original_mode':1,'initial_mode':0,
-            'runtime_selectable':False,'implementation':'direct mov w2, #0; recovery rollback',
-            'native_callbacks_and_persistence_unchanged':True}
     stub = trampoline()
     target = _offset(segments, CAVE, len(stub))
     if target < commands_end or target + len(stub) > first_section or any(data[target:target + len(stub)]):
@@ -153,9 +182,18 @@ def patch(data, runtime_selectable=True):
     }
 
 
-def key_header():
-    stub = trampoline()
+def key_header(profile=None):
+    profile = profile or PROFILE_190
     as_bytes = lambda value: ','.join(f'0x{b:02x}' for b in value)
+    if profile is not PROFILE_190:
+        # The 9.2.4 build installs the direct form, so no key thunk or dynamic
+        # selector is present. NativeOffline only reads the call instruction.
+        return ('// Generated by tools/patch_key_request_mode.py; checked by the build.\n'
+                '#pragma once\n#include <stdint.h>\n'
+                'static const uintptr_t SAPKeyModeCaveOffset=0;\n'
+                'static const uint8_t SAPKeyModeCallerHead[]={0x02,0x00,0x80,0x52};\n'
+                'static const uint8_t SAPKeyModeTrampoline[]={0x00,0x00,0x00,0x00};\n')
+    stub = trampoline()
     return ('// Generated by tools/patch_key_request_mode.py; checked by the build.\n'
             '#pragma once\n#include <stdint.h>\n'
             f'static const uintptr_t SAPKeyModeCaveOffset=0x{CAVE - PREFERRED:x};\n'

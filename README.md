@@ -55,7 +55,7 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 > the first bootstrap. The normal 9.1.90 and 9.2.4 rebuilds carry this with EeveeSpotify 7.5.1; a 9.1.90
 > control keeps the release's 7.5.0. Neither has been run on a device, so issue #9 stays open until a clean
 > launch is confirmed. 3.5.7-alpha is superseded.
-> `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is not in a 9.2.4 build yet: its engine is verified only for 9.1.90, so the pipeline skips it. The mod's own screens can be drawn
+> `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is now included in both builds: its native entry points and guard trampolines are verified for 9.1.90 and 9.2.4, and the pipeline patches whichever of the two it is given. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
 > [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in

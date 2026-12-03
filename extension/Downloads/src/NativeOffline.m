@@ -1,5 +1,6 @@
 #import "Localization.h"
 #import "NativeOffline.h"
+#import "NativeProfile.h"
 #import "NativeRestrictionsPatch.h"
 #import "NativeKeyModePatch.h"
 #import "OfflineLimits.h"
@@ -33,9 +34,9 @@ static void *(*originalInit)(void *,SEL,void *,void *,void *,void *);
 static unsigned long long (*originalStateForTrack)(id,SEL,id);
 static os_unfair_lock stateLock=OS_UNFAIR_LOCK_INIT;
 static NSDictionary *snapshot;
-static const uint8_t supportedUUID[]={0xfb,0xce,0x22,0xc1,0x7e,0x1b,0x3e,0x0d,0x9b,0xe8,0x66,0xff,0x92,0x91,0x94,0x3e};
-static const uint8_t setterCode[]={0xe6,0x03,0x1e,0xaa,0x8f,0x3e,0xf4,0x95,0xfe,0x03,0x06,0xaa,0xfd,0x7b,0x11,0xa9};
-static const uintptr_t setterOffset=0x1d1debc;
+// The UUID, setter bytes and manager field offsets are generated for the
+// Spotify build this companion is compiled against (NativeProfile.h).
+static const uintptr_t setterOffset=SAPNativeSetterOffset;
 static atomic_int requestedKeyMode=ATOMIC_VAR_INIT(0);
 static atomic_int lastSelectorMode=ATOMIC_VAR_INIT(-1);
 static atomic_uint_fast64_t selectorReads[2];
@@ -97,7 +98,7 @@ static BOOL supportedImage(uintptr_t image) {
         if(cursor>end||end-cursor<sizeof(command)||!readMemory(cursor,&command,sizeof(command))||command.cmdsize<sizeof(command)||command.cmdsize>end-cursor)return NO;
         if(command.cmd==LC_UUID) {
             struct uuid_command uuid;
-            return command.cmdsize>=sizeof(uuid)&&readMemory(cursor,&uuid,sizeof(uuid))&&!memcmp(uuid.uuid,supportedUUID,sizeof(supportedUUID));
+            return command.cmdsize>=sizeof(uuid)&&readMemory(cursor,&uuid,sizeof(uuid))&&!memcmp(uuid.uuid,SAPDownloadsUUID,sizeof(SAPDownloadsUUID));
         }
         cursor+=command.cmdsize;
     }
@@ -107,14 +108,16 @@ static BOOL supportedImage(uintptr_t image) {
 // binaries. -1 means these executable bytes are unknown and must not be used.
 static int keyModeKind(uintptr_t image) {
     uint32_t instruction=0;
-    if(!image || !readMemory(image+0x3594f60,&instruction,sizeof(instruction)))return -1;
+    if(!image || !readMemory(image+SAPKeyRequestOffset,&instruction,sizeof(instruction)))return -1;
     if(instruction==UINT32_C(0x52800002))return 0;
     if(instruction==UINT32_C(0x52800022))return 1;
+#if SAPNativeTraceAvailable
     if(!memcmp(&instruction,SAPTraceRequestHead,sizeof(SAPTraceRequestHead))) {
         uint8_t trace[sizeof(SAPTraceRequestCode)];
         if(readMemory(image+SAPTraceRequestCaveOffset,trace,sizeof(trace))&&!memcmp(trace,SAPTraceRequestCode,sizeof(trace)))return 0;
         return -1;
     }
+#endif
     if(memcmp(&instruction,SAPKeyModeCallerHead,sizeof(SAPKeyModeCallerHead)))return -1;
     uint8_t code[sizeof(SAPKeyModeTrampoline)];
     if(!readMemory(image+SAPKeyModeCaveOffset,code,sizeof(code)) ||
@@ -134,12 +137,14 @@ static int installedKeyModeKind(void) {
 NSDictionary *SAPKeyRequestModeReport(void) {
     SAPInstallNativeOffline();
     int kind=installedKeyModeKind();
-    BOOL tracedFixedZero=NO;
+            BOOL tracedFixedZero=NO;
+#if SAPNativeTraceAvailable
     for(unsigned i=0;i<_dyld_image_count();i++){
         const char *p=_dyld_get_image_name(i);if(!p||strcmp(strrchr(p,'/')?strrchr(p,'/')+1:p,"Spotify"))continue;
         uintptr_t image=(uintptr_t)_dyld_get_image_header(i);uint32_t word=0;
         if(kind==0&&supportedImage(image)&&readMemory(image+SAPTraceRequestOffset,&word,sizeof(word)))tracedFixedZero=!memcmp(&word,SAPTraceRequestHead,sizeof(SAPTraceRequestHead));
     }
+#endif
     void *resolved=dlsym(RTLD_DEFAULT,"SAPCurrentKeyRequestMode");
     BOOL symbolMatches=resolved==(void *)&SAPCurrentKeyRequestMode;
     Dl_info resolvedInfo={0};if(resolved)dladdr(resolved,&resolvedInfo);
@@ -202,7 +207,7 @@ static BOOL nativeState(id wrapper,void **manager,uintptr_t *image,NSMutableDict
     Dl_info info={0};
     if(!dladdr((void *)table,&info)||!info.dli_fbase)return NO;
     *image=(uintptr_t)info.dli_fbase;
-    if(table-*image+UINT64_C(0x100000000)!=UINT64_C(0x10ca326c8)||!supportedImage(*image))return NO;
+    if((SAPNativeManagerVtable && (uint64_t)(table-*image+UINT64_C(0x100000000))!=(uint64_t)SAPNativeManagerVtable)||!supportedImage(*image))return NO;
     // This wrapper is captured only from SPTOfflineManagerImplementation's
     // verified initializer. Require its C++ vtable and first method to resolve
     // inside the same exact Spotify image before using the unchanged field layout.
@@ -211,15 +216,15 @@ static BOOL nativeState(id wrapper,void **manager,uintptr_t *image,NSMutableDict
        !dladdr((void *)firstMethod,&methodInfo) ||
        (uintptr_t)methodInfo.dli_fbase!=*image)return NO;
     out[@"manager_vtable_va"]=[NSString stringWithFormat:@"0x%llx",(unsigned long long)(table-*image+UINT64_C(0x100000000))];
-    uint8_t code[sizeof(setterCode)];
+    uint8_t code[sizeof(SAPNativeSetterCode)];
     if(!readMemory(*image+setterOffset,code,sizeof(code)))return NO;
     BOOL guarded=!memcmp(code,SAPGuardedSetterHead,sizeof(SAPGuardedSetterHead));
     if(guarded) {
         uint8_t stub[sizeof(SAPRestrictionTrampoline)];
-        if(memcmp(code+4,setterCode+4,sizeof(code)-4) ||
+        if(memcmp(code+4,SAPNativeSetterCode+4,sizeof(code)-4) ||
             !readMemory(*image+SAPRestrictionCaveOffset,stub,sizeof(stub)) ||
             memcmp(stub,SAPRestrictionTrampoline,sizeof(stub)))return NO;
-    } else if(memcmp(code,setterCode,sizeof(code)))return NO;
+    } else if(memcmp(code,SAPNativeSetterCode,sizeof(code)))return NO;
     out[@"restriction_guard_active"]=@(guarded);
     int modeKind=keyModeKind(*image);
     out[@"key_mode_runtime_selectable"]=@(modeKind==2);
@@ -229,7 +234,7 @@ static BOOL nativeState(id wrapper,void **manager,uintptr_t *image,NSMutableDict
     // function (analysis/queue_track_limit.txt @0x10533b28c) compares against these same
     // limits before it returns TOO_MANY_TRACKS(19). Cross-checked against analysis/queue_restriction_refs.txt.
     uint8_t data[0x30];
-    if(!readMemory(pointer+0x2b0,data,sizeof(data)))return NO;
+    if(!readMemory(pointer+SAPNativeStateBase,data,sizeof(data)))return NO;
     int32_t currentTracks,currentEpisodes,tracks,episodes;int64_t duration,episodeDuration,abpDuration;
     memcpy(&currentTracks,data,4);memcpy(&currentEpisodes,data+4,4);memcpy(&tracks,data+8,4);
     memcpy(&duration,data+0x10,8);memcpy(&episodes,data+0x18,4);
@@ -244,7 +249,7 @@ static BOOL nativeState(id wrapper,void **manager,uintptr_t *image,NSMutableDict
     // вопрос «почему трек стоит в waiting» — сеть, политика соединения, лицензия.
     out[@"queue_flags_valid"]=@NO;
     uint8_t flags[0x30];
-    if(readMemory(pointer+0x220,flags,sizeof(flags))) {
+    if(SAPNativeQueueFlagsOffset && readMemory(pointer+SAPNativeQueueFlagsOffset,flags,sizeof(flags))) {
         uint32_t syncLevel;memcpy(&syncLevel,flags+0x18,4);
         if(flags[1]<=1&&flags[2]<=1&&flags[4]<=1&&flags[0x1c]<=1&&syncLevel<=64) {
             out[@"queue_flags_valid"]=@YES;
@@ -409,7 +414,7 @@ void SAPPrepareNativeOffline(BOOL (^stillRequested)(void),void (^completion)(BOO
         if(stillRequested&&!stillRequested()) { [operation finish:NO reason:SAPL(@"Подготовка отменена.",@"Preparation cancelled.") report:nil];return; }
         void *manager=NULL;uintptr_t image=0;NSMutableDictionary *before=[NSMutableDictionary dictionary];
         // The app's invalidate method clears wrapper+8. Read it only on its queue.
-        if(!nativeState(wrapper,&manager,&image,before)) { [operation finish:NO reason:SAPL(@"Нативный менеджер завершён или сборка Spotify не совпадает с проверенной 9.1.90.",@"The native manager has shut down, or this Spotify build does not match the verified 9.1.90.") report:nil];return; }
+        if(!nativeState(wrapper,&manager,&image,before)) { [operation finish:NO reason:[NSString stringWithFormat:SAPL(@"Нативный менеджер завершён или сборка Spotify не совпадает с проверенной %s.",@"The native manager has shut down, or this Spotify build does not match the verified %s."),SAPDownloadsSpotifyVersion] report:nil];return; }
         // v16: previously only raised the quota when it was exactly (0,0) — the
         // "never synced" sentinel. A real account can sync a small nonzero limit
         // (this is what capped the user's playlist download after a handful of

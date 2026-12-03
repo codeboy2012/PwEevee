@@ -30,6 +30,14 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
+## Unreleased — Downloads on Spotify 9.2.4, 3 December 2026
+
+Downloads now builds for the tree's Spotify 9.2.4 target instead of being skipped there. The offline limit
+guard and the key-request mode fix have a second verified profile: the same guarded writes at 9.2.4's setter
+and key call site, with the manager field offsets re-checked against that binary. The generated companion
+constants now follow the IPA being patched. Spotify 9.1.90 keeps its existing profile and diagnostic
+boundaries.
+
 ## Unreleased — Wrapped banner, 3 December 2026
 
 The redesigned Home gets a Wrapped card at the top, under the header. It says where Wrapped will remain and
