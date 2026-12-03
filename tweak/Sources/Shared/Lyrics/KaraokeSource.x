@@ -226,7 +226,7 @@ static BOOL eeveeLyricsOn(void) {
         BOOL sourceOff = [source isKindOfClass:NSNumber.class] && [source integerValue] == 4;
         BOOL unpatched = imageLoaded(@"EeveeSwiftProtobuf") && [patch isKindOfClass:NSNumber.class]
                       && ([patch integerValue] == 0 || [patch integerValue] == 1);
-        on = !(getenv("EEVEE_DISABLE_ALL") || sourceOff || unpatched);
+        on = !(SGEeveeEnvFlag(@"EEVEE_DISABLE_ALL") || sourceOff || unpatched);
         SGLog(@"lyrics: EeveeSpotify's lyrics are %@ (lyricsSource %@, patchType %@)", on ? @"on" : @"off", source, patch);
     });
     return on;

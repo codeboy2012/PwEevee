@@ -9,6 +9,9 @@
 // IPA builder can load it after the mod.
 BOOL SGEeveeSpotifyInjected(void);
 
+// EeveeSpotify's own reading of an environment switch: only 1, true, yes or y (any case) is on.
+BOOL SGEeveeEnvFlag(NSString *name);
+
 // Whether the mod is in this Spotify process: its loaded code, its defaults or its installed bundle.
 BOOL SGEeveeSpotifyPresent(void);
 

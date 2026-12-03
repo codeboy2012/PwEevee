@@ -1,5 +1,6 @@
 #import <mach-o/dyld.h>
 #import <objc/runtime.h>
+#import <stdlib.h>
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
@@ -15,22 +16,25 @@ NSNotificationName const SGOtherModsChangedNotification = @"SGOtherModsChangedNo
 // EeveeSpotify.framework, so its Swift settings page, which every fork keeps under the module
 // EeveeSpotify, counts as well. It may load after the mod, so a NO is asked again once more images load.
 BOOL SGEeveeSpotifyInjected(void) {
-    static BOOL found;
-    static uint32_t looked;
+    if (objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController") != Nil) return YES;
     uint32_t images = _dyld_image_count();
-    if (found || images == looked) return found;
-    looked = images;
-    if (objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController") != Nil) found = YES;
-    for (uint32_t i = 0; i < images && !found; i++) {
+    for (uint32_t i = 0; i < images; i++) {
         const char *name = _dyld_get_image_name(i);
         if (!name) continue;
         NSString *path = @(name);
         NSString *file = path.lastPathComponent;
         if ([file hasPrefix:@"EeveeSpotify"]
-            && ([file.pathExtension isEqualToString:@"dylib"] || [path containsString:@".framework/"])) found = YES;
+            && ([file.pathExtension isEqualToString:@"dylib"] || [path containsString:@".framework/"])) return YES;
     }
-    if (found) SGLog(@"other mods: EeveeSpotify is injected");
-    return found;
+    return NO;
+}
+
+BOOL SGEeveeEnvFlag(NSString *name) {
+    const char *value = getenv(name.UTF8String);
+    if (!value) return NO;
+    NSString *flag = [@(value) lowercaseString];
+    return [flag isEqualToString:@"1"] || [flag isEqualToString:@"true"]
+        || [flag isEqualToString:@"yes"] || [flag isEqualToString:@"y"];
 }
 
 BOOL SGEeveeSpotifyPresent(void) {
@@ -46,7 +50,7 @@ BOOL SGEeveeSpotifyPresent(void) {
                || [NSFileManager.defaultManager fileExistsAtPath:@"/var/jb/Library/Application Support/EeveeSpotify.bundle"];
         if (present) SGLog(@"other mods: EeveeSpotify is in the app");
     });
-    return present;
+    return present || SGEeveeSpotifyInjected();
 }
 
 #pragma mark - EeveeSpotify

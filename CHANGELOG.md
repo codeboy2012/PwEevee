@@ -38,9 +38,10 @@ responses as PwEevee. Both mods buffer one task. The working diagnosis, from the
 Eevee consumes the body PwEevee replays and Spotify is told the task completed without it; the process then
 disappears about a minute later, consistent with a watchdog kill.
 
-* PwEevee's response hooks now fix one owner at launch and stand down from the rewrites EeveeSpotify owns
-  while Eevee's request patching is on. Its ad and logout blocking stay on, and PwEevee still patches those
-  responses when Eevee's patching is disabled or `EEVEE_DISABLE_ALL` is set.
+* PwEevee's response hooks now fix one owner at launch and stand down from the whole response path EeveeSpotify
+  owns (bootstrap, customize, feeds, ads and logout probes) while Eevee's request patching is on. PwEevee keeps
+  its in-process ad filtering, and still handles the response path when Eevee's patching is disabled or
+  `EEVEE_DISABLE_ALL` is set.
 * `eeveeHasPatchedBootstrap` is no longer written; even before this change it did not gate Eevee's hook.
 * Both the 9.1.90 and 9.2.4 IPAs were rebuilt with the change. Neither has been run on a device, so issue #9
   stays open until a clean launch is confirmed.

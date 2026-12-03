@@ -7,7 +7,6 @@
 // answered as if they succeeded, and past the first thirty seconds the re-fetches that could bring
 // the real state back are canceled before they leave. Feeds go through Feeds.m. Everything here is
 // EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1 either.
-#import <stdlib.h>
 #import "Core/SGCore.h"
 #import "Core/SGURLSession.h"
 #import "Shared/Compatibility/Mods.h"
@@ -89,32 +88,32 @@ static BOOL isRefetch(NSString *path) {
         || has(path, @"pushka-tokens") || has(path, @"apresolve") || has(path, @"pses/screenconfig") || isCustomize(path);
 }
 
-// EeveeSpotify 7.5.x installs its own hooks on the same delegates and rewrites the same bootstrap,
-// customize and feed responses. When both mods buffer one task, Eevee's hook consumes the body
-// PwEevee replays; Spotify is then told the task completed without receiving it. One mod has to own
-// those responses. Eevee does while its request patching is on, and PwEevee still answers the ad and
-// logout probes that are its own. The answer is fixed at launch: Eevee's own settings want a restart.
-static BOOL eeveeOwnsPatches(void) {
+// EeveeSpotify 7.5.x installs its own hooks on the same delegates and owns the same bootstrap,
+// customize, feed, ad and logout responses. When both mods buffer one task, Eevee's hook consumes the
+// body PwEevee replays; Spotify is then told the task completed without receiving it. One mod has to
+// own the whole response path. Eevee does while its request patching is on; PwEevee's in-process ad
+// work stays. The answer is fixed at launch: Eevee's own settings want a restart.
+static BOOL eeveeOwnsResponses(void) {
     static BOOL owns;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        if (getenv("EEVEE_DISABLE_ALL") || !SGEeveeSpotifyInjected()) return;
+        if (SGEeveeEnvFlag(@"EEVEE_DISABLE_ALL") || !SGEeveeSpotifyInjected()) return;
         // EeveePatchType: 0 notSet, 1 disabled, 2 requests. A missing key means requests.
         NSNumber *type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
         owns = type == nil || type.integerValue == 2;
-        if (owns) SGLog(@"premium: EeveeSpotify owns the shared response rewrites");
+        if (owns) SGLog(@"premium: EeveeSpotify owns the shared response path");
     });
     return owns;
 }
 
 static SGNet classify(NSURL *url) {
+    if (eeveeOwnsResponses()) return SGNetPass;
     NSString *path = url.path.lowercaseString ?: @"";
-    BOOL eevee = eeveeOwnsPatches();
     if (premium && isLogout(path)) return SGNetBlock;
     if (ads && isAd(url, path)) return SGNetBlock;
     if (premium && elapsed() > 30 && isRefetch(path)) return SGNetBlock;
-    if (premium && !eevee && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
-    if (ads && !eevee && isFeed(path)) return SGNetPatch;
+    if (premium && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
+    if (ads && isFeed(path)) return SGNetPatch;
     return SGNetPass;
 }
 
@@ -166,7 +165,8 @@ static void deliver(id<NSURLSessionDataDelegate> delegate, NSURLSession *session
 
 // A customize the server says has not changed, answered with the rewritten one from last time.
 static NSHTTPURLResponse *replayFor(NSURLSessionTask *task, NSURLResponse *response) {
-    if (!premium || ![response isKindOfClass:NSHTTPURLResponse.class] || ((NSHTTPURLResponse *)response).statusCode != 304) return nil;
+    if (eeveeOwnsResponses() || !premium || ![response isKindOfClass:NSHTTPURLResponse.class]
+        || ((NSHTTPURLResponse *)response).statusCode != 304) return nil;
     NSURL *url = SGURLSessionTaskURL(task);
     if (!isCustomize(url.path.lowercaseString ?: @"") || !cached()) return nil;
     objc_setAssociatedObject(task, &kServedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -262,7 +262,7 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
 %hook SPTCoreURLSessionDataDelegate
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))handler {
     NSURL *url = SGURLSessionTaskURL(task);
-    if (ads && isAd(url, url.path.lowercaseString ?: @"")) {
+    if (!eeveeOwnsResponses() && ads && isAd(url, url.path.lowercaseString ?: @"")) {
         objc_setAssociatedObject(task, &kCoreAdKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         response = [[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/2.0" headerFields:@{}];
     }
@@ -293,8 +293,9 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
     NSURL *url = SGURLSessionTaskURL(self);
     NSString *host = url.host.lowercaseString ?: @"", *path = url.path.lowercaseString ?: @"";
     BOOL spotify = has(host, @"spotify") || has(host, @"spclient");
-    if (spotify && elapsed() > 30 && (has(path, @"deletetoken") || has(path, @"signup/public") || has(path, @"pses/screenconfig")
-                                      || isCustomize(path) || has(host, @"apresolve"))) {
+    if (!eeveeOwnsResponses() && spotify && elapsed() > 30
+        && (has(path, @"deletetoken") || has(path, @"signup/public") || has(path, @"pses/screenconfig")
+            || isCustomize(path) || has(host, @"apresolve"))) {
         SGAdBlockSawOne(@"Requests");
         SGAdBlockCountOne(@"Requests");
         SGLog(@"canceled %@%@ before it left", host, path);
@@ -311,6 +312,7 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
 // rewrite, and the account stays free until the server changes the config (device 2026-09-21). So the two
 // go out without the question, and the server always answers in full.
 static NSURLRequest *unconditional(NSURLRequest *request) {
+    if (eeveeOwnsResponses()) return nil;
     NSString *host = request.URL.host.lowercaseString ?: @"", *path = request.URL.path.lowercaseString ?: @"";
     if (!(has(host, @"spotify") || has(host, @"spclient")) || !(isBootstrap(path) || isCustomize(path))) return nil;
     if (![request valueForHTTPHeaderField:@"If-None-Match"] && ![request valueForHTTPHeaderField:@"If-Modified-Since"]) return nil;
