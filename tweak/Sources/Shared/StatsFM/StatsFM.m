@@ -139,6 +139,9 @@ static NSMutableDictionary<NSNumber *, NSDate *> *sg_statsTimes;
 static NSArray<SGStatsFMStream *> *sg_history;
 static NSDate *sg_historyTime;
 static NSMutableDictionary<NSString *, NSMutableArray<id> *> *sg_waitingCounts;
+static NSMutableDictionary<NSString *, NSNumber *> *sg_trackIDs;
+static NSMutableArray<void (^)(void)> *sg_topWaiters;
+static BOOL sg_topLoaded, sg_topLoading;
 static NSUInteger sg_generation;
 
 static void SGStatsFMClearCaches(void) {
@@ -148,6 +151,10 @@ static void SGStatsFMClearCaches(void) {
     sg_history = nil;
     sg_historyTime = nil;
     [sg_waitingCounts removeAllObjects];
+    [sg_trackIDs removeAllObjects];
+    [sg_topWaiters removeAllObjects];
+    sg_topLoaded = NO;
+    sg_topLoading = NO;
 }
 
 NSString *SGStatsFMUsername(void) {
@@ -169,7 +176,9 @@ void SGStatsFMConnect(NSString *username, void (^done)(BOOL connected, NSString 
     }
     raw = SGStatsFMTrim(raw);
     if (!raw.length || [raw rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location != NSNotFound) {
-        if (done) done(NO, @"Enter the username from your stats.fm profile.");
+        // The alert's action is still dismissing when this runs; answer on the next turn of the run
+        // loop so the error alert has a controller to present from.
+        if (done) dispatch_async(dispatch_get_main_queue(), ^{ done(NO, @"Enter the username from your stats.fm profile."); });
         return;
     }
 
@@ -358,6 +367,10 @@ void SGStatsFMFetchHistory(void (^done)(NSArray<SGStatsFMStream *> *streams, NSS
             stream.name = name;
             stream.artist = SGStatsFMJoin(SGStatsFMArray(track[@"artists"]));
             stream.album = SGStatsFMString(SGStatsFMDictionary(SGStatsFMArray(track[@"albums"]).firstObject)[@"name"]);
+            stream.catalogID = [track[@"id"] isKindOfClass:NSNumber.class] ? track[@"id"] : nil;
+            NSArray *spotify = SGStatsFMArray(SGStatsFMDictionary(track[@"externalIds"])[@"spotify"]);
+            NSString *spotifyID = SGStatsFMString(spotify.firstObject);
+            if (spotifyID.length) stream.spotifyURI = [NSString stringWithFormat:@"spotify:track:%@", spotifyID];
             NSString *end = SGStatsFMString(row[@"endTime"]);
             stream.date = end.length ? ([fractional dateFromString:end] ?: [plain dateFromString:end]) : nil;
             [streams addObject:stream];
@@ -403,6 +416,122 @@ static NSDictionary *SGStatsFMMatchTrack(NSArray *rows, NSString *title, NSStrin
     return fallback;
 }
 
+static NSString *SGStatsFMTrackKey(NSString *title, NSString *artist) {
+    NSString *name = SGStatsFMNormalize(title), *who = SGStatsFMNormalize(artist);
+    return name.length ? [NSString stringWithFormat:@"%@|%@", name, who] : nil;
+}
+
+static void SGStatsFMRememberTrackID(NSNumber *trackID, NSString *title, NSString *artist, NSString *uri) {
+    if (!trackID) return;
+    if (!sg_trackIDs) sg_trackIDs = [NSMutableDictionary dictionary];
+    if (uri.length) sg_trackIDs[uri] = trackID;
+    NSString *key = SGStatsFMTrackKey(title, artist);
+    if (key.length) sg_trackIDs[key] = trackID;
+}
+
+static NSNumber *SGStatsFMIndexedTrackID(NSString *title, NSString *artist, NSString *uri) {
+    if (uri.length) {
+        NSNumber *found = sg_trackIDs[uri];
+        if (found) return found;
+    }
+    NSString *key = SGStatsFMTrackKey(title, artist);
+    return key.length ? sg_trackIDs[key] : nil;
+}
+
+// The lifetime top tracks are the catalog index's best source: the current song is often outside a
+// title search's first page, but it is in the account's own most-played 500.
+static void SGStatsFMIndexTopTracks(NSDictionary *json) {
+    if (!sg_trackIDs) sg_trackIDs = [NSMutableDictionary dictionary];
+    for (id value in SGStatsFMArray(json[@"items"])) {
+        NSDictionary *row = SGStatsFMDictionary(value);
+        NSDictionary *track = SGStatsFMDictionary(row[@"track"]);
+        NSNumber *trackID = [track[@"id"] isKindOfClass:NSNumber.class] ? track[@"id"] : nil;
+        if (!trackID) continue;
+        for (id spotify in SGStatsFMArray(SGStatsFMDictionary(track[@"externalIds"])[@"spotify"])) {
+            NSString *id = SGStatsFMString(spotify);
+            if (id.length) sg_trackIDs[[NSString stringWithFormat:@"spotify:track:%@", id]] = trackID;
+        }
+        NSString *name = SGStatsFMString(track[@"name"]);
+        for (id artist in SGStatsFMArray(track[@"artists"])) {
+            NSString *key = SGStatsFMTrackKey(name, SGStatsFMString(SGStatsFMDictionary(artist)[@"name"]));
+            if (key.length) sg_trackIDs[key] = trackID;
+        }
+    }
+}
+
+static void SGStatsFMLoadTopTracks(void (^done)(void)) {
+    if (sg_topLoaded) {
+        if (done) done();
+        return;
+    }
+    if (sg_topLoading) {
+        if (!sg_topWaiters) sg_topWaiters = [NSMutableArray array];
+        if (done) [sg_topWaiters addObject:[done copy]];
+        return;
+    }
+    if (!SGStatsFMConnected()) {
+        if (done) done();
+        return;
+    }
+    if (!sg_topWaiters) sg_topWaiters = [NSMutableArray array];
+    if (done) [sg_topWaiters addObject:[done copy]];
+    sg_topLoading = YES;
+    NSString *account = SGStatsFMUsername();
+    NSUInteger generation = sg_generation;
+    NSString *path = [NSString stringWithFormat:@"/users/%@/top/tracks?range=lifetime&limit=500&orderBy=count",
+        SGStatsFMEncode(account)];
+    SGStatsFMGet(path, ^(NSDictionary *json, NSString *message) {
+        if (generation != sg_generation) return;
+        if (!message) {
+            SGStatsFMIndexTopTracks(json);
+            sg_topLoaded = YES;
+        }
+        sg_topLoading = NO;
+        NSArray<void (^)(void)> *waiters = sg_topWaiters;
+        sg_topWaiters = nil;
+        for (id block in waiters) ((void (^)(void))block)();
+    });
+}
+
+static NSNumber *SGStatsFMTrackIDFromHistory(NSArray<SGStatsFMStream *> *streams,
+                                              NSString *title, NSString *artist, NSString *uri) {
+    NSString *wantedTitle = SGStatsFMNormalize(title), *wantedArtist = SGStatsFMNormalize(artist);
+    for (SGStatsFMStream *stream in streams) {
+        if (uri.length && [stream.spotifyURI isEqualToString:uri] && stream.catalogID) return stream.catalogID;
+    }
+    for (SGStatsFMStream *stream in streams) {
+        if (!stream.catalogID) continue;
+        if (![SGStatsFMNormalize(stream.name) isEqualToString:wantedTitle]) continue;
+        NSString *names = SGStatsFMNormalize(stream.artist);
+        if (!wantedArtist.length || [names containsString:wantedArtist]
+            || (names.length >= 4 && [wantedArtist containsString:names])) return stream.catalogID;
+    }
+    return nil;
+}
+
+static void SGStatsFMSearchTrackID(NSString *title, NSString *artist, NSString *uri,
+                                   NSString *account, void (^done)(NSNumber *trackID)) {
+    NSString *query = title;
+    NSRange cut = [query rangeOfString:@" ("];
+    if (cut.location != NSNotFound) query = [query substringToIndex:cut.location];
+    cut = [query rangeOfString:@" - "];
+    if (cut.location != NSNotFound) query = [query substringToIndex:cut.location];
+    query = SGStatsFMTrim(query);
+    if (!query.length) {
+        done(nil);
+        return;
+    }
+    NSString *spotifyID = SGStatsFMIDFromURI(uri);
+    NSString *search = [NSString stringWithFormat:@"/search?query=%@&limit=25", SGStatsFMEncode(query)];
+    SGStatsFMGet(search, ^(NSDictionary *json, NSString *message) {
+        NSDictionary *track = message ? nil
+            : SGStatsFMMatchTrack(SGStatsFMArray(SGStatsFMDictionary(json[@"items"])[@"tracks"]),
+                                  title, artist, spotifyID);
+        NSNumber *trackID = [track[@"id"] isKindOfClass:NSNumber.class] ? track[@"id"] : nil;
+        done(trackID);
+    });
+}
+
 static void SGStatsFMPerformPlayCount(NSString *title, NSString *artist, NSString *uri,
                                       NSString *account, NSUInteger generation) {
     if (!sg_waitingCounts) sg_waitingCounts = [NSMutableDictionary dictionary];
@@ -416,36 +545,45 @@ static void SGStatsFMPerformPlayCount(NSString *title, NSString *artist, NSStrin
         });
     };
 
-    NSString *query = title;
-    NSRange cut = [query rangeOfString:@" ("];
-    if (cut.location != NSNotFound) query = [query substringToIndex:cut.location];
-    cut = [query rangeOfString:@" - "];
-    if (cut.location != NSNotFound) query = [query substringToIndex:cut.location];
-    query = SGStatsFMTrim(query);
-    if (!query.length) {
-        finish(0, NO);
-        return;
-    }
-    NSString *spotifyID = SGStatsFMIDFromURI(uri);
-    NSString *search = [NSString stringWithFormat:@"/search?query=%@&limit=25", SGStatsFMEncode(query)];
-    SGStatsFMGet(search, ^(NSDictionary *json, NSString *message) {
-        NSDictionary *track = message ? nil
-            : SGStatsFMMatchTrack(SGStatsFMArray(SGStatsFMDictionary(json[@"items"])[@"tracks"]),
-                                  title, artist, spotifyID);
-        NSNumber *trackID = [track[@"id"] isKindOfClass:NSNumber.class] ? track[@"id"] : nil;
+    void (^countFor)(NSNumber *) = ^(NSNumber *trackID) {
         if (!trackID) {
             finish(0, NO);
             return;
         }
         NSString *path = [NSString stringWithFormat:@"/users/%@/streams/tracks/%@/stats?range=lifetime",
             SGStatsFMEncode(account), trackID];
-        SGStatsFMGet(path, ^(NSDictionary *json2, NSString *message2) {
-            NSDictionary *item = message2 ? nil : SGStatsFMDictionary(json2[@"items"]);
+        SGStatsFMGet(path, ^(NSDictionary *json, NSString *message) {
+            NSDictionary *item = message ? nil : SGStatsFMDictionary(json[@"items"]);
             if (!item) {
                 finish(0, NO);
                 return;
             }
             finish(SGStatsFMUInt(item[@"count"]), YES);
+        });
+    };
+
+    NSNumber *known = SGStatsFMIndexedTrackID(title, artist, uri);
+    if (known) {
+        countFor(known);
+        return;
+    }
+    SGStatsFMLoadTopTracks(^{
+        NSNumber *top = SGStatsFMIndexedTrackID(title, artist, uri);
+        if (top) {
+            countFor(top);
+            return;
+        }
+        SGStatsFMFetchHistory(^(NSArray<SGStatsFMStream *> *streams, NSString *message) {
+            NSNumber *recent = SGStatsFMTrackIDFromHistory(streams, title, artist, uri);
+            if (recent) {
+                SGStatsFMRememberTrackID(recent, title, artist, uri);
+                countFor(recent);
+                return;
+            }
+            SGStatsFMSearchTrackID(title, artist, uri, account, ^(NSNumber *searched) {
+                if (searched) SGStatsFMRememberTrackID(searched, title, artist, uri);
+                countFor(searched);
+            });
         });
     });
 }

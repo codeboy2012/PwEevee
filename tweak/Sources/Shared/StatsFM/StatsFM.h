@@ -29,7 +29,8 @@ typedef NS_ENUM(NSInteger, SGStatsFMRange) {
 @end
 
 @interface SGStatsFMStream : NSObject
-@property (nonatomic, copy) NSString *name, *artist, *album;
+@property (nonatomic, copy) NSString *name, *artist, *album, *spotifyURI;
+@property (nonatomic, strong) NSNumber *catalogID;
 @property (nonatomic, strong) NSDate *date;
 @end
 
