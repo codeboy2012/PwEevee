@@ -24,8 +24,10 @@
 // Fifteen gains in dB, "g;g;...;g", at SGDSPEqualizerFrequencies, each within SGDSPEqualizerGainLimit.
 #define SGKeyDSPEqualizerGains          @"spotifyglass.dsp.eq.gains"
 
-// The Graphic EQ, in AutoEq's GraphicEQ format: "GraphicEQ: 20 -1.2; 21 -1.1; ...".
+// The Graphic EQ, in AutoEq's GraphicEQ format: "GraphicEQ: 20 -1.2; 21 -1.1; ...". The switch is its
+// own key; the path is separate, because a correction's folder must survive the switch being set.
 #define SGKeyDSPGraphicEq               @"spotifyglass.dsp.geq"
+#define SGKeyDSPGraphicEqPath           @"spotifyglass.dsp.geq.path"
 #define SGKeyDSPGraphicEqNodes          @"spotifyglass.dsp.geq.nodes"
 
 #define SGKeyDSPConvolver               @"spotifyglass.dsp.convolver"
@@ -72,6 +74,10 @@ void SGDSPSetNumber(NSString *key, double value);
 void SGDSPSetReverbAmount(double amount);
 NSString *SGDSPString(NSString *key);
 void SGDSPSetString(NSString *key, NSString *value);
+// The headphone correction's folder, kept apart from the Graphic EQ switch's own key. A path saved by an
+// older build under the switch key is moved over the first time it is read.
+NSString *SGDSPGraphicEqPath(void);
+void SGDSPSetGraphicEqPath(NSString *path);
 
 // The equalizer's and the compander's gains as numbers (15 and 7 of them), from and to their keys.
 NSArray<NSNumber *> *SGDSPGains(NSString *key);

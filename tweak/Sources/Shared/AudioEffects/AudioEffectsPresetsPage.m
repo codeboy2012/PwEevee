@@ -266,8 +266,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
     BOOL _failed;
     NSString *_applying;         // the path being downloaded
     NSUInteger _applyGeneration; // which download the callbacks belong to
-    NSString *_failedApply;      // the path the engine refused after download
-    NSString *_failedApplyWhy;
+    NSUInteger _loadGeneration;  // which list request the completions belong to
     NSString *_pendingLoadFailure; // a list failure that arrived before the page was on screen
     NSArray<NSDictionary<NSString *, NSString *> *> *_remembered;
     UISearchBar *_search;
@@ -369,11 +368,15 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
 }
 
 - (void)load:(BOOL)refresh {
+    NSUInteger generation = ++_loadGeneration;
     if (!_all) _message = @"Loading AutoEq's list…";
     _failed = NO;
     // From viewDidLoad the table has not asked for its rows yet, and will.
     if (self.tableView.window) [self reload:UITableViewRowAnimationNone];
     SGAutoEqLoadIndex(refresh, ^(NSArray<SGAutoEqHeadphone *> *headphones, NSString *error) {
+        // An older request can finish after a newer one; it must not put its list or error over it, nor
+        // stop the newer request's pull-to-refresh spinner.
+        if (generation != self->_loadGeneration) return;
         [self.refreshControl endRefreshing];
         if (headphones) self->_all = headphones;
         self->_failed = error != nil;
@@ -381,8 +384,8 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
         [self filter];
         // A saved list still makes a failed refresh worth keeping, with the error over it. With none,
         // the page would otherwise be a search field and None, which reads as a silent failure.
-        if (!headphones.count && !self->_all.count) {
-            [self showLoadFailure:error ?: @"AutoEq's list could not be read."];
+        if (error && (refresh || !self->_all.count)) {
+            [self showLoadFailure:error];
         }
     });
 }
@@ -418,7 +421,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
 
 // Whether a headphone's correction is what the Graphic EQ plays, rather than nothing or the user's own curve.
 static BOOL headphoneInUse(void) {
-    return SGDSPSwitch(SGKeyDSPGraphicEq) && SGDSPString(SGKeyDSPGraphicEq).length;
+    return SGDSPSwitch(SGKeyDSPGraphicEq) && SGDSPGraphicEqPath().length;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table {
@@ -472,7 +475,7 @@ static NSString *correctionName(NSString *path) {
     if (path.section == SGDSPHeadphoneOutput) {
         NSString *uid = SGAutoEqOutputUID();
         BOOL remembered = SGAutoEqOutputRemembered(uid);
-        NSString *current = correctionName(headphoneInUse() ? SGDSPString(SGKeyDSPGraphicEq) : nil);
+        NSString *current = correctionName(headphoneInUse() ? SGDSPGraphicEqPath() : nil);
         SGFillCell(cell, [NSString stringWithFormat:@"Use for %@", SGAutoEqOutputName()],
                    remembered ? [NSString stringWithFormat:@"%@ while it plays", current] : [NSString stringWithFormat:@"Remember %@ for this output", current], nil, nil);
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -512,12 +515,6 @@ static NSString *correctionName(NSString *path) {
         return cell;
     }
     SGAutoEqHeadphone *headphone = _shown[(NSUInteger)path.row];
-    if ([headphone.path isEqualToString:_failedApply]) {
-        SGFillCell(cell, headphone.name, _failedApplyWhy ?: headphone.source, SGRed(), @"exclamationmark.triangle.fill");
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-        cell.accessibilityValue = @"Not applied";
-        return cell;
-    }
     SGFillCell(cell, headphone.name, headphone.source, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if ([headphone.path isEqualToString:_applying]) {
@@ -530,7 +527,7 @@ static NSString *correctionName(NSString *path) {
         cell.accessibilityValue = @"Applying";
         return cell;
     }
-    tick(cell, headphoneInUse() && [headphone.path isEqualToString:SGDSPString(SGKeyDSPGraphicEq)]);
+    tick(cell, headphoneInUse() && [headphone.path isEqualToString:SGDSPGraphicEqPath()]);
     return cell;
 }
 
@@ -565,8 +562,6 @@ static NSString *correctionName(NSString *path) {
     if (_applying || path.section == SGDSPHeadphoneOutput || path.section == SGDSPHeadphoneRemembered) return;
     if (path.section == SGDSPHeadphoneNone) {
         // Only a headphone's correction is taken off: a curve of the user's own, with no headphone, stays.
-        _failedApply = nil;
-        _failedApplyWhy = nil;
         SGAutoEqTakeOff();
         [self reload:UITableViewRowAnimationNone];
         return;
@@ -575,8 +570,6 @@ static NSString *correctionName(NSString *path) {
     SGAutoEqHeadphone *headphone = _shown[(NSUInteger)path.row];
     NSUInteger generation = ++_applyGeneration;
     NSString *before = SGDSPError(SGKeyDSPGraphicEq) ?: @"";
-    _failedApply = nil;
-    _failedApplyWhy = nil;
     _applying = headphone.path;
     [self reload:UITableViewRowAnimationNone];
     SGAutoEqApply(headphone, ^(NSString *error) {
@@ -595,8 +588,10 @@ static NSString *correctionName(NSString *path) {
             if (generation != self->_applyGeneration) return;
             NSString *now = SGDSPError(SGKeyDSPGraphicEq);
             if (!now.length || [now isEqualToString:before]) return;
-            self->_failedApply = headphone.path;
-            self->_failedApplyWhy = [now copy];
+            // The keys were set before the engine could know it would refuse them. Put the previous
+            // curve, switches and remembered pick back, so reopening this page does not tick a
+            // correction that never played.
+            SGAutoEqUndoApply();
             [self reload:UITableViewRowAnimationNone];
             showAlert(self, [NSString stringWithFormat:@"Could not apply %@", headphone.name], now);
         });
@@ -610,6 +605,6 @@ UIViewController *SGDSPHeadphonesPage(void) {
 }
 
 NSString *SGDSPHeadphoneSummary(void) {
-    NSString *path = SGDSPString(SGKeyDSPGraphicEq);
+    NSString *path = SGDSPGraphicEqPath();
     return path.length && SGDSPSwitch(SGKeyDSPGraphicEq) ? SGAutoEqNameOf(path) : @"None";
 }

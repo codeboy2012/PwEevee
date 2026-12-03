@@ -13,8 +13,8 @@
 #import "SGDSPFilters.h"
 
 // raw.githubusercontent.com answers the index and the correction files, but it is not reachable from
-// every network. jsDelivr serves the same repository through its own CDN; a correction that GitHub
-// will not answer is tried there before the page says it failed.
+// every network. jsDelivr serves the same repository through its own CDN. Both are asked at once and
+// the first answer wins, so a blocked GitHub neither fails the page nor costs a timeout before the mirror.
 static NSArray<NSString *> *resultRoots(void) {
     static NSArray<NSString *> *roots;
     static dispatch_once_t once;
@@ -217,12 +217,69 @@ static void changed(void) {
 
 // A headphone's correction is what the Graphic EQ plays, rather than nothing or the user's own curve.
 static BOOL correctionInUse(void) {
-    return SGDSPSwitch(SGKeyDSPGraphicEq) && SGDSPString(SGKeyDSPGraphicEq).length;
+    return SGDSPSwitch(SGKeyDSPGraphicEq) && SGDSPGraphicEqPath().length;
+}
+
+// Everything an apply changes, kept so a curve the engine refuses can put the previous one back:
+// the stored curve, both switches, and the current output's remembered pick.
+static NSDictionary *applyState(void) {
+    NSString *uid = sg_outputUID ?: @"";
+    NSDictionary *entry = uid.length ? outputs()[uid] : nil;
+    return @{
+        @"nodes": SGDSPString(SGKeyDSPGraphicEqNodes) ?: @"",
+        @"path": SGDSPGraphicEqPath(),
+        @"geq": @(SGDSPSwitch(SGKeyDSPGraphicEq)),
+        @"master": @(SGDSPSwitch(SGKeyDSP)),
+        @"uid": uid,
+        @"entry": entry ?: @{},
+        @"followed": followed(),
+    };
+}
+
+static void restoreState(NSDictionary *state) {
+    if (![state isKindOfClass:NSDictionary.class]) return;
+    SGDSPSetString(SGKeyDSPGraphicEqNodes, state[@"nodes"] ?: @"");
+    SGDSPSetGraphicEqPath(state[@"path"] ?: @"");
+    SGDSPSetSwitch(SGKeyDSPGraphicEq, [state[@"geq"] boolValue]);
+    if (SGDSPSwitch(SGKeyDSP) != [state[@"master"] boolValue]) SGDSPSetSwitch(SGKeyDSP, [state[@"master"] boolValue]);
+    NSString *uid = state[@"uid"];
+    if (uid.length) {
+        NSDictionary *entry = state[@"entry"];
+        if ([entry isKindOfClass:NSDictionary.class] && entry.count) {
+            setOutput(uid, entry);
+        } else {
+            NSMutableDictionary *all = [outputs() mutableCopy];
+            [all removeObjectForKey:uid];
+            [NSUserDefaults.standardUserDefaults setObject:all forKey:SGKeyDSPOutputs];
+        }
+        setFollowed(state[@"followed"] ?: @"");
+    }
+    changed();
+}
+
+static NSObject *applyLock;
+static NSDictionary *lastApply;
+
+static NSObject *applyLockForUse(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        applyLock = [NSObject new];
+    });
+    return applyLock;
+}
+
+void SGAutoEqUndoApply(void) {
+    NSDictionary *state;
+    @synchronized (applyLockForUse()) {
+        state = lastApply;
+        lastApply = nil;
+    }
+    if (state) restoreState(state);
 }
 
 static void takeOff(void) {
     if (!correctionInUse()) return;
-    SGDSPSetString(SGKeyDSPGraphicEq, @"");
+    SGDSPSetGraphicEqPath(@"");
     SGDSPSetSwitch(SGKeyDSPGraphicEq, NO);
 }
 
@@ -230,7 +287,7 @@ static void takeOff(void) {
 static void rememberPick(void) {
     if (!sg_outputUID.length || !outputs()[sg_outputUID]) return;
     BOOL on = correctionInUse();
-    setOutput(sg_outputUID, @{@"name": sg_outputName ?: sg_outputUID, @"path": on ? SGDSPString(SGKeyDSPGraphicEq) : @"",
+    setOutput(sg_outputUID, @{@"name": sg_outputName ?: sg_outputUID, @"path": on ? SGDSPGraphicEqPath() : @"",
                               @"nodes": on ? SGDSPString(SGKeyDSPGraphicEqNodes) : @""});
     setFollowed(sg_outputUID);
     changed();
@@ -245,12 +302,16 @@ BOOL SGAutoEqApplyText(NSString *path, NSString *text) {
     SGDSPGraphicCurve curve;
     if (!SGDSPParseGraphicEq(line.UTF8String, &curve)) return NO;
     SGDSPFreeGraphicEq(&curve);
+    NSDictionary *previous = applyState();
     SGDSPSetString(SGKeyDSPGraphicEqNodes, line);
-    SGDSPSetString(SGKeyDSPGraphicEq, path);
+    SGDSPSetGraphicEqPath(path);
     SGDSPSetSwitch(SGKeyDSPGraphicEq, YES);
     // The correction is meant to be heard: the master switch, off until asked for, comes on with it.
     if (!SGDSPSwitch(SGKeyDSP)) SGDSPSetSwitch(SGKeyDSP, YES);
     rememberPick();
+    @synchronized (applyLockForUse()) {
+        lastApply = previous;
+    }
     return YES;
 }
 
@@ -273,7 +334,7 @@ void SGAutoEqOutputChanged(NSString *uid, NSString *name) {
         NSString *path = entry[@"path"], *nodes = entry[@"nodes"];
         if (path.length && nodes.length) {
             SGDSPSetString(SGKeyDSPGraphicEqNodes, nodes);
-            SGDSPSetString(SGKeyDSPGraphicEq, path);
+            SGDSPSetGraphicEqPath(path);
             SGDSPSetSwitch(SGKeyDSPGraphicEq, YES);
             SGLog(@"autoeq: %@ connected, its correction %@ on%@", sg_outputName, SGAutoEqNameOf(path), SGDSPSwitch(SGKeyDSP) ? @"" : @" (Audio effects are off)");
         } else {
@@ -283,7 +344,7 @@ void SGAutoEqOutputChanged(NSString *uid, NSString *name) {
         setFollowed(uid);
     } else if (followed().length) {
         // The correction came on for another output; this one has none.
-        if (correctionInUse()) SGLog(@"autoeq: %@ connected, with no correction remembered: %@ off", sg_outputName, SGAutoEqNameOf(SGDSPString(SGKeyDSPGraphicEq)));
+        if (correctionInUse()) SGLog(@"autoeq: %@ connected, with no correction remembered: %@ off", sg_outputName, SGAutoEqNameOf(SGDSPGraphicEqPath()));
         takeOff();
         setFollowed(@"");
     }

@@ -57,10 +57,12 @@ engine refused could leave a tick with no pop-up saying why.
   timeout before the mirror is tried.
 * A list that cannot be loaded shows an alert with **Try again** (and the existing error row) instead of
   leaving the page looking like a silent failure. The alert is kept until the page is on screen when the
-  failure arrives before it appears.
-* A downloaded correction is checked with the engine's own GraphicEQ parser before it is stored, and a
-  curve the engine rejects after applying is marked in its row and reported in an alert rather than only
-  as a red row on the Audio effects page.
+  failure arrives before it appears, and a saved list no longer swallows a failed pull-to-refresh.
+* A downloaded correction is checked with the engine's own GraphicEQ parser before it is stored. If the
+  engine then refuses it, the previous curve, switches and remembered pick are put back and the rejection is
+  reported in an alert, rather than leaving a correction that never played looking current.
+* A correction's folder now has its own key instead of sharing the Graphic EQ switch's key, so setting the
+  switch no longer writes over it. A path saved the old way is moved over when first read.
 
 ## 3.5.8.7-alpha — 30 November 2026
 

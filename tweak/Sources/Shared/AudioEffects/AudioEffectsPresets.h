@@ -54,16 +54,19 @@ NSArray<SGAutoEqHeadphone *> *SGAutoEqSearch(NSArray<SGAutoEqHeadphone *> *all, 
 // The headphone a folder names, for the page's row: its last part, decoded.
 NSString *SGAutoEqNameOf(NSString *path);
 
-// The index, from Caches/spoti.pw/AutoEq unless `refresh` or the copy is a month old, else from GitHub (jsDelivr
-// when GitHub does not answer; the cached copy still answering when neither does). `done` runs once on the
-// main queue, with the headphones, and why the download did not work when it did not.
+// The index, from Caches/spoti.pw/AutoEq unless `refresh` or the copy is a month old, else from GitHub and
+// jsDelivr together (the cached copy still answering when neither does). `done` runs once on the main queue,
+// with the headphones, and why the download did not work when it did not.
 void SGAutoEqLoadIndex(BOOL refresh, void (^done)(NSArray<SGAutoEqHeadphone *> *headphones, NSString *error));
-// Downloads the headphone's GraphicEQ (from GitHub, then jsDelivr) and applies it; `done` on the main queue
-// with nil or why not.
+// Downloads the headphone's GraphicEQ (from GitHub and jsDelivr together) and applies it; `done` on the main
+// queue with nil or why not.
 void SGAutoEqApply(SGAutoEqHeadphone *headphone, void (^done)(NSString *error));
 // The second half of that: the file's text into the Graphic EQ, its switch and the master switch on. NO when
 // it is not GraphicEQ. When the output playing now is remembered (below), the pick becomes its correction.
 BOOL SGAutoEqApplyText(NSString *path, NSString *text);
+// Puts back the curve, switches and remembered pick a successful SGAutoEqApplyText replaced, when the engine
+// then refuses the new one. Does nothing after an undo.
+void SGAutoEqUndoApply(void);
 // None: the headphone's correction off (a curve of the user's own, with no headphone, stays), and None
 // remembered for the output playing now when it is remembered.
 void SGAutoEqTakeOff(void);

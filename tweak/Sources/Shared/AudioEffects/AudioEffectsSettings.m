@@ -116,6 +116,23 @@ void SGDSPSetString(NSString *key, NSString *value) {
     SGDSPApply(SGDSPEffectOf(key));
 }
 
+NSString *SGDSPGraphicEqPath(void) {
+    NSString *path = SGDSPString(SGKeyDSPGraphicEqPath);
+    if (path.length) return path;
+    // An older build kept the correction's folder in the switch's key. Move it where the switch's bool
+    // cannot write over it, the first time the page asks.
+    id old = [store() objectForKey:SGKeyDSPGraphicEq];
+    if ([old isKindOfClass:NSString.class] && [old length]) {
+        [store() setObject:old forKey:SGKeyDSPGraphicEqPath];
+        return old;
+    }
+    return @"";
+}
+
+void SGDSPSetGraphicEqPath(NSString *path) {
+    SGDSPSetString(SGKeyDSPGraphicEqPath, path ?: @"");
+}
+
 static NSUInteger gainCount(NSString *key) {
     return [key isEqualToString:SGKeyDSPCompanderGains] ? 7 : 15;
 }
