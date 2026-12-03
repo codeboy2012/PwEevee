@@ -132,7 +132,7 @@ static __weak UIScrollView *sg_preferredList;
 static __weak SGRWrappedBanner *sg_banner;
 static BOOL sg_baseSet, sg_retryScheduled, sg_settingInset;
 static UIEdgeInsets sg_baseInset;
-static CGFloat sg_progress;
+static CGFloat sg_baseTop, sg_progress;
 static NSUInteger sg_retries, sg_generation;
 
 static CGFloat bannerSpace(void) {
@@ -158,11 +158,15 @@ static void setTopInset(UIScrollView *list, CGFloat top) {
     CGFloat old = list.contentInset.top;
     if (sg_settingInset || fabs(old - top) < 0.5) return;
     sg_settingInset = YES;
-    BOOL atTop = list.contentOffset.y <= -old + 1;
+    // UIScrollView rests at -adjustedContentInset.top, not -contentInset.top. A safe area adds
+    // to the adjusted inset, so adding only the content inset would leave the page short of rest.
+    CGFloat oldAdjusted = list.adjustedContentInset.top;
+    CGFloat safe = MAX(0, oldAdjusted - old);
+    BOOL atTop = list.contentOffset.y <= -oldAdjusted + 1;
     UIEdgeInsets inset = list.contentInset;
     inset.top = top;
     list.contentInset = inset;
-    if (atTop) list.contentOffset = CGPointMake(list.contentOffset.x, -top);
+    if (atTop) list.contentOffset = CGPointMake(list.contentOffset.x, -(top + safe));
     sg_settingInset = NO;
 }
 
@@ -171,13 +175,13 @@ static void restoreInset(void) {
     if (!list || !sg_baseSet) return;
     // Spotify can replace the inset between attachment and dismissal; anything larger than the
     // page's own inset is the banner's space and must go.
-    if (list.contentInset.top > sg_baseInset.top + 0.5) setTopInset(list, sg_baseInset.top);
+    if (list.contentInset.top > sg_baseTop + 0.5) setTopInset(list, sg_baseTop);
 }
 
 static void applyInset(void) {
     UIScrollView *list = sg_list;
     if (!list || !sg_baseSet) return;
-    setTopInset(list, sg_baseInset.top + bannerSpace());
+    setTopInset(list, sg_baseTop + bannerSpace());
 }
 
 static void forget(void) {
@@ -192,6 +196,7 @@ static void forget(void) {
     sg_header = nil;
     sg_list = nil;
     sg_baseSet = NO;
+    sg_baseTop = 0;
     sg_progress = 0;
 }
 
@@ -283,10 +288,12 @@ void SGRHomeWrappedBannerAttach(UIViewController *page, UIView *header) {
         sg_baseSet = YES;
     }
     // A full-screen list under the header already reserves the header's height; one placed below
-    // the header does not. The two layouts need different starting insets.
+    // the header does not. The two layouts need different starting insets. Recompute this on every
+    // pass so a header-height change does not leave a permanent gap.
+    sg_baseTop = sg_baseInset.top;
     CGRect listFrame = [list convertRect:list.bounds toView:root];
     if (CGRectGetMinY(listFrame) < CGRectGetMaxY(headerFrame) - 1) {
-        sg_baseInset.top = MAX(sg_baseInset.top, CGRectGetMaxY(headerFrame));
+        sg_baseTop = MAX(sg_baseTop, CGRectGetMaxY(headerFrame));
     }
 
     if (!sg_banner) {

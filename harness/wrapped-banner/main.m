@@ -13,6 +13,18 @@ BOOL SGOpenSpotifyURIInApp(NSURL *uri) {
     return YES;
 }
 
+@interface SGAdjustedList : UICollectionView
+@property (nonatomic) CGFloat extraTop;
+@end
+
+@implementation SGAdjustedList
+- (UIEdgeInsets)adjustedContentInset {
+    UIEdgeInsets inset = [super adjustedContentInset];
+    inset.top += self.extraTop;
+    return inset;
+}
+@end
+
 static UIView *bannerIn(UIView *root) {
     for (UIView *view in root.subviews) {
         if ([NSStringFromClass(view.class) isEqualToString:@"SGRWrappedBanner"]) return view;
@@ -102,7 +114,27 @@ static UIView *bannerIn(UIView *root) {
             slowList.frame = slow.view.bounds;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 NSCAssert(bannerIn(slow.view) != nil, @"The banner must attach on a later pass");
-                os_log(OS_LOG_DEFAULT, "[wrapped-banner-test] PASS: frame, inset, scroll fade, tap dismissal, launch once, attach retry");
+
+                // A safe area makes adjustedContentInset taller than contentInset. At rest the list
+                // must sit at -adjusted, and the banner must still be fully shown.
+                UIViewController *safe = [UIViewController new];
+                safe.view.frame = CGRectMake(0, 0, 402, 874);
+                SGAdjustedList *safeList = [[SGAdjustedList alloc] initWithFrame:safe.view.bounds
+                                                              collectionViewLayout:[UICollectionViewFlowLayout new]];
+                safeList.extraTop = 20;
+                safeList.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+                safeList.contentInset = UIEdgeInsetsMake(112, 0, 0, 0);
+                safeList.contentOffset = CGPointMake(0, -132);
+                [safe.view addSubview:safeList];
+                UIView *safeHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 62, 402, 50)];
+                [safe.view addSubview:safeHeader];
+                SGRHomeWrappedBannerAttach(safe, safeHeader);
+                NSCAssert(fabs(safeList.contentInset.top - 236) < 0.5, @"The safe-area list must reserve the banner's space");
+                NSCAssert(fabs(safeList.contentOffset.y + 256) < 0.5, @"The safe-area list must rest at -adjustedContentInset");
+                UIView *safeBanner = bannerIn(safe.view);
+                NSCAssert(safeBanner != nil && safeBanner.alpha > 0.99, @"A safe-area inset must not fade the banner at rest");
+
+                os_log(OS_LOG_DEFAULT, "[wrapped-banner-test] PASS: frame, inset, scroll fade, tap dismissal, launch once, attach retry, safe-area rest");
                 exit(0);
             });
         });
