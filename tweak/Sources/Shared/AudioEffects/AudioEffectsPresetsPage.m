@@ -12,19 +12,6 @@ static void showAlert(UIViewController *owner, NSString *title, NSString *messag
     [owner presentViewController:alert animated:YES completion:nil];
 }
 
-// A list that did not come is not a spinner to leave running: the page says so in a row and, when there
-// is no saved list to fall back to, here too. Try again is the row's own tap without the trip to the top.
-static void showLoadFailure(UIViewController *owner, NSString *message, void (^retry)(void)) {
-    if (!owner.view.window || owner.presentedViewController) return;
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load headphones"
-                                                                   message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Try again" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        if (retry) retry();
-    }]];
-    [owner presentViewController:alert animated:YES completion:nil];
-}
-
 static void tick(UITableViewCell *cell, BOOL on) {
     if (on) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);
@@ -278,6 +265,10 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
     NSString *_message;          // loading, or why the list did not come
     BOOL _failed;
     NSString *_applying;         // the path being downloaded
+    NSUInteger _applyGeneration; // which download the callbacks belong to
+    NSString *_failedApply;      // the path the engine refused after download
+    NSString *_failedApplyWhy;
+    NSString *_pendingLoadFailure; // a list failure that arrived before the page was on screen
     NSArray<NSDictionary<NSString *, NSString *> *> *_remembered;
     UISearchBar *_search;
     UIView *_searchHeader, *_header, *_footer;
@@ -322,6 +313,33 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
     [self load:NO];
 }
 
+// The first load can finish before the page is in a window: keep that alert for when it is, rather than
+// losing the explanation and leaving only the row.
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (_pendingLoadFailure) {
+        NSString *message = _pendingLoadFailure;
+        _pendingLoadFailure = nil;
+        [self showLoadFailure:message];
+    }
+}
+
+// A list that did not come is not a spinner to leave running: the page says so in a row and, when there
+// is no saved list to fall back to, here too. Try again is the row's own tap without the trip to the top.
+- (void)showLoadFailure:(NSString *)message {
+    if (!self.view.window || self.presentedViewController) {
+        _pendingLoadFailure = [message copy];
+        return;
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Couldn't load headphones"
+                                                                   message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Try again" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self load:YES];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 // Another output connected, or a pick changed what one remembers.
 - (void)outputsChanged {
     _remembered = SGAutoEqRememberedOutputs();
@@ -364,7 +382,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
         // A saved list still makes a failed refresh worth keeping, with the error over it. With none,
         // the page would otherwise be a search field and None, which reads as a silent failure.
         if (!headphones.count && !self->_all.count) {
-            showLoadFailure(self, error ?: @"AutoEq's list could not be read.", ^{ [self load:YES]; });
+            [self showLoadFailure:error ?: @"AutoEq's list could not be read."];
         }
     });
 }
@@ -494,6 +512,12 @@ static NSString *correctionName(NSString *path) {
         return cell;
     }
     SGAutoEqHeadphone *headphone = _shown[(NSUInteger)path.row];
+    if ([headphone.path isEqualToString:_failedApply]) {
+        SGFillCell(cell, headphone.name, _failedApplyWhy ?: headphone.source, SGRed(), @"exclamationmark.triangle.fill");
+        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+        cell.accessibilityValue = @"Not applied";
+        return cell;
+    }
     SGFillCell(cell, headphone.name, headphone.source, nil, nil);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if ([headphone.path isEqualToString:_applying]) {
@@ -541,16 +565,24 @@ static NSString *correctionName(NSString *path) {
     if (_applying || path.section == SGDSPHeadphoneOutput || path.section == SGDSPHeadphoneRemembered) return;
     if (path.section == SGDSPHeadphoneNone) {
         // Only a headphone's correction is taken off: a curve of the user's own, with no headphone, stays.
+        _failedApply = nil;
+        _failedApplyWhy = nil;
         SGAutoEqTakeOff();
         [self reload:UITableViewRowAnimationNone];
         return;
     }
     if (!_shown.count) return;
     SGAutoEqHeadphone *headphone = _shown[(NSUInteger)path.row];
+    NSUInteger generation = ++_applyGeneration;
     NSString *before = SGDSPError(SGKeyDSPGraphicEq) ?: @"";
+    _failedApply = nil;
+    _failedApplyWhy = nil;
     _applying = headphone.path;
     [self reload:UITableViewRowAnimationNone];
     SGAutoEqApply(headphone, ^(NSString *error) {
+        // A second pick can start before the first download ends; its callbacks must not clear the
+        // spinner or claim the error of the newer one.
+        if (generation != self->_applyGeneration) return;
         self->_applying = nil;
         [self reload:UITableViewRowAnimationNone];
         if (error) {
@@ -560,9 +592,12 @@ static NSString *correctionName(NSString *path) {
         // The engine applies on its queue a moment after the keys are set. A curve it refuses would
         // otherwise leave a tick on the row and no explanation until the Audio effects page is opened.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (!self.view.window) return;
+            if (generation != self->_applyGeneration) return;
             NSString *now = SGDSPError(SGKeyDSPGraphicEq);
             if (!now.length || [now isEqualToString:before]) return;
+            self->_failedApply = headphone.path;
+            self->_failedApplyWhy = [now copy];
+            [self reload:UITableViewRowAnimationNone];
             showAlert(self, [NSString stringWithFormat:@"Could not apply %@", headphone.name], now);
         });
     });

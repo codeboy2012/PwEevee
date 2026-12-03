@@ -100,32 +100,62 @@ static NSURL *cachedIndex(void) {
     return [folder URLByAppendingPathComponent:@"INDEX.md"];
 }
 
-// One source after another: a 404 or a blocked host moves on rather than ending the page's load. The
-// last answer's reason is kept, so the alert can say what happened. `done` on URLSession's queue.
-static void fetchTextFrom(NSArray<NSURL *> *urls, NSUInteger index, NSString *lastWhy, void (^done)(NSString *text, NSString *error)) {
-    if (index >= urls.count) {
-        NSString *why = lastWhy.length ? [NSString stringWithFormat:@"AutoEq did not answer from GitHub or its mirror (%@).", lastWhy]
-                                        : @"AutoEq did not answer from GitHub or its mirror.";
-        done(nil, why);
+// Both sources start together: a blocked GitHub no longer costs a full timeout before jsDelivr is even
+// asked, and the first 200 answer wins. The slower task is canceled. `done` on URLSession's queue, once.
+static void fetchText(NSArray<NSURL *> *urls, void (^done)(NSString *text, NSString *error)) {
+    if (!urls.count) {
+        done(nil, @"AutoEq has no source to ask.");
         return;
     }
-    NSURL *url = urls[index];
-    NSURLRequest *request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
-    [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
-        NSString *text = status == 200 && data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
-        NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:@"the server answered %ld", (long)status];
-        if (text) {
-            done(text, nil);
-            return;
-        }
-        if (why) SGLog(@"autoeq: %@ failed (%@), trying the next source", url.host ?: url.path, why);
-        fetchTextFrom(urls, index + 1, why ?: lastWhy, done);
-    }] resume];
-}
-
-static void fetchText(NSArray<NSURL *> *urls, void (^done)(NSString *text, NSString *error)) {
-    fetchTextFrom(urls, 0, nil, done);
+    NSMutableArray<NSURLSessionDataTask *> *tasks = [NSMutableArray arrayWithCapacity:urls.count];
+    NSObject *lock = [NSObject new];
+    __block BOOL finished = NO;
+    __block NSUInteger pending = urls.count;
+    __block NSString *lastWhy = nil;
+    for (NSURL *url in urls) {
+        NSURLRequest *request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
+        NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+            NSString *text = status == 200 && data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+            NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:@"the server answered %ld", (long)status];
+            BOOL success = text != nil;
+            BOOL report = NO;
+            @synchronized (lock) {
+                if (finished) return;
+                if (success) {
+                    finished = YES;
+                    report = YES;
+                } else {
+                    if (why) lastWhy = why;
+                    if (--pending == 0) {
+                        finished = YES;
+                        report = YES;
+                    }
+                }
+            }
+            if (!report) {
+                if (why) SGLog(@"autoeq: %@ failed (%@)", url.host ?: url.path, why);
+                return;
+            }
+            if (success) {
+                for (NSURLSessionDataTask *other in tasks) [other cancel];
+                done(text, nil);
+            } else {
+                NSString *message = lastWhy.length ? [NSString stringWithFormat:@"AutoEq did not answer from GitHub or its mirror (%@).", lastWhy]
+                                                    : @"AutoEq did not answer from GitHub or its mirror.";
+                done(nil, message);
+            }
+        }];
+        if (task) [tasks addObject:task];
+    }
+    // If a hook refused every task, there is nothing to wait for. A refused one among the rest is
+    // treated as an answer that never came, so the surviving task still decides the result.
+    if (!tasks.count) {
+        done(nil, @"AutoEq's download could not be started.");
+        return;
+    }
+    pending = tasks.count;
+    for (NSURLSessionDataTask *task in tasks) [task resume];
 }
 
 void SGAutoEqLoadIndex(BOOL refresh, void (^done)(NSArray<SGAutoEqHeadphone *> *, NSString *)) {

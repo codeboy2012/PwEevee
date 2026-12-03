@@ -52,13 +52,15 @@ disappears about a minute later, consistent with a watchdog kill.
 The Audio effects › Headphones page could stop on a spinner when AutoEq did not answer, and a correction the
 engine refused could leave a tick with no pop-up saying why.
 
-* AutoEq's index and a headphone's GraphicEQ now fall back to jsDelivr when `raw.githubusercontent.com` does
-  not answer, so a blocked or slow GitHub no longer fails the page by itself.
+* AutoEq's index and a headphone's GraphicEQ now ask `raw.githubusercontent.com` and jsDelivr at the same
+  time and keep the first answer, so a blocked GitHub no longer fails the page by itself or spends a whole
+  timeout before the mirror is tried.
 * A list that cannot be loaded shows an alert with **Try again** (and the existing error row) instead of
-  leaving the page looking like a silent failure.
+  leaving the page looking like a silent failure. The alert is kept until the page is on screen when the
+  failure arrives before it appears.
 * A downloaded correction is checked with the engine's own GraphicEQ parser before it is stored, and a
-  curve the engine rejects after applying is reported in an alert rather than only as a red row on the
-  Audio effects page.
+  curve the engine rejects after applying is marked in its row and reported in an alert rather than only
+  as a red row on the Audio effects page.
 
 ## 3.5.8.7-alpha — 30 November 2026
 
