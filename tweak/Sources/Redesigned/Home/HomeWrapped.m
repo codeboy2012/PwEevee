@@ -128,8 +128,9 @@ static __weak UIViewController *sg_controller;
 static __weak UIView *sg_page;
 static __weak UIView *sg_header;
 static __weak UIScrollView *sg_list;
+static __weak UIScrollView *sg_preferredList;
 static __weak SGRWrappedBanner *sg_banner;
-static BOOL sg_baseSet, sg_retryScheduled;
+static BOOL sg_baseSet, sg_retryScheduled, sg_settingInset;
 static UIEdgeInsets sg_baseInset;
 static CGFloat sg_progress;
 static NSUInteger sg_retries, sg_generation;
@@ -155,12 +156,14 @@ static UIScrollView *mainList(UIView *root) {
 // stays where it was and the banner covers it. Anywhere else in the page the content keeps still.
 static void setTopInset(UIScrollView *list, CGFloat top) {
     CGFloat old = list.contentInset.top;
-    if (fabs(old - top) < 0.5) return;
+    if (sg_settingInset || fabs(old - top) < 0.5) return;
+    sg_settingInset = YES;
     BOOL atTop = list.contentOffset.y <= -old + 1;
     UIEdgeInsets inset = list.contentInset;
     inset.top = top;
     list.contentInset = inset;
     if (atTop) list.contentOffset = CGPointMake(list.contentOffset.x, -top);
+    sg_settingInset = NO;
 }
 
 static void restoreInset(void) {
@@ -262,7 +265,8 @@ void SGRHomeWrappedBannerAttach(UIViewController *page, UIView *header) {
     }
     sg_header = header;
 
-    UIScrollView *list = mainList(root);
+    UIScrollView *list = sg_preferredList;
+    if (!list || ![list isDescendantOfView:root]) list = mainList(root);
     if (!list) {
         retryAttach(page, header);
         return;
@@ -306,6 +310,19 @@ void SGRHomeWrappedBannerAttach(UIViewController *page, UIView *header) {
     // A page can come back already scrolled; do not put the banner over its content.
     sg_progress = MAX(0, MIN(1, (list.contentOffset.y + list.adjustedContentInset.top) / kWrappedFadeDistance));
     applyProgress();
+}
+
+void SGRHomeWrappedBannerAttachFromList(UIScrollView *list, UIView *header) {
+    if (!list) return;
+    UIViewController *page = nil;
+    for (UIResponder *responder = list; responder && !page; responder = responder.nextResponder) {
+        if ([responder isKindOfClass:UIViewController.class]) page = (UIViewController *)responder;
+    }
+    if (!page) page = sg_controller;
+    if (!page) return;
+    sg_preferredList = list;
+    SGRHomeWrappedBannerAttach(page, header);
+    sg_preferredList = nil;
 }
 
 void SGRHomeWrappedBannerProgress(CGFloat progress) {

@@ -66,6 +66,11 @@ static UIView *bannerIn(UIView *root) {
         NSCAssert(fabs(list.contentInset.top - 236) < 0.5, @"The feed must begin below the banner");
         NSCAssert(fabs(list.contentOffset.y + 236) < 0.5, @"The top of the feed must move down with its inset");
 
+        // Spotify can rewrite the inset after attachment; the list's own layout repairs it.
+        list.contentInset = UIEdgeInsetsMake(0, 0, 0, 0);
+        SGRHomeWrappedBannerAttachFromList(list, header);
+        NSCAssert(fabs(list.contentInset.top - 236) < 0.5, @"A later list layout must restore the banner's space");
+
         SGRHomeWrappedBannerProgress(1);
         NSCAssert(banner.alpha < 0.01 && banner.hidden, @"Scrolling away must fade the banner");
         SGRHomeWrappedBannerProgress(0);

@@ -237,6 +237,7 @@ static void layoutHeader(UIViewController *page) {
     for (UIView *v = list.superview; v; v = v.superview) {
         if ([v isKindOfClass:UICollectionView.class]) return;
     }
+    if (sg_header) SGRHomeWrappedBannerAttachFromList(list, sg_header);
     CGFloat p = (list.contentOffset.y + list.adjustedContentInset.top) / kFadeDistance;
     SGRHomeWrappedBannerProgress(p);
     if (!sg_bar) return;
