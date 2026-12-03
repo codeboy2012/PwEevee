@@ -342,6 +342,9 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
 // Another output connected, or a pick changed what one remembers.
 - (void)outputsChanged {
     _remembered = SGAutoEqRememberedOutputs();
+    // A pending engine check must not undo a pick that a route or remembered-output change has replaced.
+    // The notification raised while an apply is finishing still belongs to that apply.
+    if (!_applying) _applyGeneration++;
     [self reload:UITableViewRowAnimationNone];
 }
 
@@ -562,6 +565,8 @@ static NSString *correctionName(NSString *path) {
     if (_applying || path.section == SGDSPHeadphoneOutput || path.section == SGDSPHeadphoneRemembered) return;
     if (path.section == SGDSPHeadphoneNone) {
         // Only a headphone's correction is taken off: a curve of the user's own, with no headphone, stays.
+        // A pending engine check from the pick just made must not put that pick back.
+        _applyGeneration++;
         SGAutoEqTakeOff();
         [self reload:UITableViewRowAnimationNone];
         return;
@@ -569,7 +574,7 @@ static NSString *correctionName(NSString *path) {
     if (!_shown.count) return;
     SGAutoEqHeadphone *headphone = _shown[(NSUInteger)path.row];
     NSUInteger generation = ++_applyGeneration;
-    NSString *before = SGDSPError(SGKeyDSPGraphicEq) ?: @"";
+    NSUInteger beforeRevision = SGDSPErrorRevision(SGKeyDSPGraphicEq);
     _applying = headphone.path;
     [self reload:UITableViewRowAnimationNone];
     SGAutoEqApply(headphone, ^(NSString *error) {
@@ -587,7 +592,8 @@ static NSString *correctionName(NSString *path) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             if (generation != self->_applyGeneration) return;
             NSString *now = SGDSPError(SGKeyDSPGraphicEq);
-            if (!now.length || [now isEqualToString:before]) return;
+            // The revision catches a refusal whose wording is identical to the error already on screen.
+            if (!now.length || SGDSPErrorRevision(SGKeyDSPGraphicEq) == beforeRevision) return;
             // The keys were set before the engine could know it would refuse them. Put the previous
             // curve, switches and remembered pick back, so reopening this page does not tick a
             // correction that never played.

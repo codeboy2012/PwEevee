@@ -212,7 +212,14 @@ static void setFollowed(NSString *uid) {
 }
 
 static void changed(void) {
-    [NSNotificationCenter.defaultCenter postNotificationName:SGAutoEqOutputsChangedNotification object:nil];
+    // An apply runs on URLSession's queue; the pages listening for this answer on the main one.
+    if (NSThread.isMainThread) {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAutoEqOutputsChangedNotification object:nil];
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSNotificationCenter.defaultCenter postNotificationName:SGAutoEqOutputsChangedNotification object:nil];
+        });
+    }
 }
 
 // A headphone's correction is what the Graphic EQ plays, rather than nothing or the user's own curve.

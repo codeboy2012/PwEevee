@@ -120,6 +120,9 @@ BOOL SGDSPDeleteFile(SGDSPFileKind kind, NSString *name);
 // One line for the page: off, waiting for Spotify to play, or running (sample rate, load).
 NSString *SGDSPStatus(void);
 NSString *SGDSPError(NSString *switchKey);
+// Counts every answer the engine gave for that effect, including clearing an error, so a page can tell a
+// new refusal from one it had already seen when the wording is the same.
+NSUInteger SGDSPErrorRevision(NSString *switchKey);
 
 void SGDSPEqualizerResponse(NSArray<NSNumber *> *gains, NSInteger count, double *frequencies, double *decibels);
 // The compander's amounts drawn as a smooth curve, the same way.

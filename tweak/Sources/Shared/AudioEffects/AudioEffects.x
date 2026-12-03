@@ -33,6 +33,7 @@ static atomic_uint_fast64_t sg_skipped;        // renders whose buffers were not
 
 static os_unfair_lock sg_errorLock = OS_UNFAIR_LOCK_INIT;
 static NSMutableDictionary<NSString *, NSString *> *sg_errors;
+static NSMutableDictionary<NSString *, NSNumber *> *sg_errorRevisions;
 
 static void storeDouble(atomic_uint_fast64_t *slot, double value) {
     uint64_t bits;
@@ -216,6 +217,9 @@ static void setError(NSString *effect, NSString *message) {
     os_unfair_lock_lock(&sg_errorLock);
     if (!sg_errors) sg_errors = [NSMutableDictionary dictionary];
     sg_errors[effect] = message;
+    // The message can repeat; this lets a page tell a new refusal from the one it saw before applying.
+    if (!sg_errorRevisions) sg_errorRevisions = [NSMutableDictionary dictionary];
+    sg_errorRevisions[effect] = @(sg_errorRevisions[effect].unsignedLongLongValue + 1);
     os_unfair_lock_unlock(&sg_errorLock);
     if (message) SGLog(@"dsp: %@ did not take: %@", effectName(effect), message);
 }
@@ -226,6 +230,14 @@ NSString *SGDSPError(NSString *switchKey) {
     NSString *message = sg_errors[switchKey];
     os_unfair_lock_unlock(&sg_errorLock);
     return message;
+}
+
+NSUInteger SGDSPErrorRevision(NSString *switchKey) {
+    if (!switchKey) return 0;
+    os_unfair_lock_lock(&sg_errorLock);
+    NSUInteger revision = (NSUInteger)sg_errorRevisions[switchKey].unsignedLongLongValue;
+    os_unfair_lock_unlock(&sg_errorLock);
+    return revision;
 }
 
 #pragma mark - the queue: setting the effects
