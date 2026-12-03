@@ -3,16 +3,15 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Home/HomeWrapped.h"
 
-static NSUInteger g_wrapped;
+static NSUInteger g_wrappedRoutes;
 
-void SGRunSpotifyWrapped(void) {
-    g_wrapped++;
-}
-
-// The harness has no accent picker and no real Spotify dispatcher.
+// The harness has no accent picker, but it does compile the real Wrapped launcher and records the route
+// it asks for. A successful in-process route is enough to stop the system fallback.
 UIColor *SGRAccentColor(void) { return nil; }
-BOOL SGOpenSpotifyURIInApp(NSURL *uri) { return NO; }
-UIViewController *SGTopController(void) { return nil; }
+BOOL SGOpenSpotifyURIInApp(NSURL *uri) {
+    g_wrappedRoutes++;
+    return YES;
+}
 
 static UIView *bannerIn(UIView *root) {
     for (UIView *view in root.subviews) {
@@ -76,14 +75,31 @@ static UIView *bannerIn(UIView *root) {
         [((UIControl *)banner) sendActionsForControlEvents:UIControlEventTouchUpInside];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.7 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             NSCAssert(SGRHomeWrappedBannerDismissed(), @"A tap must dismiss the banner for good");
-            NSCAssert(g_wrapped == 1, @"A tap must run Wrapped once");
+            NSCAssert(g_wrappedRoutes == 1, @"A tap must ask the shared Wrapped launcher for one route");
             NSCAssert(banner.superview == nil, @"The dismissed banner must leave the page");
             NSCAssert(fabs(list.contentInset.top - 112) < 0.5, @"The feed must reclaim the banner's space");
             NSCAssert(fabs(list.contentOffset.y + 112) < 0.5, @"The top of the feed must move back up with its inset");
             SGRHomeWrappedBannerAttach(page, header);
             NSCAssert(bannerIn(page.view) == nil, @"A dismissed banner must not come back");
-            os_log(OS_LOG_DEFAULT, "[wrapped-banner-test] PASS: frame, inset, scroll fade, tap dismissal, launch once");
-            exit(0);
+
+            // A first pass with no usable list must be retried once Home has one.
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyWrappedBannerDismissed];
+            UIViewController *slow = [UIViewController new];
+            slow.view.frame = CGRectMake(0, 0, 402, 874);
+            UICollectionView *slowList = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 402, 100)
+                                                              collectionViewLayout:[UICollectionViewFlowLayout new]];
+            slowList.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+            [slow.view addSubview:slowList];
+            UIView *slowHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 62, 402, 50)];
+            [slow.view addSubview:slowHeader];
+            SGRHomeWrappedBannerAttach(slow, slowHeader);
+            NSCAssert(bannerIn(slow.view) == nil, @"A zero-height list must wait for its real size");
+            slowList.frame = slow.view.bounds;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                NSCAssert(bannerIn(slow.view) != nil, @"The banner must attach on a later pass");
+                os_log(OS_LOG_DEFAULT, "[wrapped-banner-test] PASS: frame, inset, scroll fade, tap dismissal, launch once, attach retry");
+                exit(0);
+            });
         });
     });
 }

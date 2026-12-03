@@ -11,7 +11,7 @@ xcrun -sdk iphonesimulator clang -target "$ARCH-apple-ios17.0-simulator" -fobjc-
     -I"$SRC" -I"$SRC/Redesigned/Home" -isysroot "$SDK" \
     -Wno-deprecated-declarations \
     "$(dirname "$0")/main.m" \
-    "$SRC"/Redesigned/Home/HomeWrapped.m \
+    "$SRC"/Redesigned/Home/HomeWrapped.m "$SRC"/Shared/Navigation/Wrapped.m \
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m \
     "$SRC"/Core/SGGlass.m "$SRC"/Core/SGBackdrop.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m \
     "$SRC"/Redesigned/Kit/SGRTokens.m \

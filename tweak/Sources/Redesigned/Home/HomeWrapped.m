@@ -124,13 +124,15 @@ static const CGFloat kWrappedFadeDistance = 48;
 
 #pragma mark - where it sits
 
+static __weak UIViewController *sg_controller;
 static __weak UIView *sg_page;
 static __weak UIView *sg_header;
 static __weak UIScrollView *sg_list;
 static __weak SGRWrappedBanner *sg_banner;
-static BOOL sg_baseSet;
+static BOOL sg_baseSet, sg_retryScheduled;
 static UIEdgeInsets sg_baseInset;
 static CGFloat sg_progress;
+static NSUInteger sg_retries, sg_generation;
 
 static CGFloat bannerSpace(void) {
     return kWrappedBannerHeight + kWrappedBannerGap + kWrappedBannerBelow;
@@ -164,7 +166,9 @@ static void setTopInset(UIScrollView *list, CGFloat top) {
 static void restoreInset(void) {
     UIScrollView *list = sg_list;
     if (!list || !sg_baseSet) return;
-    if (fabs(list.contentInset.top - (sg_baseInset.top + bannerSpace())) < 1) setTopInset(list, sg_baseInset.top);
+    // Spotify can replace the inset between attachment and dismissal; anything larger than the
+    // page's own inset is the banner's space and must go.
+    if (list.contentInset.top > sg_baseInset.top + 0.5) setTopInset(list, sg_baseInset.top);
 }
 
 static void applyInset(void) {
@@ -179,6 +183,8 @@ static void forget(void) {
         restoreInset();
     }
     sg_banner = nil;
+    sg_controller = nil;
+    sg_generation++;
     sg_page = nil;
     sg_header = nil;
     sg_list = nil;
@@ -202,6 +208,22 @@ static void dismiss(SGRWrappedBanner *banner) {
     });
 }
 
+static void retryAttach(UIViewController *page, UIView *header) {
+    if (sg_retryScheduled || sg_retries >= 3 || !page) return;
+    sg_retryScheduled = YES;
+    sg_retries++;
+    NSUInteger generation = sg_generation;
+    __weak UIViewController *weakPage = page;
+    __weak UIView *weakHeader = header;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        sg_retryScheduled = NO;
+        if (generation != sg_generation) return;
+        UIViewController *livePage = weakPage;
+        UIView *liveHeader = weakHeader;
+        if (livePage && liveHeader) SGRHomeWrappedBannerAttach(livePage, liveHeader);
+    });
+}
+
 static void applyProgress(void) {
     SGRWrappedBanner *banner = sg_banner;
     if (!banner) return;
@@ -217,23 +239,40 @@ BOOL SGRHomeWrappedBannerDismissed(void) {
 }
 
 void SGRHomeWrappedBannerAttach(UIViewController *page, UIView *header) {
-    if (!SGRedesignedUI() || SGRHomeWrappedBannerDismissed()) return;
+    if (!SGRedesignedUI()) return;
+    if (SGRHomeWrappedBannerDismissed()) {
+        if (sg_banner) {
+            [sg_banner removeFromSuperview];
+            sg_banner = nil;
+            restoreInset();
+        }
+        return;
+    }
     UIView *root = page.viewIfLoaded;
-    if (!root || !header || header.bounds.size.height < 1) return;
-
-    if (sg_page != root) {
+    if (!root) return;
+    if (sg_controller != page) {
         forget();
-        sg_page = root;
+        sg_controller = page;
+        sg_retries = 0;
+    }
+    sg_page = root;
+    if (!header || header.bounds.size.height < 1) {
+        retryAttach(page, header);
+        return;
     }
     sg_header = header;
 
     UIScrollView *list = mainList(root);
-    if (!list) return;
+    if (!list) {
+        retryAttach(page, header);
+        return;
+    }
     if (sg_list != list) {
         if (sg_list) restoreInset();
         sg_list = list;
         sg_baseSet = NO;
     }
+    sg_retries = 0;
     CGRect headerFrame = [header convertRect:header.bounds toView:root];
     if (!sg_baseSet) {
         sg_baseInset = list.contentInset;
@@ -258,7 +297,10 @@ void SGRHomeWrappedBannerAttach(UIViewController *page, UIView *header) {
 
     SGRWrappedBanner *banner = sg_banner;
     CGFloat width = MAX(0, root.bounds.size.width - 2 * SGRSideMargin);
-    if (width < 1) return;
+    if (width < 1) {
+        retryAttach(page, header);
+        return;
+    }
     banner.frame = CGRectMake(SGRSideMargin, CGRectGetMaxY(headerFrame) + kWrappedBannerGap, width, kWrappedBannerHeight);
     applyInset();
     // A page can come back already scrolled; do not put the banner over its content.
