@@ -10,8 +10,33 @@
 #import "Core/SGLog.h"
 #import "AudioEffects.h"
 #import "AudioEffectsPresets.h"
+#import "SGDSPFilters.h"
 
-static NSString *const kResults = @"https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/";
+// raw.githubusercontent.com answers the index and the correction files, but it is not reachable from
+// every network. jsDelivr serves the same repository through its own CDN; a correction that GitHub
+// will not answer is tried there before the page says it failed.
+static NSArray<NSString *> *resultRoots(void) {
+    static NSArray<NSString *> *roots;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        roots = @[
+            @"https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/",
+            @"https://cdn.jsdelivr.net/gh/jaakkopasanen/AutoEq@master/results/",
+        ];
+    });
+    return roots;
+}
+
+static NSArray<NSURL *> *urlsFor(NSString *relative) {
+    if (!relative.length) return @[];
+    NSMutableArray<NSURL *> *urls = [NSMutableArray arrayWithCapacity:resultRoots().count];
+    for (NSString *root in resultRoots()) {
+        NSURL *url = [NSURL URLWithString:[root stringByAppendingString:relative]];
+        if (url) [urls addObject:url];
+    }
+    return urls;
+}
+
 static const NSTimeInterval kIndexLife = 30 * 24 * 3600;
 
 @implementation SGAutoEqHeadphone
@@ -35,11 +60,15 @@ NSArray<SGAutoEqHeadphone *> *SGAutoEqParseIndex(NSString *markdown) {
 }
 
 // Decoded and encoded again: INDEX.md leaves some characters raw ("$", "&", parentheses) that a URL may not.
-NSURL *SGAutoEqGraphicEqURL(NSString *path) {
+static NSArray<NSURL *> *graphicEqURLs(NSString *path) {
     NSString *folder = path.stringByRemovingPercentEncoding ?: path;
     NSString *file = [NSString stringWithFormat:@"%@/%@ GraphicEQ.txt", folder, folder.lastPathComponent];
     NSString *encoded = [file stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
-    return encoded ? [NSURL URLWithString:[kResults stringByAppendingString:encoded]] : nil;
+    return urlsFor(encoded);
+}
+
+NSURL *SGAutoEqGraphicEqURL(NSString *path) {
+    return graphicEqURLs(path).firstObject;
 }
 
 NSString *SGAutoEqNameOf(NSString *path) {
@@ -71,16 +100,32 @@ static NSURL *cachedIndex(void) {
     return [folder URLByAppendingPathComponent:@"INDEX.md"];
 }
 
-// The body of a 200 answer as text, or nil and why not. `done` on URLSession's queue, not the main one.
-static void fetchText(NSURL *url, void (^done)(NSString *text, NSString *error)) {
-    NSURLRequest *request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30];
+// One source after another: a 404 or a blocked host moves on rather than ending the page's load. The
+// last answer's reason is kept, so the alert can say what happened. `done` on URLSession's queue.
+static void fetchTextFrom(NSArray<NSURL *> *urls, NSUInteger index, NSString *lastWhy, void (^done)(NSString *text, NSString *error)) {
+    if (index >= urls.count) {
+        NSString *why = lastWhy.length ? [NSString stringWithFormat:@"AutoEq did not answer from GitHub or its mirror (%@).", lastWhy]
+                                        : @"AutoEq did not answer from GitHub or its mirror.";
+        done(nil, why);
+        return;
+    }
+    NSURL *url = urls[index];
+    NSURLRequest *request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:20];
     [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
         NSString *text = status == 200 && data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
-        NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:@"GitHub answered %ld", (long)status];
-        if (why) SGLog(@"autoeq: %@ failed (%@)", url.path, why);
-        done(text, why);
+        NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:@"the server answered %ld", (long)status];
+        if (text) {
+            done(text, nil);
+            return;
+        }
+        if (why) SGLog(@"autoeq: %@ failed (%@), trying the next source", url.host ?: url.path, why);
+        fetchTextFrom(urls, index + 1, why ?: lastWhy, done);
     }] resume];
+}
+
+static void fetchText(NSArray<NSURL *> *urls, void (^done)(NSString *text, NSString *error)) {
+    fetchTextFrom(urls, 0, nil, done);
 }
 
 void SGAutoEqLoadIndex(BOOL refresh, void (^done)(NSArray<SGAutoEqHeadphone *> *, NSString *)) {
@@ -101,7 +146,7 @@ void SGAutoEqLoadIndex(BOOL refresh, void (^done)(NSArray<SGAutoEqHeadphone *> *
         return;
     }
     // Its 8850 lines are read and saved off the main thread, which has only the answer.
-    fetchText([NSURL URLWithString:[kResults stringByAppendingString:@"INDEX.md"]], ^(NSString *text, NSString *error) {
+    fetchText(urlsFor(@"INDEX.md"), ^(NSString *text, NSString *error) {
         // A page that answers but holds no headphones is not kept over a good copy.
         NSArray<SGAutoEqHeadphone *> *headphones = text ? SGAutoEqParseIndex(text) : nil;
         if (!headphones.count) {
@@ -164,6 +209,12 @@ static void rememberPick(void) {
 BOOL SGAutoEqApplyText(NSString *path, NSString *text) {
     NSString *line = SGDSPGraphicEqLine(text);
     if (!line || !path.length) return NO;
+    // The engine's own parser is the authority on what it can play. Checking it here means a file that
+    // parses as text but not as a GraphicEQ is reported now, instead of becoming a red row on the page
+    // behind this one after the spinner has already stopped.
+    SGDSPGraphicCurve curve;
+    if (!SGDSPParseGraphicEq(line.UTF8String, &curve)) return NO;
+    SGDSPFreeGraphicEq(&curve);
     SGDSPSetString(SGKeyDSPGraphicEqNodes, line);
     SGDSPSetString(SGKeyDSPGraphicEq, path);
     SGDSPSetSwitch(SGKeyDSPGraphicEq, YES);
@@ -252,12 +303,12 @@ NSArray<NSDictionary<NSString *, NSString *> *> *SGAutoEqRememberedOutputs(void)
 }
 
 void SGAutoEqApply(SGAutoEqHeadphone *headphone, void (^done)(NSString *)) {
-    NSURL *url = SGAutoEqGraphicEqURL(headphone.path);
-    if (!url) {
+    NSArray<NSURL *> *urls = graphicEqURLs(headphone.path);
+    if (!urls.count) {
         done(@"Its address could not be made");
         return;
     }
-    fetchText(url, ^(NSString *text, NSString *error) {
+    fetchText(urls, ^(NSString *text, NSString *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (error) done(error);
             else done(SGAutoEqApplyText(headphone.path, text) ? nil : @"The file is not a GraphicEQ line");
