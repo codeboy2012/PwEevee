@@ -83,6 +83,8 @@ LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
 LANDING_ICONS = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n[ \t]*)")
 LANDING_CHANNEL = re.compile(
     r'<article class="channel channel--(stable|nightly|alpha)">(.*?)</article>', re.S)
+README_IN_PROGRESS = re.compile(
+    r"^> \*\*([\w.\-]+) is in progress\.\*\*.*?(?=^>\s*$|^$)", re.M | re.S)
 CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
 CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
@@ -104,6 +106,13 @@ def published_date(value):
 
 def version_of(tag):
     return tag[1:] if tag.startswith("v") else tag
+
+
+def version_key(version):
+    """3.5.8.7-alpha sorts above 3.5.8-alpha and below 3.5.8.7."""
+    core, _, prerelease = str(version).lower().partition("-")
+    numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
+    return numbers, 1 if not prerelease else 0, prerelease
 
 
 def channel_of(version):
@@ -359,6 +368,17 @@ def check():
             if build_version != head_version:
                 problems.append(f"update.json's build version is {build_version!r}, the in-progress "
                                 f"CHANGELOG heading is {head_version!r}")
+            # While a new build is being prepared, the public docs still describe the newest published
+            # build, not the candidate. That is the alpha source here (or stable when it is ahead).
+            try:
+                _apps, channels, _ids, _every, _identifiers = source_facts()
+            except (OSError, ValueError, KeyError, IndexError):
+                channels = {}
+            if channels:
+                newest = max(channels.values(), key=lambda entry: version_key(entry.get("version", "")))
+                if newest.get("version") and spec_version != newest["version"]:
+                    problems.append(f"the current-build docs say {spec_version!r}, the newest published "
+                                    f"source version is {newest['version']!r}")
             head_date = row_tag = row_date = None
             versions = {"landing spec card": spec_version}
             tags = {"README": readme_tag, "README link": readme_url_tag, "landing card": card_tag}
@@ -440,7 +460,10 @@ def readme_rules(tag, date):
     def build(match):
         return f"> **This tree is the {match.group(1)}, published as\n> [{tag}]({url}) on {date}.**"
 
-    return [("status note", README_STATUS, build)]
+    rules = [("status note", README_STATUS, build)]
+    if README_IN_PROGRESS.search(README.read_text(encoding="utf-8")):
+        rules.append(("in-progress note", README_IN_PROGRESS, lambda match: ""))
+    return rules
 
 
 def changelog_rules(version, tag, date):

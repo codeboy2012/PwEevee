@@ -96,6 +96,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/update-feed.py --tag "$TAG"
 
+      - name: Check the written release state
+        run: python3 scripts/update-release-docs.py --check
+
       # Whatever the script did manage to write is worth keeping even when it exits non-zero, so this runs either way.
       - name: Commit when a value changed
         if: always()

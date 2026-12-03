@@ -1,8 +1,8 @@
 # Changelog
 
-Everything PwEevee has shipped, newest first: the 3.5 line, whose first published build is 3.5.7-alpha, all thirteen
-GitHub releases, the one pull request the repository has taken, every issue, the work that went into the repository
-between releases, and the upstream spoti.pw changelog the project grew out of.
+Everything PwEevee has shipped, newest first: the 3.5 line, whose first published build is 3.5.7-alpha, every
+published GitHub release, the one pull request the repository has taken, every issue, the work that went into the
+repository between releases, and the upstream spoti.pw changelog the project grew out of.
 
 Dates are publication dates on GitHub. 3.5.7-alpha is the first build of the 3.5 line to be published; 3.5.4-alpha
 was made in the backend only.
@@ -33,10 +33,10 @@ were built from, and the repository's own numbering starts at v1.0.0.
 
 ## 3.5.9 (in progress)
 
-The 3.5 line's first stable release candidate, planned for 8 December 2026 on Spotify 9.2.4. It carries
-everything from 3.5.8.7-alpha, the Downloads port and the launch, Wrapped and Headphones work below, with the
-mod updating itself from a stable channel instead of an alpha one. It is not published yet: the stable
-channel remains 3.1.6.1 until the IPA is attached to the release and a clean launch is confirmed on a device.
+The 3.5 line's first stable release, on Spotify 9.2.4. It carries everything from 3.5.8.7-alpha, the
+Downloads port and the launch, Wrapped and Headphones work below, with the mod updating itself from a stable
+channel instead of an alpha one. The candidate IPA is built; the release is published only after it is
+attached to the tag and a clean launch is confirmed on a device.
 
 ### Downloads on Spotify 9.2.4
 

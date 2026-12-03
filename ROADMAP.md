@@ -4,13 +4,13 @@ This roadmap outlines the planned development of PwEevee v4. It is organized int
 
 This is a phase plan, not a release schedule. There are no release dates or estimated completion windows. A phase being listed does not mean its work has started or is finished. Status changes only when the relevant work has been implemented, tested, and verified.
 
-The current stable release is **v3.1.6.1**. It remains available through [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases/tag/v3.1.6.1) while v4 is developed.
+The current stable release is the newest non-prerelease on [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases), available while v4 is developed.
 
 ## Where the project is now
 
-The repository builds the 3.5 line today: **3.5.8.7-alpha**, targeting Spotify 9.2.4. A **3.5.9** release
-candidate is built and verified locally; the stable channel stays on v3.1.6.1 until its IPA is uploaded and a
-clean launch is confirmed. What the 3.5 build has:
+The repository builds the 3.5 line today, targeting Spotify 9.2.4. A **3.5.9** release candidate is built and
+verified locally; its release details live in the README and the release notes rather than here. What the 3.5
+build has:
 
 - **One mod in charge.** EeveeSpotify ships inside the IPA and PwEevee's settings own the switches both mods
   share, greying out EeveeSpotify's copies. Chroma is no longer bundled or loaded; its icons remain as a group.

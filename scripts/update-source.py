@@ -157,11 +157,15 @@ def main():
         app["size"] = size
     else:
         # A rebuilt older asset still gets its new URL and size, but it must not become the source's top.
-        versions = app["versions"]
-        for item in versions:
+        found = False
+        for item in app["versions"]:
             if item.get("version") == version:
                 item.update(entry)
+                found = True
                 break
+        if not found:
+            raise SystemExit(f"{tag} is older than the source's newest {current!r} and has no entry to update")
+        versions = app["versions"]
     app["versions"] = versions
 
     identifier = "pweevee-" + channel + "-" + re.sub(r"[^0-9a-z]+", "-", version.lower()).strip("-")
