@@ -16,17 +16,24 @@ NSNotificationName const SGOtherModsChangedNotification = @"SGOtherModsChangedNo
 // EeveeSpotify.framework, so its Swift settings page, which every fork keeps under the module
 // EeveeSpotify, counts as well. It may load after the mod, so a NO is asked again once more images load.
 BOOL SGEeveeSpotifyInjected(void) {
-    if (objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController") != Nil) return YES;
+    static BOOL found;
+    static uint32_t looked;
     uint32_t images = _dyld_image_count();
-    for (uint32_t i = 0; i < images; i++) {
+    if (found) return YES;
+    // A NO is only good until another image loads: EeveeSpotify can register after our first request.
+    if (images == looked) return NO;
+    looked = images;
+    if (objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController") != Nil) found = YES;
+    for (uint32_t i = 0; i < images && !found; i++) {
         const char *name = _dyld_get_image_name(i);
         if (!name) continue;
         NSString *path = @(name);
         NSString *file = path.lastPathComponent;
         if ([file hasPrefix:@"EeveeSpotify"]
-            && ([file.pathExtension isEqualToString:@"dylib"] || [path containsString:@".framework/"])) return YES;
+            && ([file.pathExtension isEqualToString:@"dylib"] || [path containsString:@".framework/"])) found = YES;
     }
-    return NO;
+    if (found) SGLog(@"other mods: EeveeSpotify is injected");
+    return found;
 }
 
 BOOL SGEeveeEnvFlag(NSString *name) {
@@ -38,19 +45,27 @@ BOOL SGEeveeEnvFlag(NSString *name) {
 }
 
 BOOL SGEeveeSpotifyPresent(void) {
-    static BOOL present;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    // A NO from the first request is not final: EeveeSpotify can load after it, and deciding too
+    // early used to leave PwEevee buffering a bootstrap Eevee also buffered. Loaded code is asked
+    // again each time; the disk/defaults checks are done once, since an external copy's bundle is
+    // already on disk when its dylib is still waiting to register.
+    static BOOL present, checkedFiles;
+    if (present) return YES;
+    if (SGEeveeSpotifyInjected()) {
+        present = YES;
+    } else {
         NSArray *bundled = NSBundle.mainBundle.infoDictionary[@"PwEeveeBundledMods"];
-        present = SGEeveeSpotifyInjected()
-               || ([bundled isKindOfClass:NSArray.class] && [bundled containsObject:@"EeveeSpotify"])
-               || [store objectForKey:@"EeveeSpotify_LastBannerVersion"] != nil
+        if ([bundled isKindOfClass:NSArray.class] && [bundled containsObject:@"EeveeSpotify"]) present = YES;
+    }
+    if (!present && !checkedFiles) {
+        checkedFiles = YES;
+        NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+        present = [store objectForKey:@"EeveeSpotify_LastBannerVersion"] != nil
                || [NSFileManager.defaultManager fileExistsAtPath:@"/Library/Application Support/EeveeSpotify.bundle"]
                || [NSFileManager.defaultManager fileExistsAtPath:@"/var/jb/Library/Application Support/EeveeSpotify.bundle"];
-        if (present) SGLog(@"other mods: EeveeSpotify is in the app");
-    });
-    return present || SGEeveeSpotifyInjected();
+    }
+    if (present) SGLog(@"other mods: EeveeSpotify is in the app");
+    return present;
 }
 
 #pragma mark - EeveeSpotify

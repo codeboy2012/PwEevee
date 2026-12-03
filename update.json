@@ -74,6 +74,8 @@
       "id": "2026-11-29-alpha-launch-fix",
       "title": "3.5.8-alpha launch fix",
       "message": "If PwEevee stopped on the splash screen, install the current alpha from GitHub Releases. 3.5.7-alpha and the first 3.5.8-alpha build are superseded.",
+      "channel": "alpha",
+      "appliesBefore": "3.5.8.7-alpha",
       "buttons": [
         {
           "title": "Download current alpha",

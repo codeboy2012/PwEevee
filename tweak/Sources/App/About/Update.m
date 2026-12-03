@@ -11,6 +11,7 @@ NSString *const SGReleasesURL = @"https://github.com/codeboy2012/PwEevee/release
 
 static NSString *const kFeedURL = @"https://raw.githubusercontent.com/codeboy2012/PwEevee/main/update.json";
 static NSString *const kFeed = @"spotifyglass.update.feed";
+static NSString *const kFeedBuild = @"spotifyglass.update.feedBuild";
 static NSString *const kFeedError = @"spotifyglass.update.feedError";
 static NSString *const kLastAlert = @"spotifyglass.update.lastAlert";
 
@@ -107,10 +108,29 @@ static NSString *channelVersionKey(void) {
     }
 }
 
+// An alert can name the channel it belongs to and the first build that already contains its fix.
+// Without this, a launch-fix alert kept telling people on the fixed build to update. The fallback
+// keeps that one already-published alert quiet until the feed on main is rebuilt with the field.
+static BOOL alertApplies(NSDictionary *alert) {
+    NSString *before = stringOr(alert[@"appliesBefore"], nil);
+    if (!before.length && [stringOr(alert[@"id"], nil) isEqualToString:@"2026-11-29-alpha-launch-fix"])
+        before = @"3.5.8.7-alpha";
+    if (before.length && !isNewer(before, @(SG_VERSION))) return NO;
+    NSString *channel = stringOr(alert[@"channel"], nil).lowercaseString;
+    if (channel.length) {
+        NSString *selected = @[ @"stable", @"nightly", @"alpha" ][selectedChannelIndex()];
+        if (![channel isEqualToString:selected]) return NO;
+    }
+    return YES;
+}
+
 #pragma mark - the feed
 
 static NSDictionary *feed(void) {
-    NSDictionary *stored = [NSUserDefaults.standardUserDefaults dictionaryForKey:kFeed];
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    // A feed fetched by an older build can carry an alert for a fix this build already has.
+    if (![[store stringForKey:kFeedBuild] isEqualToString:@(SG_VERSION)]) return nil;
+    NSDictionary *stored = [store dictionaryForKey:kFeed];
     return stored.count ? stored : nil;
 }
 
@@ -137,6 +157,10 @@ static NSDictionary *feedFrom(NSData *data) {
             NSMutableDictionary *alert = [@{@"id": identifier, @"title": title, @"message": message} mutableCopy];
             NSArray<NSDictionary *> *buttons = buttonsFrom(item[@"buttons"], 4);
             if (buttons.count) alert[@"buttons"] = buttons;
+            NSString *before = clipped(item[@"appliesBefore"], 40);
+            if (before.length) alert[@"appliesBefore"] = before;
+            NSString *channel = clipped(item[@"channel"], 10).lowercaseString;
+            if (channel.length) alert[@"channel"] = channel;
             [alerts addObject:alert];
         }
     }
@@ -221,8 +245,14 @@ void SGShowRelease(SGUpdateRelease *release) {
 static void showPendingAlert(void) {
     if (!SGFlag(SGUpdateAlertsKey, YES)) return;
     NSArray *alerts = feed()[@"alerts"];
-    NSDictionary *alert = [alerts isKindOfClass:NSArray.class] ? alerts.firstObject : nil;
-    if (![alert isKindOfClass:NSDictionary.class]) return;
+    NSDictionary *alert = nil;
+    if ([alerts isKindOfClass:NSArray.class]) {
+        for (id item in alerts) {
+            if (![item isKindOfClass:NSDictionary.class]) continue;
+            if (alertApplies(item)) { alert = item; break; }
+        }
+    }
+    if (!alert) return;
 
     NSString *identifier = stringOr(alert[@"id"], nil);
     if (!identifier.length) return;
@@ -286,6 +316,7 @@ void SGCheckForUpdate(void) {
                 SGLog(@"update feed failed: %@", message);
             } else {
                 [store setObject:parsed forKey:kFeed];
+                [store setObject:@(SG_VERSION) forKey:kFeedBuild];
                 [store removeObjectForKey:kFeedError];
                 SGLog(@"update feed: stable %@, nightly %@, alpha %@",
                       parsed[@"stable"] ?: @"none", parsed[@"nightly"] ?: @"none", parsed[@"alpha"] ?: @"none");

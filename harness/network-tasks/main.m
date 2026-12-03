@@ -11,6 +11,12 @@ NSData *SGPatchBootstrap(NSData *body) { return [@"bootstrap" dataUsingEncoding:
 NSData *SGPatchCustomize(NSData *body) { return [@"premium" dataUsingEncoding:NSUTF8StringEncoding]; }
 NSData *SGStripFeed(NSData *body) { return [@"feed" dataUsingEncoding:NSUTF8StringEncoding]; }
 
+// The ownership test drives these as if EeveeSpotify's image loaded after the first request.
+static BOOL sgEeveeLoaded, sgEeveeBundled;
+BOOL SGEeveeSpotifyInjected(void) { return sgEeveeLoaded; }
+BOOL SGEeveeSpotifyPresent(void) { return sgEeveeLoaded || sgEeveeBundled; }
+BOOL SGEeveeEnvFlag(NSString *name) { return NO; }
+
 @interface SGRequestTask : NSURLSessionTask
 @property(nonatomic) NSURLRequest *current;
 @property(nonatomic) NSURLRequest *original;
@@ -120,7 +126,20 @@ int main(void) {
         require([delegate.received isEqual:json(@"premium")], @"Buffered config still reaches the Premium transform");
         NSHTTPURLResponse *notModified = [[NSHTTPURLResponse alloc] initWithURL:customize.current.URL statusCode:304 HTTPVersion:nil headerFields:nil];
         require(replayFor(customize, notModified).statusCode == 200, @"Cached Premium config still replays for 304");
-        puts("PASS: unsupported and aggregate task passthrough; media resume; login/refetch rules; ad blocking; config rewrite and 304 replay");
+
+        // EeveeSpotify is loaded after the first request: the first NO must not be frozen. Once the
+        // bundled copy exists it owns the response path before dyld has registered its image, so
+        // PwEevee never buffers a bootstrap that Eevee will consume too.
+        require(!eeveeOwnsResponses(), @"No EeveeSpotify present means PwEevee owns the response path");
+        sgEeveeBundled = YES;
+        [NSUserDefaults.standardUserDefaults setObject:@2 forKey:@"patchType"];
+        require(eeveeOwnsResponses(), @"A bundled EeveeSpotify owns the path before its image loads");
+        sgEeveeLoaded = YES;
+        require(eeveeOwnsResponses(), @"EeveeSpotify ownership survives the image registering later");
+        SGRequestTask *ownedCustomize = requestTask(@"https://spclient.wg.spotify.com/v1/customize");
+        require(!holds(ownedCustomize, [@"body" dataUsingEncoding:NSUTF8StringEncoding]),
+                @"An Eevee-owned response is not buffered by PwEevee");
+        puts("PASS: unsupported and aggregate task passthrough; media resume; login/refetch rules; ad blocking; config rewrite and 304 replay; Eevee ownership race");
     }
     return 0;
 }

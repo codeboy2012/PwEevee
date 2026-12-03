@@ -96,10 +96,13 @@ static BOOL isRefetch(NSString *path) {
 // own the whole response path. Eevee does while its request patching is on; PwEevee's in-process ad
 // work stays. The answer is fixed at launch: Eevee's own settings want a restart.
 static BOOL eeveeOwnsResponses(void) {
+    // Never cache the answer before EeveeSpotify is visibly in the app. The build can load its dylib
+    // after the first request, and a dispatch_once that saw NO used to freeze PwEevee onto the same
+    // bootstrap Eevee later buffers: the first launch then completed without a body and was killed.
+    if (SGEeveeEnvFlag(@"EEVEE_DISABLE_ALL") || !SGEeveeSpotifyPresent()) return NO;
     static BOOL owns;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        if (SGEeveeEnvFlag(@"EEVEE_DISABLE_ALL") || !SGEeveeSpotifyInjected()) return;
         // EeveePatchType: 0 notSet, 1 disabled, 2 requests. A missing key means requests.
         NSNumber *type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
         owns = type == nil || type.integerValue == 2;

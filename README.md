@@ -50,9 +50,11 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 > without it; the process then disappears about a minute later, consistent with a watchdog kill. The
 > `eeveeHasPatchedBootstrap` write could not prevent that and is gone. PwEevee now fixes one owner at launch:
 > while Eevee's request patching is on it leaves the whole Spotify response path (bootstrap, customize, feeds,
-> ad and logout probes) to Eevee, and keeps its own in-process ad filtering. The normal 9.1.90 and 9.2.4
-> rebuilds carry this with EeveeSpotify 7.5.1; a 9.1.90 control keeps the release's 7.5.0. Neither has been
-> run on a device, so issue #9 stays open until a clean launch is confirmed. 3.5.7-alpha is superseded.
+> ad and logout probes) to Eevee, and keeps its own in-process ad filtering. The bundled copy is recognized
+> before its dylib registers, and a first-request NO is no longer cached, so the two hooks cannot both take
+> the first bootstrap. The normal 9.1.90 and 9.2.4 rebuilds carry this with EeveeSpotify 7.5.1; a 9.1.90
+> control keeps the release's 7.5.0. Neither has been run on a device, so issue #9 stays open until a clean
+> launch is confirmed. 3.5.7-alpha is superseded.
 > `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is not in a 9.2.4 build yet: its engine is verified only for 9.1.90, so the pipeline skips it. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on

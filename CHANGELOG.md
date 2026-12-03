@@ -42,6 +42,12 @@ disappears about a minute later, consistent with a watchdog kill.
   owns (bootstrap, customize, feeds, ads and logout probes) while Eevee's request patching is on. PwEevee keeps
   its in-process ad filtering, and still handles the response path when Eevee's patching is disabled or
   `EEVEE_DISABLE_ALL` is set.
+* The owner is now known from the build's bundled EeveeSpotify as well as from its loaded dylib, and a NO is
+  never cached before the image registers. The first request could previously freeze a NO, leaving PwEevee
+  buffering the same bootstrap Eevee had already taken; the dylib check is now retried whenever another image
+  loads.
+* The shipped launch-fix alert is only shown to alpha builds older than 3.5.8.7, and the feed cache is tied to
+  the running build, so a build that already has the fix no longer tells its owner to update to it.
 * `eeveeHasPatchedBootstrap` is no longer written; even before this change it did not gate Eevee's hook.
 * The 9.1.90 and 9.2.4 IPAs were rebuilt with the change and EeveeSpotify 7.5.1; a separate 9.1.90 control
   keeps the release's 7.5.0. None has been run on a device, so issue #9 stays open until a clean launch is
