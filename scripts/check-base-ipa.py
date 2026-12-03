@@ -29,17 +29,16 @@ FOREIGN_NAMES = {
     "spotifyglass.dylib": "a previous mod build's tweak dylib",
     "SpotifyGlassAppGroups.dylib": "a previous mod build's App Group shim",
     "SpotifyAudioProbe.dylib": "a previous mod build's audio probe",
-}
-
-# A Safari link opener that is not this build's own: whatever other mod put its copy of the same extension there.
-OWN_OPENER = "PlugIns/PwEeveeOpenSpotify.appex"
-OPENER = re.compile(r"PlugIns/[A-Za-z0-9_.-]+OpenSpotify\.appex")
-
-# Injected by cyan (the injector) into anything it has built before; harmless, but not stock.
-RESIGNING_NAMES = {
-    "CydiaSubstrate.framework": "cyan's substrate",
+    "PwEeveeTurkish.dylib": "a previous mod build's Turkish translation",
+    "EeveeSpotify.dylib": "a previous mod build's EeveeSpotify dylib",
+    "EeveeSpotify.bundle": "a previous mod build's EeveeSpotify resources",
+    "EeveeSwiftProtobuf.framework": "a previous mod build's EeveeSpotify framework",
     "Orion.framework": "cyan's Orion hooking framework",
+    "CydiaSubstrate.framework": "cyan's substrate",
 }
+
+# Any Safari link opener is a previous build's extension; the stock app has none.
+OPENER = re.compile(r"PlugIns/[A-Za-z0-9_.-]+OpenSpotify\.appex")
 
 
 def _scan_load_commands(data, base, header_size, ncmds):
@@ -135,15 +134,9 @@ def main(argv):
             if hits:
                 problems.append(f"{label}: {len(hits)} entries, e.g. {hits[0]}")
 
-        openers = sorted({m.group(0) for m in map(OPENER.search, names)
-                          if m and OWN_OPENER not in m.group(0)})
+        openers = sorted({m.group(0) for m in map(OPENER.search, names) if m})
         if openers:
-            problems.append(f"another mod's Safari link extension: {len(openers)} bundle(s)")
-
-        for marker, label in RESIGNING_NAMES.items():
-            hits = [n for n in names if marker in n]
-            if hits:
-                notes.append(f"{label} is present ({len(hits)} entries): this IPA has been through a build before")
+            problems.append(f"a previous build's Safari link extension: {len(openers)} bundle(s)")
 
         services = info.get("NSBonjourServices") or []
         foreign_services = [s for s in services
