@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "extension/Downloads/tools"))
 import verify_downloads as verifier
 from patch_key_request_mode import key_header
-from patch_native_restrictions import PROFILE_190, PROFILE_924, guard_header, native_profile_header
+from patch_native_restrictions import PROFILE_190, PROFILE_924, guard_header, native_profile_header, profile_fingerprint
 
 
 def executable(load=True):
@@ -34,7 +34,7 @@ class VerificationTests(unittest.TestCase):
             if companion:
                 archive.writestr("Payload/Spotify.app/Frameworks/SpotifyAudioProbe.dylib",
                                  b"\xcf\xfa\xed\xfe" + (b"SAPPwEeveeBridge\0" if bridge else b"other library")
-                                 + PROFILE_190.uuid)
+                                 + PROFILE_190.uuid + profile_fingerprint(PROFILE_190).encode())
         return path
 
     def test_load_command_paths_and_invalid_offsets(self):

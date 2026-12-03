@@ -230,17 +230,20 @@ static BOOL nativeState(id wrapper,void **manager,uintptr_t *image,NSMutableDict
     out[@"key_mode_runtime_selectable"]=@(modeKind==2);
     out[@"configured_key_request_mode"]=@(modeKind==2?configuredKeyMode():modeKind);
     out[@"offline_key_request_mode"]=out[@"configured_key_request_mode"];
-    // Widened to also cover +0x2b0/+0x2b4: the live reservation counters the slot-reserving
-    // function (analysis/queue_track_limit.txt @0x10533b28c) compares against these same
-    // limits before it returns TOO_MANY_TRACKS(19). Cross-checked against analysis/queue_restriction_refs.txt.
+    // The manager fields are read from SAPNativeStateBase. The quota fields at
+    // +8..+0x28 are the ones the native setter itself proves. The two live
+    // counters at +0/+4 are display-only: on a build where their meaning is not
+    // proven yet, an odd value must not stop Downloads from preparing.
     uint8_t data[0x30];
     if(!readMemory(pointer+SAPNativeStateBase,data,sizeof(data)))return NO;
-    int32_t currentTracks,currentEpisodes,tracks,episodes;int64_t duration,episodeDuration,abpDuration;
+    int32_t currentTracks=0,currentEpisodes=0,tracks,episodes;int64_t duration,episodeDuration,abpDuration;
     memcpy(&currentTracks,data,4);memcpy(&currentEpisodes,data+4,4);memcpy(&tracks,data+8,4);
     memcpy(&duration,data+0x10,8);memcpy(&episodes,data+0x18,4);
     memcpy(&episodeDuration,data+0x20,8);memcpy(&abpDuration,data+0x28,8);
-    if(currentTracks<0||currentEpisodes<0||tracks<0||episodes<0||duration<0||duration>INT32_MAX||episodeDuration<0||episodeDuration>INT32_MAX||abpDuration<0||abpDuration>INT32_MAX)return NO;
-    out[@"current_tracks"]=@(currentTracks);out[@"current_episodes"]=@(currentEpisodes);
+    if(tracks<0||episodes<0||duration<0||duration>INT32_MAX||episodeDuration<0||episodeDuration>INT32_MAX||abpDuration<0||abpDuration>INT32_MAX)return NO;
+    if(currentTracks>=0&&currentEpisodes>=0) {
+        out[@"current_tracks"]=@(currentTracks);out[@"current_episodes"]=@(currentEpisodes);
+    }
     out[@"music_limit"]=@(tracks);out[@"music_duration_seconds"]=@(duration);
     out[@"episode_limit"]=@(episodes);out[@"episode_duration_seconds"]=@(episodeDuration);out[@"abp_duration_seconds"]=@(abpDuration);
     out[@"supported_build"]=@YES;*manager=(void *)pointer;
@@ -504,6 +507,7 @@ void SAPSampleNativeOffline(void) {
 NSDictionary *SAPNativeOfflineReport(void) {
     os_unfair_lock_lock(&stateLock);NSDictionary *state=snapshot;os_unfair_lock_unlock(&stateLock);
     NSMutableDictionary *out=[state mutableCopy]?:[NSMutableDictionary dictionary];
+    out[@"profile_fingerprint"]=@SAPDownloadsProfileFingerprint;
     out[@"hook_installed"]=@(hookInstalled);out[@"wrapper_available"]=@(nativeWrapper!=nil);
     out[@"queue_hook_installed"]=@(queueHookInstalled);out[@"entity_hook_installed"]=@(entityHookInstalled);
     out[@"icon_hook_installed"]=@(iconHookInstalled);

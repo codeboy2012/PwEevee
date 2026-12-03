@@ -133,12 +133,22 @@ static void observe(unsigned kind,const uint64_t *frame,uintptr_t image) {
 __attribute__((visibility("default"))) void SAPTraceNativeBoundary(unsigned kind,const uint64_t *registers) {
     // The result/key pointer is never dereferenced. The static trampoline saves
     // all volatile arguments, vectors and FP/condition state around this call.
+#if !SAPNativeTraceAvailable
+    (void)kind;(void)registers;return;
+#endif
     if(!SAPTraceIsActive())return;
     Dl_info location={0};if(!dladdr(__builtin_return_address(0),&location)||!supported((uintptr_t)location.dli_fbase))return;
     @autoreleasepool {@try {observe(kind,registers,(uintptr_t)location.dli_fbase);}
         @catch(NSException *exception){SAP_TRACE("native_key","observer_failed",0,@{@"exception":exception.name?:@"unknown",@"native_flow_modified":@NO});}}
 }
 NSDictionary *SAPNativeKeyTraceReport(void) {
+#if !SAPNativeTraceAvailable
+    // The observation boundaries are generated only for 9.1.90. Do not probe
+    // their old addresses in a 9.2.4 image and report a misleading result.
+    return @{@"request_boundary_installed":@NO,@"success_boundary_installed":@NO,
+        @"failure_boundary_installed":@NO,@"diagnostics_available":@NO,
+        @"reason":@"native key observation is not installed for this Spotify profile"};
+#endif
     uintptr_t image=spotifyImage();
     void *helper=dlsym(RTLD_DEFAULT,"SAPTraceNativeBoundary");Dl_info binding={0};
     BOOL helperLocated=helper&&dladdr(helper,&binding);

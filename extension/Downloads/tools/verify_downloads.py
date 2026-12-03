@@ -7,7 +7,7 @@ import sys
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
-from patch_native_restrictions import branch, layout, profile_for, trampoline
+from patch_native_restrictions import branch, layout, profile_fingerprint, profile_for, trampoline
 from patch_native_trace import POINTS, trampoline as trace_trampoline
 
 COMPANION = "SpotifyAudioProbe.dylib"
@@ -88,6 +88,8 @@ def verify(path):
             raise ValueError("Downloads companion is not the PwEevee bridge library")
         if profile.uuid not in companion:
             raise ValueError("Downloads companion was not built for this Spotify executable")
+        if profile_fingerprint(profile).encode() not in companion:
+            raise ValueError("Downloads companion uses stale native constants for this Spotify executable")
         return {"artifact": Path(path).name, "spotify_version": profile.version, "spotify_uuid": profile.uuid.hex(),
                 "companion": companions[0], "load_path": loads[0],
                 "offline_restrictions": "verified", "key_mode_zero": "verified",

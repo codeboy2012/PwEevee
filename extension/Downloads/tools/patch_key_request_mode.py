@@ -133,6 +133,11 @@ def patch(data, runtime_selectable=True, profile=None):
         call_at = _offset(segments, profile.key_call_site, 4)
         if not applied and data[call_at:call_at + 4] != expected_call:
             raise ValueError('Key requester call is not the verified mode-1 instruction')
+        setup = profile.key_call_site - profile.key_window
+        tail = profile.key_original[setup + 4:]
+        tail_at = _offset(segments, profile.key_call_site + 4, len(tail))
+        if data[tail_at:tail_at + len(tail)] != tail:
+            raise ValueError('Key requester call tail differs')
         if profile is PROFILE_190:
             # Keep the original provider and dlsym checks for the older build:
             # the shorter 9.2.4 profile must not weaken its verification.
