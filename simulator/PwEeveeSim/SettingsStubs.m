@@ -23,6 +23,7 @@
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Lyrics/Sing.h"
+#import "Shared/StatsFM/StatsFMPage.h"
 
 static UIViewController *notInHarness(NSString *title) {
     return [[SGModPage alloc] initWithTitle:title
@@ -61,6 +62,13 @@ UIViewController *SGVibrationsSettingsPage(void) { return notInHarness(@"Vibrati
 // The rows' second lines, as the phone words them when nothing is running.
 NSString *SGAutoMixStatus(void) { return @"Off"; }
 NSString *SGDownloadsRowSummary(void) { return @"Off"; }
+NSString *const SGKeyLanguage = @"simulator.language";
+NSString *SGLocalized(NSString *english) { return english; }
+NSArray<NSString *> *SGLanguageChoices(void) { return @[@"System", @"English", @"Japanese", @"Turkish"]; }
+void SGShowRelease(SGUpdateRelease *release) {}
+UIViewController *SGStatsFMSettingsPage(void) { return notInHarness(@"stats.fm"); }
+NSNotificationName const SGStatsFMAccountDidChangeNotification = @"simulator.statsFmAccount";
+NSString *SGStatsFMUsername(void) { return nil; }
 NSString *SGLiveActivitySummary(void) { return @"Off"; }
 NSString *SGRKaraokeSummary(void) { return @"Off"; }
 NSString *SGUpdateVersion(void) { return nil; }
