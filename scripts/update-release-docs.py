@@ -80,10 +80,10 @@ LANDING_SPEC_BASE = re.compile(r"(<dt>Spotify base</dt><dd><code>)([^<]+)(</code
 LANDING_ALPHA_BASE = re.compile(
     r'<article class="channel channel--alpha">.*?on Spotify ([\d]+(?:\.[\d]+)*)', re.S)
 LANDING_CARD = re.compile(
-    r"<p>(" + TAG + r") is the newest build, published (" + DATE + r");"
+    r"<p>(" + TAG + r") is the newest (?:alpha )?build, published (" + DATE + r");"
 )
 LANDING_TAIL = re.compile(
-    r"<p>(" + TAG + r") is the newest build, published (" + DATE + r"); (.*?)</p>", re.S
+    r"<p>(" + TAG + r") is the newest (?:alpha )?build, published (" + DATE + r"); (.*?)</p>", re.S
 )
 LANDING_BASE = re.compile(r'<p class="eyebrow">[^<]+? &middot; Spotify ([^<]+)</p>')
 LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
