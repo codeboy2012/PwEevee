@@ -7,6 +7,7 @@
 // answered as if they succeeded, and past the first thirty seconds the re-fetches that could bring
 // the real state back are canceled before they leave. Feeds go through Feeds.m. Everything here is
 // EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1 either.
+#import <stdlib.h>
 #import "Core/SGCore.h"
 #import "Core/SGURLSession.h"
 #import "Shared/Compatibility/Mods.h"
@@ -90,23 +91,30 @@ static BOOL isRefetch(NSString *path) {
 
 // EeveeSpotify 7.5.x installs its own hooks on the same delegates and rewrites the same bootstrap,
 // customize and feed responses. When both mods buffer one task, Eevee's hook consumes the body
-// PwEevee replays and Spotify receives a completion without it, then waits at the splash until the
-// watchdog kills it. One mod has to own those responses: Eevee does while its request patching is on,
-// and PwEevee still answers the ad and logout probes that are its own.
+// PwEevee replays; Spotify is then told the task completed without receiving it. One mod has to own
+// those responses. Eevee does while its request patching is on, and PwEevee still answers the ad and
+// logout probes that are its own. The answer is fixed at launch: Eevee's own settings want a restart.
 static BOOL eeveeOwnsPatches(void) {
-    if (!SGEeveeSpotifyPresent()) return NO;
-    // EeveePatchType: 0 notSet, 1 disabled, 2 requests. A missing key means requests.
-    NSNumber *type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
-    return type == nil || type.integerValue == 2;
+    static BOOL owns;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        if (getenv("EEVEE_DISABLE_ALL") || !SGEeveeSpotifyInjected()) return;
+        // EeveePatchType: 0 notSet, 1 disabled, 2 requests. A missing key means requests.
+        NSNumber *type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
+        owns = type == nil || type.integerValue == 2;
+        if (owns) SGLog(@"premium: EeveeSpotify owns the shared response rewrites");
+    });
+    return owns;
 }
 
 static SGNet classify(NSURL *url) {
     NSString *path = url.path.lowercaseString ?: @"";
+    BOOL eevee = eeveeOwnsPatches();
     if (premium && isLogout(path)) return SGNetBlock;
     if (ads && isAd(url, path)) return SGNetBlock;
     if (premium && elapsed() > 30 && isRefetch(path)) return SGNetBlock;
-    if (premium && !eeveeOwnsPatches() && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
-    if (ads && !eeveeOwnsPatches() && isFeed(path)) return SGNetPatch;
+    if (premium && !eevee && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
+    if (ads && !eevee && isFeed(path)) return SGNetPatch;
     return SGNetPass;
 }
 

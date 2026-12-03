@@ -6,6 +6,7 @@
 // hands the lines over.
 #import "Core/SGCore.h"
 #import "Core/SGURLSession.h"
+#import "Shared/Compatibility/Mods.h"
 #import "Lyrics.h"
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/LocalFiles/LocalLyrics.h"
@@ -210,24 +211,6 @@ static BOOL imageLoaded(NSString *wanted) {
         if (image && [@(image).lastPathComponent caseInsensitiveCompare:wanted] == NSOrderedSame) return YES;
     }
     return NO;
-}
-
-// Only loaded code counts, never a file's name: an IPA can keep EeveeSpotify's icons
-// (EeveeSpotifyAnime@2x.png) after its dylib is gone. EeveeSpotify ships as EeveeSpotify.dylib, but an
-// IPA builder can rename it (EeveeSpotify-6.6.dylib) or wrap it as EeveeSpotify.framework, so its Swift
-// settings page, which every fork keeps under the module EeveeSpotify, counts as well. It may load after
-// the mod, so a NO is asked again, though only once more images have loaded, and a YES is kept.
-BOOL SGEeveeSpotifyInjected(void) {
-    static BOOL found;
-    static uint32_t looked;
-    uint32_t images = _dyld_image_count();
-    if (found || images == looked) return found;
-    looked = images;
-    if (imageLoaded(@"EeveeSpotify.dylib") || objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController")) {
-        found = YES;
-        SGLog(@"lyrics: EeveeSpotify is injected");
-    }
-    return found;
 }
 
 // Whether EeveeSpotify answers Spotify's lyrics, read from its own settings in the standard defaults.

@@ -1,3 +1,4 @@
+#import <mach-o/dyld.h>
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
@@ -9,17 +10,26 @@ NSNotificationName const SGOtherModsChangedNotification = @"SGOtherModsChangedNo
 
 #pragma mark - what is in the app
 
-// Swift classes carry their module's name, so EeveeSpotify's all start with "EeveeSpotify.".
-static BOOL hasClassPrefix(const char *prefix) {
-    unsigned int count = 0;
-    Class *classes = objc_copyClassList(&count);
-    BOOL found = NO;
-    size_t length = strlen(prefix);
-    for (unsigned int i = 0; i < count && !found; i++) {
-        const char *name = class_getName(classes[i]);
-        if (name && strncmp(name, prefix, length) == 0) found = YES;
+// Only loaded code counts, never a resource file's name: an IPA can keep EeveeSpotify's icons after its
+// dylib is gone. EeveeSpotify ships as EeveeSpotify.dylib, but an IPA builder can rename it or wrap it as
+// EeveeSpotify.framework, so its Swift settings page, which every fork keeps under the module
+// EeveeSpotify, counts as well. It may load after the mod, so a NO is asked again once more images load.
+BOOL SGEeveeSpotifyInjected(void) {
+    static BOOL found;
+    static uint32_t looked;
+    uint32_t images = _dyld_image_count();
+    if (found || images == looked) return found;
+    looked = images;
+    if (objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController") != Nil) found = YES;
+    for (uint32_t i = 0; i < images && !found; i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (!name) continue;
+        NSString *path = @(name);
+        NSString *file = path.lastPathComponent;
+        if ([file hasPrefix:@"EeveeSpotify"]
+            && ([file.pathExtension isEqualToString:@"dylib"] || [path containsString:@".framework/"])) found = YES;
     }
-    free(classes);
+    if (found) SGLog(@"other mods: EeveeSpotify is injected");
     return found;
 }
 
@@ -29,7 +39,7 @@ BOOL SGEeveeSpotifyPresent(void) {
     dispatch_once(&once, ^{
         NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
         NSArray *bundled = NSBundle.mainBundle.infoDictionary[@"PwEeveeBundledMods"];
-        present = hasClassPrefix("EeveeSpotify.")
+        present = SGEeveeSpotifyInjected()
                || ([bundled isKindOfClass:NSArray.class] && [bundled containsObject:@"EeveeSpotify"])
                || [store objectForKey:@"EeveeSpotify_LastBannerVersion"] != nil
                || [NSFileManager.defaultManager fileExistsAtPath:@"/Library/Application Support/EeveeSpotify.bundle"]

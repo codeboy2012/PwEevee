@@ -5,7 +5,11 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
-// Whether the mod is in this Spotify process: its classes, its defaults or its installed bundle.
+// Whether EeveeSpotify's code is loaded in this process. Asked again while no image is found, since an
+// IPA builder can load it after the mod.
+BOOL SGEeveeSpotifyInjected(void);
+
+// Whether the mod is in this Spotify process: its loaded code, its defaults or its installed bundle.
 BOOL SGEeveeSpotifyPresent(void);
 
 // Settings › Other mods: a page per mod.

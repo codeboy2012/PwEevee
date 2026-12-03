@@ -32,14 +32,15 @@ were built from, and the repository's own numbering starts at v1.0.0.
 
 ## Unreleased — launch fix, 3 December 2026
 
-The 3.5.8.7 alpha's splash-screen hang, traced from the reported `[EeveeSpotify] [HCUS] Patched bootstrap`
-log. The release carries EeveeSpotify 7.5.0, which hooks the same bootstrap, customize and feed responses as
-PwEevee. Both mods buffered one task: Eevee's hook consumed the body PwEevee replayed, Spotify received a
-completion without it, and the process was watchdog-killed on the splash about a minute later.
+The 3.5.8.7 alpha's splash-screen hang, investigated from the reported `[EeveeSpotify] [HCUS] Patched
+bootstrap` log. The release carries EeveeSpotify 7.5.0, which hooks the same bootstrap, customize and feed
+responses as PwEevee. Both mods buffer one task. The working diagnosis, from the two hooks' source, is that
+Eevee consumes the body PwEevee replays and Spotify is told the task completed without it; the process then
+disappears about a minute later, consistent with a watchdog kill.
 
-* PwEevee's response hooks now stand down from the rewrites EeveeSpotify already owns while Eevee's request
-  patching is on. Its ad and logout blocking stay on, and PwEevee still patches those responses when Eevee's
-  patching is disabled.
+* PwEevee's response hooks now fix one owner at launch and stand down from the rewrites EeveeSpotify owns
+  while Eevee's request patching is on. Its ad and logout blocking stay on, and PwEevee still patches those
+  responses when Eevee's patching is disabled or `EEVEE_DISABLE_ALL` is set.
 * `eeveeHasPatchedBootstrap` is no longer written; even before this change it did not gate Eevee's hook.
 * Both the 9.1.90 and 9.2.4 IPAs were rebuilt with the change. Neither has been run on a device, so issue #9
   stays open until a clean launch is confirmed.

@@ -45,12 +45,13 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 > [v3.5.8.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha) on 30 November 2026.**
 >
 > **Launch fix, 3 December 2026:** the 3.5.8.7 release carries EeveeSpotify 7.5.0, whose response hook and
-> PwEevee's own both buffered the same bootstrap reply. Eevee consumed the body PwEevee replayed, so Spotify
-> received a completion without it and stayed on the splash until the watchdog killed it. The
-> `eeveeHasPatchedBootstrap` write could not prevent that and is gone; PwEevee now leaves bootstrap, customize
-> and feed rewrites to Eevee while Eevee's request patching is on, and still answers its own ad and logout
-> probes. The rebuilt 9.1.90 and 9.2.4 IPAs carry this, but neither has been run on a device, so issue #9
-> stays open until a clean launch is confirmed. 3.5.7-alpha is superseded.
+> PwEevee's own both buffer the same bootstrap reply. The working diagnosis, from the reported log and the
+> two hooks' source, is that Eevee consumes the body PwEevee replays and Spotify is told the task completed
+> without it; the process then disappears about a minute later, consistent with a watchdog kill. The
+> `eeveeHasPatchedBootstrap` write could not prevent that and is gone. PwEevee now fixes one owner at launch:
+> while Eevee's request patching is on it leaves bootstrap, customize and feed rewrites to Eevee, and still
+> answers its own ad and logout probes. The rebuilt 9.1.90 and 9.2.4 IPAs carry this, but neither has been run
+> on a device, so issue #9 stays open until a clean launch is confirmed. 3.5.7-alpha is superseded.
 > `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is not in a 9.2.4 build yet: its engine is verified only for 9.1.90, so the pipeline skips it. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
