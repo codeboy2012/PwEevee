@@ -55,7 +55,11 @@ jobs:
         run: python3 scripts/update-release-docs.py --check
 
   update:
-    if: github.repository == 'codeboy2012/PwEevee' && github.event_name != 'push'
+    # An RC is a downloadable prerelease, not a channel release: keep its tag from overwriting the stable or
+    # alpha source and feed. The final v3.5.9 tag runs this job normally.
+    if: >-
+      github.repository == 'codeboy2012/PwEevee' && github.event_name != 'push' &&
+      !contains(github.event.release.tag_name || inputs.tag || '', '-rc')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
