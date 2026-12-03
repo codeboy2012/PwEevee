@@ -13,7 +13,7 @@ longer matches, or if they disagree with each other or with the newest release. 
 looks like from here, and it is the difference between a green run that means something and one that only means the
 script finished. Beside the three docs above it checks:
 
-  update.json          the tree's alpha version, plus the stable and nightly versions and the alerts feed
+  update.json          the tree's build version, plus the stable, nightly and alpha versions and the alerts feed
   source.json          one of the three channel sources (source.json stable, source-alpha.json, source-nightly.json):
                        each one's newest entry — version, date and the tag inside downloadURL — plus the app-level
                        fields that mirror it, the newest-first order AltStore reads to pick a latest release, and
@@ -166,13 +166,18 @@ def source_problems(head_version, row_tag, head_date):
         return ["update.json is missing"]
     except ValueError as error:
         return [f"update.json cannot be read: {error!r}"]
-    tree = feed.get("alpha") if isinstance(feed, dict) else None
+    tree = feed.get("version", feed.get("alpha")) if isinstance(feed, dict) else None
     if not isinstance(tree, str) or not tree.strip():
-        return ["update.json has no alpha version"]
+        return ["update.json has no build version"]
     tree = tree.strip()
-    # The CHANGELOG's newest heading is the alpha the feed should name; a stable head leaves alpha alone.
-    if head_version and channel_of(head_version) == "alpha" and tree != head_version:
-        problems.append(f"update.json's alpha version is {tree!r} but the newest CHANGELOG heading says "
+    alpha_version = feed.get("alpha") if isinstance(feed, dict) else None
+    if not isinstance(alpha_version, str) or not alpha_version.strip():
+        return ["update.json has no alpha version"]
+    alpha_version = alpha_version.strip()
+    # The newest CHANGELOG heading is the version this tree builds; the alpha channel can stay behind it
+    # when a stable release has been prepared from the same tree.
+    if head_version and tree != head_version:
+        problems.append(f"update.json's build version is {tree!r} but the newest CHANGELOG heading says "
                         f"{head_version!r} — one of them moved and the other did not")
 
     try:
@@ -201,9 +206,9 @@ def source_problems(head_version, row_tag, head_date):
     # Each channel has a source of its own, so the alpha source is the one update.json's alpha names — a
     # stable or nightly release published after it does not make the alpha version stale.
     alpha = channels.get("ALPHA")
-    if alpha and alpha.get("version") != tree:
+    if alpha and alpha.get("version") != alpha_version:
         problems.append(f"the alpha source's newest version is {alpha.get('version')!r}, update.json's "
-                        f"alpha is {tree!r}")
+                        f"alpha is {alpha_version!r}")
 
     # update.json is the feed the app reads, so its stable and nightly versions have to be the ones published.
     for name in ("stable", "nightly"):
@@ -233,7 +238,7 @@ def source_problems(head_version, row_tag, head_date):
         problems.append("update.json has no releases object")
     else:
         for name in ("stable", "nightly", "alpha"):
-            want = tree if name == "alpha" else feed.get(name)
+            want = feed.get(name)
             entry = releases.get(name)
             if not isinstance(entry, dict):
                 problems.append(f"update.json has no {name} release entry")
@@ -274,7 +279,7 @@ def source_problems(head_version, row_tag, head_date):
                             "read a stale one as latest")
 
     cards = channel_cards()
-    wanted = {"ALPHA": tree}
+    wanted = {"ALPHA": alpha_version}
     for label, entry in channels.items():
         wanted.setdefault(label, entry.get("version"))
     for channel, (card_version, card_tag) in cards.items():

@@ -20,6 +20,10 @@ on:
         default: release
         type: choice
         options: [release, build]
+      version:
+        description: "Version this build reports, e.g. 3.5.9; empty uses update.json's version"
+        required: false
+        type: string
       upload_method:
         description: "Where to put the finished IPA"
         default: artifacts
@@ -98,9 +102,9 @@ jobs:
       - name: Build
         run: |
           if [ "${{ inputs.mode }}" = build ]; then
-            make build IPA=ipa/spotify.ipa
+            make build IPA=ipa/spotify.ipa VERSION="${{ inputs.version }}"
           else
-            make release IPA=ipa/spotify.ipa
+            make release IPA=ipa/spotify.ipa VERSION="${{ inputs.version }}"
           fi
 
       - name: What came out

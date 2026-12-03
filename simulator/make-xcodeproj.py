@@ -8,6 +8,7 @@ regenerated rather than edited by hand, so the file references, build files and 
 """
 import hashlib
 import json
+import os
 import pathlib
 import sys
 
@@ -49,12 +50,15 @@ if missing:
     sys.exit("missing tweak source(s): " + ", ".join(missing))
 
 update = ROOT.parent / "update.json"
-version = "0.0.0"
-if update.exists():
-    try:
-        version = json.loads(update.read_text(encoding="utf-8"))["alpha"]
-    except (ValueError, KeyError):
-        pass
+version = os.environ.get("VERSION", "").strip()
+if not version:
+    version = "0.0.0"
+    if update.exists():
+        try:
+            feed = json.loads(update.read_text(encoding="utf-8"))
+            version = feed.get("version") or feed["alpha"]
+        except (ValueError, KeyError):
+            pass
 
 # The tweak is built with -DSG_VERSION="...", and Xcode strips the quotes out of a preprocessor definition, so the
 # version reaches the sources through a prefix header instead: same macro, still a string literal.

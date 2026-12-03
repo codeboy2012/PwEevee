@@ -11,6 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
+| 3.5.9 | `v3.5.9` | 8 December 2026 | The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones reliability work |
 | 3.5.8.7-alpha | `v3.5.8.7-alpha` | 30 November 2026 | The in-app update feed: channels, release notes with install buttons, and team alerts |
 | 3.5.8-alpha | `v3.5.8-alpha` | 29 November 2026 | Japanese and Turkish for the mod's own screens, a package with none of another build's pieces |
 | 3.5.7-alpha | `v3.5.7-alpha` | 28 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
@@ -30,7 +31,13 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
-## Unreleased — Downloads on Spotify 9.2.4, 3 December 2026
+## 3.5.9 — 8 December 2026
+
+The 3.5 line's first stable release, on Spotify 9.2.4. It carries everything from 3.5.8.7-alpha, the
+Downloads port and the launch, Wrapped and Headphones work below, with the mod updating itself from a stable
+channel instead of an alpha one.
+
+### Downloads on Spotify 9.2.4
 
 Downloads now builds for the tree's Spotify 9.2.4 target instead of being skipped there. The offline limit
 guard and the key-request mode fix have a second verified profile: the same guarded writes at 9.2.4's setter
@@ -38,7 +45,7 @@ and key call site, with the manager field offsets re-checked against that binary
 constants now follow the IPA being patched. Spotify 9.1.90 keeps its existing profile and diagnostic
 boundaries.
 
-## Unreleased — Wrapped banner, 3 December 2026
+### Wrapped banner
 
 The redesigned Home gets a Wrapped card at the top, under the header. It says where Wrapped will remain and
 opens Spotify's own story when tapped.
@@ -49,7 +56,7 @@ opens Spotify's own story when tapped.
   removes the card for good. The choice is stored across launches.
 * Wrapped always remains in Settings → PwEevee → Extras, whether or not the banner was dismissed.
 
-## Unreleased — launch fix, 3 December 2026
+### Launch fix
 
 The 3.5.8.7 alpha's splash-screen hang, investigated from the reported `[EeveeSpotify] [HCUS] Patched
 bootstrap` log. The release carries EeveeSpotify 7.5.0, which hooks the same bootstrap, customize and feed
@@ -72,7 +79,7 @@ disappears about a minute later, consistent with a watchdog kill.
   keeps the release's 7.5.0. None has been run on a device, so issue #9 stays open until a clean launch is
   confirmed.
 
-## Unreleased — Headphones fix, 3 December 2026
+### Headphones fix
 
 The Audio effects › Headphones page could stop on a spinner when AutoEq did not answer, and a correction the
 engine refused could leave a tick with no pop-up saying why.

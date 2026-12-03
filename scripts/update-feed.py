@@ -152,9 +152,15 @@ def main():
 
     entry = release_entry(release)
     feed[channel] = version
+    # version is what a build of this tree reports; it follows the newest published release without
+    # moving backwards when an old tag is re-released.
+    current_build = feed.get("version")
+    if not isinstance(current_build, str) or version_key(version) >= version_key(current_build):
+        feed["version"] = version
     feed.setdefault("releases", {})[channel] = entry
     feed.setdefault("alerts", [])
-    ordered = {key: feed[key] for key in ("stable", "nightly", "alpha", "releases", "alerts") if key in feed}
+    ordered = {key: feed[key] for key in ("version", "stable", "nightly", "alpha", "releases", "alerts")
+               if key in feed}
     text = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
 
     if args.dry_run:

@@ -2,7 +2,7 @@
   "name": "PwEevee Alpha",
   "identifier": "com.codeboy2012.source.alpha",
   "subtitle": "PwEevee's prereleases",
-  "description": "PwEevee's prereleases, and only those. This is the alpha channel: its newest entry is 3.5.8.7-alpha, the current build — the in-app update feed on top of 3.5.8-alpha, with Chroma out of the package, 93 icons in five groups and Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "description": "PwEevee's prereleases, and only those. This is the alpha channel: its newest entry is 3.5.8.7-alpha, the last alpha before 3.5.9 stable — the in-app update feed on top of 3.5.8-alpha, with Chroma out of the package, 93 icons in five groups and Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
@@ -15,7 +15,7 @@
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
       "subtitle": "Prereleases only",
-      "localizedDescription": "The alpha builds, newest first: 3.5.8.7-alpha is the current one — PwEevee updating itself from update.json, with channels, release notes, install buttons and team alerts — then the 3.5.8 alpha with Japanese and Turkish for the mod's own screens, then the 3.5.7 alpha rebuilt without the leftover Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "localizedDescription": "The alpha builds, newest first: 3.5.8.7-alpha is the last one before 3.5.9 stable — PwEevee updating itself from update.json, with channels, release notes, install buttons and team alerts — then the 3.5.8 alpha with Japanese and Turkish for the mod's own screens, then the 3.5.7 alpha rebuilt without the leftover Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -43,7 +43,7 @@
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8.7-alpha/PwEevee-3.5.8.7-alpha.ipa",
           "size": 268331583,
           "minOSVersion": "16.1",
-          "localizedDescription": "ALPHA — the current build and what update.json says: PwEevee updating itself from update.json, with the update channels, a release sheet with Download and on-device install buttons, and team alerts, on top of the 3.5.8 alpha."
+          "localizedDescription": "ALPHA — the last alpha before 3.5.9 stable: PwEevee updating itself from update.json, with the update channels, a release sheet with Download and on-device install buttons, and team alerts, on top of the 3.5.8 alpha."
         },
         {
           "version": "3.5.8-alpha",
@@ -51,7 +51,7 @@
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
           "size": 268329648,
           "minOSVersion": "16.1",
-          "localizedDescription": "ALPHA — the current build and what update.json says: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. The package holds nothing of another build. Features can be missing and bugs are expected."
+          "localizedDescription": "ALPHA — the 3.5.8 alpha: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. The package holds nothing of another build. Features can be missing and bugs are expected."
         },
         {
           "version": "3.5.7-alpha",

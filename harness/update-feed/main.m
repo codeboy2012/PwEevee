@@ -15,12 +15,16 @@ int main(void) {
         require(SGVersionIsNewer(@"3.5.8.7-alpha", @"3.5.7-alpha"), @"A higher minor is newer");
         require(!SGVersionIsNewer(@"3.5.8.7-alpha", @"3.5.8.7-alpha"), @"Equal versions are not newer");
         require(!SGVersionIsNewer(@"3.5.8.7-alpha", @"3.5.8.7"), @"A prerelease is older than its release");
+        require(SGVersionIsNewer(@"3.5.9", @"3.5.8.7-alpha"), @"The stable 3.5.9 is newer than the last alpha");
+        require(!SGVersionIsNewer(@"3.5.9", @"3.5.9"), @"The stable build does not update itself");
+        require(SGVersionIsNewer(@"3.5.9", @"3.5.8.7"), @"A stable release is newer than its prerelease");
 
         NSDictionary *current = @{@"appliesBefore": @"3.5.8.7-alpha", @"channel": @"alpha"};
         require(SGUpdateAlertApplies(current, @"3.5.8-alpha", 2), @"The launch alert reaches older alphas");
         require(!SGUpdateAlertApplies(current, @"3.5.8.7-alpha", 2), @"The launch alert is absent on the fixed alpha");
         require(!SGUpdateAlertApplies(current, @"3.5.8.7", 2), @"The launch alert is absent on its release");
         require(!SGUpdateAlertApplies(current, @"3.5.8-alpha", 0), @"The launch alert stays off the stable channel");
+        require(!SGUpdateAlertApplies(current, @"3.5.9", 2), @"The launch alert stops at the stable build");
         require(SGUpdateAlertApplies(@{}, @"3.5.8.7-alpha", 2), @"An alert without constraints applies");
         puts("PASS: version ordering, tag stripping and alert version/channel gating");
     }

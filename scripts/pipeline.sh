@@ -91,11 +91,13 @@ APP_DIR="$(unzip -Z1 "$IN" | grep -oE '^Payload/[^/]+\.app/' | sort -u | head -1
 SPOTIFY_VERSION="$(unzip -p "$IN" "${APP_DIR}Info.plist" > "$ROOT/out/.info.plist" && plutil -extract CFBundleShortVersionString raw -o - "$ROOT/out/.info.plist")"
 rm -f "$ROOT/out/.info.plist"
 # The name carries the mod's version and the Spotify version it was built on: the first is what the
-# About page shows, and the second tells two builds of the same mod apart. update.json's alpha is read the
-# way tweak/Makefile reads it, so a build from a fork left behind by a release is named for the version it
-# really is.
-MOD_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["alpha"])' "$ROOT/update.json" 2>/dev/null || true)"
+# About page shows, and the second tells two builds of the same mod apart. VERSION overrides the tree's
+# build version for a release build; otherwise update.json's version is read the way tweak/Makefile reads
+# it, falling back to the alpha channel for a fork left behind by an older release. The version is exported
+# so the tweak is compiled with the same string the IPA is named for.
+MOD_VERSION="${VERSION:-$(python3 -c 'import json,sys; d = json.load(open(sys.argv[1])); print(d.get("version") or d["alpha"])' "$ROOT/update.json" 2>/dev/null || true)}"
 : "${MOD_VERSION:=0.0.0}"
+export VERSION="$MOD_VERSION"
 OUT="${OUT:-$ROOT/out/PwEevee-$MOD_VERSION-Spotify-$SPOTIFY_VERSION.ipa}"
 echo "==> PwEevee $MOD_VERSION on Spotify $SPOTIFY_VERSION -> $OUT"
 
@@ -135,6 +137,7 @@ fi
 TWEAK_HASH="$( { find "$ROOT/tweak/Sources" "$ROOT/tweak/Makefile" "$ROOT/update.json" -type f \
                   -exec stat -f '%N %m %z' {} \; | LC_ALL=C sort
                  cat "$ROOT/update.json" 2>/dev/null || true
+                 printf '\nversion %s\n' "$MOD_VERSION"
                } | shasum -a 256 | cut -d' ' -f1)"
 if [ -f "$ROOT/out/.tweak-hash" ] && [ -f "$ROOT/out/.tweak-deb" ] \
    && [ "$(cat "$ROOT/out/.tweak-hash")" = "$TWEAK_HASH" ] \

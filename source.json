@@ -2,7 +2,7 @@
   "name": "PwEevee",
   "identifier": "com.codeboy2012.source",
   "subtitle": "The finished PwEevee releases",
-  "description": "PwEevee's finished releases, and only those. This is the stable channel: its newest entry is 3.1.6.1, the last finished build, and older ones stay listed as history. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "description": "PwEevee's finished releases, and only those. This is the stable channel: its newest entry is 3.5.9, the first stable build of the 3.5 line, and older ones stay listed as history. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Alpha, the rolling slot in PwEevee Nightly.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
@@ -15,7 +15,7 @@
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
       "subtitle": "Stable builds only",
-      "localizedDescription": "The finished builds, newest first: 3.1.6.1 is the last release, 3.1.5 the downloads engine fix, 3.1.0 the first build on Spotify 9.1.90, and the 1.x and 2.x lines below it. Nothing here is a prerelease; those are in the PwEevee Alpha source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "localizedDescription": "The finished builds, newest first: 3.5.9 is the first stable of the 3.5 line, on Spotify 9.2.4, with Downloads, the launch fix, the Wrapped banner and the Headphones reliability work; then 3.1.6.1, the icon system release, and the 1.x and 2.x lines below it. Nothing here is a prerelease; those are in the PwEevee Alpha source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -31,19 +31,27 @@
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/09-labs.png",
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/10-downloads.png"
       ],
-      "version": "3.1.6.1",
-      "versionDate": "2026-10-30",
-      "versionDescription": "STABLE — the last finished release: the icon system update, 93 icons in five groups, Chroma taken out of the package.",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.1.6.1/PwEevee-3.1.6.1.ipa",
-      "size": 144105749,
+      "version": "3.5.9",
+      "versionDate": "2026-12-08",
+      "versionDescription": "STABLE — the first stable of the 3.5 line, on Spotify 9.2.4: Downloads, the launch fix, the Wrapped banner and the Headphones reliability work, with the update feed from 3.5.8.7-alpha.",
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.9/PwEevee-3.5.9.ipa",
+      "size": 274463234,
       "versions": [
+        {
+          "version": "3.5.9",
+          "date": "2026-12-08",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.9/PwEevee-3.5.9.ipa",
+          "size": 274463234,
+          "minOSVersion": "16.1",
+          "localizedDescription": "STABLE — the first stable of the 3.5 line, on Spotify 9.2.4: Downloads, the launch fix, the Wrapped banner and the Headphones reliability work, with the update feed from 3.5.8.7-alpha."
+        },
         {
           "version": "3.1.6.1",
           "date": "2026-10-30",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.1.6.1/PwEevee-3.1.6.1.ipa",
           "size": 144105749,
           "minOSVersion": "16.1",
-          "localizedDescription": "STABLE — the last finished release: the icon system update, 93 icons in five groups, Chroma taken out of the package."
+          "localizedDescription": "STABLE — the previous stable: the icon system update, 93 icons in five groups, Chroma taken out of the package."
         },
         {
           "version": "3.1.5",
@@ -102,9 +110,19 @@
   ],
   "news": [
     {
+      "title": "Stable: 3.5.9",
+      "identifier": "pweevee-stable-3-5-9",
+      "caption": "The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones work.",
+      "date": "2026-12-08",
+      "tintColor": "#1DB954",
+      "notify": true,
+      "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9",
+      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
+    },
+    {
       "title": "Stable: 3.1.6.1",
       "identifier": "pweevee-stable-3-1-6-1",
-      "caption": "The icon system release, still the last finished build: 93 icons, Chroma removed.",
+      "caption": "The icon system release, now the previous stable: 93 icons, Chroma removed.",
       "date": "2026-10-30",
       "tintColor": "#1DB954",
       "notify": false,

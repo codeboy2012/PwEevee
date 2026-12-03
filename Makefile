@@ -12,6 +12,10 @@ SAFARI_ARG := $(if $(filter 0,$(SAFARI)),--no-safari,)
 FLEX ?= 0
 FLEX_ARG := $(if $(filter 0,$(FLEX)),--no-flex,)
 
+# The version this build reports, independent of update.json's stable/nightly/alpha channel versions.
+# A release build names itself: make release VERSION=3.5.9. Left empty, update.json's version is used.
+VERSION ?=
+
 # A local install is renamed and re-iconed so it is told apart from the released app on the home
 # screen.
 # A picture to bake into the Custom icon slot (Mod > App icon > Custom icon). The in-app editor cannot
@@ -25,11 +29,11 @@ DEV_ICON ?= docs/icon.png
 
 .PHONY: build release install trees session log flags
 build:    ## FLEX + glass IPA into out/
-	bash ./scripts/pipeline.sh $(IPA) $(SAFARI_ARG) $(CUSTOM_ICON_ARG)
+	VERSION="$(VERSION)" bash ./scripts/pipeline.sh $(IPA) $(SAFARI_ARG) $(CUSTOM_ICON_ARG)
 release:  ## glass only, no FLEX
-	bash ./scripts/pipeline.sh $(IPA) $(SAFARI_ARG) --no-flex $(CUSTOM_ICON_ARG)
+	VERSION="$(VERSION)" bash ./scripts/pipeline.sh $(IPA) $(SAFARI_ARG) --no-flex $(CUSTOM_ICON_ARG)
 install:  ## build, sign with your certificate, push to the phone on USB (FLEX=1 to take FLEX too)
-	bash ./scripts/pipeline.sh $(IPA) $(SAFARI_ARG) --install $(FLEX_ARG) --name "$(DEV_NAME)" --icon "$(DEV_ICON)" $(CUSTOM_ICON_ARG) -o out/PwEevee.dev.ipa
+	VERSION="$(VERSION)" bash ./scripts/pipeline.sh $(IPA) $(SAFARI_ARG) --install $(FLEX_ARG) --name "$(DEV_NAME)" --icon "$(DEV_ICON)" $(CUSTOM_ICON_ARG) -o out/PwEevee.dev.ipa
 trees:    ## record per-screen view trees into trees/ (needs a FLEX build on the phone)
 	./scripts/record-trees.py
 session:  ## record clean trees screen by screen into trees/clean/, Enter per snapshot, n for the next screen (SCREENS="playlist artist" for some)

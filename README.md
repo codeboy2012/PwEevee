@@ -41,8 +41,14 @@ the settings both mods share into a single settings page, and adds its own work 
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
 builds; it no longer is, but its icon artwork stays in the picker as its own group.
 
-> **This tree is the 3.5 alpha, published as
-> [v3.5.8.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha) on 30 November 2026.**
+> **This tree is the 3.5 stable line, published as
+> [v3.5.9](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9) on 8 December 2026.**
+>
+> **The first stable of the 3.5 line**, on Spotify 9.2.4: Downloads works on this base, the splash-screen
+> launch fix is in, Wrapped has its Home banner, and the Headphones page reports failures instead of spinning.
+> Everything from 3.5.8.7-alpha is here too: update channels, release notes with install buttons, team alerts,
+> and Japanese and Turkish for the mod's own screens. The alpha channel stays on 3.5.8.7-alpha for anyone who
+> wants to keep testing ahead of the stable line.
 >
 > **Launch fix, 3 December 2026:** the 3.5.8.7 release carries EeveeSpotify 7.5.0, whose response hook and
 > PwEevee's own both buffer the same bootstrap reply. The working diagnosis, from the reported log and the
@@ -52,14 +58,15 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 > while Eevee's request patching is on it leaves the whole Spotify response path (bootstrap, customize, feeds,
 > ad and logout probes) to Eevee, and keeps its own in-process ad filtering. The bundled copy is recognized
 > before its dylib registers, and a first-request NO is no longer cached, so the two hooks cannot both take
-> the first bootstrap. The normal 9.1.90 and 9.2.4 rebuilds carry this with EeveeSpotify 7.5.1; a 9.1.90
-> control keeps the release's 7.5.0. Neither has been run on a device, so issue #9 stays open until a clean
-> launch is confirmed. 3.5.7-alpha is superseded.
-> `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is now included in both builds: its native entry points and guard trampolines are verified for 9.1.90 and 9.2.4, and the pipeline patches whichever of the two it is given. The mod's own screens can be drawn
-> in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
-> change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on
-> [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in
-> [ROADMAP.md](ROADMAP.md).
+> the first bootstrap. The 9.1.90 and 9.2.4 rebuilds carry this with EeveeSpotify 7.5.1; a 9.1.90 control
+> keeps the release's 7.5.0. Neither has been run on a device, so issue #9 stays open until a clean launch is
+> confirmed. 3.5.8.7-alpha is superseded by 3.5.9.
+>
+> `update.json` names **3.5.9** on the stable channel and keeps **3.5.8.7-alpha** on alpha; the stable build
+> targets **Spotify 9.2.4**. Downloads' native entry points and guard trampolines are verified for 9.1.90 and
+> 9.2.4, and the pipeline patches whichever of the two it is given. The package holds nothing of the build it
+> was produced from. Experimental switches remain marked as experiments. The previous stable was **v3.1.6.1**;
+> the v4 rebuild is planned in [ROADMAP.md](ROADMAP.md).
 
 ## What the 3.5 build has
 
@@ -159,6 +166,11 @@ make release     # the shipped build: no FLEX, into out/
 make build       # same, with FLEX for inspecting screens
 make install     # build, sign with your certificate, push to the phone on USB
 ```
+
+A build reports `update.json`'s `version` unless `VERSION` says otherwise; a release build names itself
+`make release VERSION=3.5.9`, which is what separates the stable 3.5.9 artifact from an alpha built out of
+the same tree. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the release asset
+is uploaded as `PwEevee-3.5.9.ipa`, which is the name the feed's download and install buttons use.
 
 `scripts/pipeline.sh <decrypted.ipa> [-o out.ipa]` does the work and takes `--no-flex`, `--no-safari`,
 `--no-downloads`, `--install`, `--name`, `--icon` and `--custom-icon`. There are also `make test-safari` for the
