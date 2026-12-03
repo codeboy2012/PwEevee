@@ -80,6 +80,20 @@ class ReleaseFlowTest(unittest.TestCase):
                                      encoding="utf-8")
         self.assertNotEqual(self.docs.check(), 0)
 
+    def test_feed_writer_keeps_the_build_base(self):
+        feed = load("release_feed", ROOT / "scripts" / "update-feed.py")
+        feed.FEED = self.root / "update.json"
+        feed.fetch_release = self.source.fetch_release
+        old_argv = sys.argv
+        try:
+            sys.argv = ["update-feed.py", "--tag", TAG]
+            feed.main()
+        finally:
+            sys.argv = old_argv
+        written = json.loads((self.root / "update.json").read_text(encoding="utf-8"))
+        self.assertEqual(written["buildSpotify"], "9.2.4")
+        self.assertEqual(written["stable"], VERSION)
+
     def test_publish_flow_ends_green(self):
         self.publish_source()
         # The docs writer runs before the feed writer, so it still sees 3.1.6.1 as the stable channel.

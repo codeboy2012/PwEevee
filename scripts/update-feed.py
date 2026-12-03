@@ -159,7 +159,8 @@ def main():
         feed["version"] = version
     feed.setdefault("releases", {})[channel] = entry
     feed.setdefault("alerts", [])
-    ordered = {key: feed[key] for key in ("version", "stable", "nightly", "alpha", "releases", "alerts")
+    ordered = {key: feed[key] for key in ("version", "buildSpotify", "stable", "nightly", "alpha",
+                                          "releases", "alerts")
                if key in feed}
     text = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
 
