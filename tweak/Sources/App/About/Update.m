@@ -3,6 +3,7 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "About.h"
+#import "UpdateRules.h"
 
 NSString *const SGUpdateCheckedNotification = @"spotifyglass.update.checked.notification";
 NSString *const SGUpdateChannelKey = @"spotifyglass.update.channel";
@@ -58,32 +59,6 @@ static NSArray<NSDictionary *> *buttonsFrom(id value, NSUInteger limit) {
 
 #pragma mark - versions
 
-static NSString *stripTag(NSString *version) {
-    return [version hasPrefix:@"v"] ? [version substringFromIndex:1] : version;
-}
-
-static NSString *prereleaseOf(NSString *version) {
-    NSRange dash = [version rangeOfString:@"-"];
-    return dash.location == NSNotFound ? @"" : [version substringFromIndex:dash.location + 1];
-}
-
-// "3.5.8-alpha" against "3.5.8": the core numbers position by position, then a release over a prerelease.
-static BOOL isNewer(NSString *candidate, NSString *current) {
-    NSString *left = stripTag(candidate.lowercaseString);
-    NSString *right = stripTag(current.lowercaseString);
-    NSArray<NSString *> *leftNumbers = [[left componentsSeparatedByString:@"-"][0] componentsSeparatedByString:@"."];
-    NSArray<NSString *> *rightNumbers = [[right componentsSeparatedByString:@"-"][0] componentsSeparatedByString:@"."];
-    for (NSUInteger i = 0; i < MAX(leftNumbers.count, rightNumbers.count); i++) {
-        NSInteger a = i < leftNumbers.count ? leftNumbers[i].integerValue : 0;
-        NSInteger b = i < rightNumbers.count ? rightNumbers[i].integerValue : 0;
-        if (a != b) return a > b;
-    }
-    NSString *leftPre = prereleaseOf(left), *rightPre = prereleaseOf(right);
-    if (!leftPre.length && rightPre.length) return YES;
-    if (leftPre.length && !rightPre.length) return NO;
-    return [leftPre compare:rightPre] == NSOrderedDescending;
-}
-
 NSArray<NSString *> *SGUpdateChannelChoices(void) {
     return @[@"Stable", @"Nightly", @"Alpha"];
 }
@@ -108,20 +83,8 @@ static NSString *channelVersionKey(void) {
     }
 }
 
-// An alert can name the channel it belongs to and the first build that already contains its fix.
-// Without this, a launch-fix alert kept telling people on the fixed build to update. The fallback
-// keeps that one already-published alert quiet until the feed on main is rebuilt with the field.
 static BOOL alertApplies(NSDictionary *alert) {
-    NSString *before = stringOr(alert[@"appliesBefore"], nil);
-    if (!before.length && [stringOr(alert[@"id"], nil) isEqualToString:@"2026-11-29-alpha-launch-fix"])
-        before = @"3.5.8.7-alpha";
-    if (before.length && !isNewer(before, @(SG_VERSION))) return NO;
-    NSString *channel = stringOr(alert[@"channel"], nil).lowercaseString;
-    if (channel.length) {
-        NSString *selected = @[ @"stable", @"nightly", @"alpha" ][selectedChannelIndex()];
-        if (![channel isEqualToString:selected]) return NO;
-    }
-    return YES;
+    return SGUpdateAlertApplies(alert, @(SG_VERSION), selectedChannelIndex());
 }
 
 #pragma mark - the feed
@@ -161,6 +124,12 @@ static NSDictionary *feedFrom(NSData *data) {
             if (before.length) alert[@"appliesBefore"] = before;
             NSString *channel = clipped(item[@"channel"], 10).lowercaseString;
             if (channel.length) alert[@"channel"] = channel;
+            // Migrate the already-published launch-fix alert while main's feed still lacks the
+            // fields. Keeping this in parsing means the UI only asks the rules above.
+            if (!alert[@"appliesBefore"] && [identifier isEqualToString:@"2026-11-29-alpha-launch-fix"]) {
+                alert[@"appliesBefore"] = @"3.5.8.7-alpha";
+                alert[@"channel"] = @"alpha";
+            }
             [alerts addObject:alert];
         }
     }
@@ -181,7 +150,7 @@ SGUpdateRelease *SGUpdateNewestRelease(void) {
     NSDictionary *entry = releaseEntry();
     NSString *version = clipped(entry[@"version"], 40) ?: feed()[channelVersionKey()];
     if (!version.length) return nil;
-    version = stripTag(version);
+    version = SGVersionWithoutTag(version);
     SGUpdateRelease *release = [SGUpdateRelease new];
     release.version = version;
     release.tag = clipped(entry[@"tag"], 40) ?: [@"v" stringByAppendingString:version];
@@ -194,7 +163,7 @@ SGUpdateRelease *SGUpdateNewestRelease(void) {
 
 NSString *SGUpdateVersion(void) {
     NSString *version = SGUpdateNewestRelease().version;
-    return version.length && isNewer(version, @(SG_VERSION)) ? version : nil;
+    return version.length && SGVersionIsNewer(version, @(SG_VERSION)) ? version : nil;
 }
 
 NSString *SGUpdateFeedErrorText(void) {
