@@ -11,7 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
-| 3.5.9 | `v3.5.9` | 8 December 2026 | The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones reliability work |
+| 3.5.9 | `v3.5.9` | planned | The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones reliability work |
 | 3.5.8.7-alpha | `v3.5.8.7-alpha` | 30 November 2026 | The in-app update feed: channels, release notes with install buttons, and team alerts |
 | 3.5.8-alpha | `v3.5.8-alpha` | 29 November 2026 | Japanese and Turkish for the mod's own screens, a package with none of another build's pieces |
 | 3.5.7-alpha | `v3.5.7-alpha` | 28 November 2026 | Chroma out of the package, 93 icons in five groups, Maintenance |
@@ -31,11 +31,12 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
-## 3.5.9 — 8 December 2026
+## 3.5.9 (in progress)
 
-The 3.5 line's first stable release, on Spotify 9.2.4. It carries everything from 3.5.8.7-alpha, the
-Downloads port and the launch, Wrapped and Headphones work below, with the mod updating itself from a stable
-channel instead of an alpha one.
+The 3.5 line's first stable release candidate, planned for 8 December 2026 on Spotify 9.2.4. It carries
+everything from 3.5.8.7-alpha, the Downloads port and the launch, Wrapped and Headphones work below, with the
+mod updating itself from a stable channel instead of an alpha one. It is not published yet: the stable
+channel remains 3.1.6.1 until the IPA is attached to the release and a clean launch is confirmed on a device.
 
 ### Downloads on Spotify 9.2.4
 

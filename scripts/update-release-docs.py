@@ -66,6 +66,9 @@ README_STATUS = re.compile(
     r"> \[(" + TAG + r")\]\(https://github\.com/codeboy2012/PwEevee/releases/tag/([^)\n]+)\) on (" + DATE + r")\.\*\*"
 )
 CHANGELOG_HEADING = re.compile(r"^## (" + VERSION + r") — (" + DATE + r")$", re.MULTILINE)
+# A release being prepared has no date yet and must not be announced as published. The same heading is
+# rewritten to a dated one by --tag when the release actually exists.
+CHANGELOG_IN_PROGRESS = re.compile(r"^## (" + VERSION + r") \(in progress\)$", re.MULTILINE)
 CHANGELOG_ROW = re.compile(
     r"^\| (" + VERSION + r") \| `(" + TAG + r")` \| (" + DATE + r") \| (.+?) \|$", re.MULTILINE
 )
@@ -313,51 +316,78 @@ def gather():
         return match
 
     take("README status note", README, README_STATUS)
-    take("CHANGELOG heading", CHANGELOG, CHANGELOG_HEADING)
+    dated = first(CHANGELOG_HEADING, files[CHANGELOG])
+    pending = first(CHANGELOG_IN_PROGRESS, files[CHANGELOG])
+    # The newest section decides. A prepared release above the last dated one is in progress; a dated
+    # heading above it is the normal published case.
+    if pending and (dated is None or pending.start() < dated.start()):
+        found["CHANGELOG in-progress heading"] = pending
+    elif dated:
+        found["CHANGELOG heading"] = dated
+    else:
+        missing.append("CHANGELOG heading")
     take("CHANGELOG at-a-glance row", CHANGELOG, CHANGELOG_ROW)
     take("landing spec card version", LANDING, LANDING_HEAD)
     take("landing hero eyebrow", LANDING, LANDING_EYEBROW)
     take("landing newest-build line", LANDING, LANDING_CARD)
     take("landing Published row", LANDING, LANDING_PUBLISHED)
-    return files, found, missing
+    return files, found, missing, "CHANGELOG in-progress heading" in found
 
 
 def check():
     """The three files must agree: same version, same tag, same date, everywhere they say it."""
-    _files, found, missing = gather()
+    _files, found, missing, in_progress = gather()
     problems = [f"{name} no longer matches — the line was reworded, so a release would silently skip it"
                 for name in missing]
     if not missing:
         readme_tag, readme_url_tag, readme_date = (
             found["README status note"].group(2), found["README status note"].group(3),
             found["README status note"].group(4))
-        head_version, head_date = found["CHANGELOG heading"].group(1), found["CHANGELOG heading"].group(2)
-        row_version, row_tag, row_date = (
-            found["CHANGELOG at-a-glance row"].group(1), found["CHANGELOG at-a-glance row"].group(2),
-            found["CHANGELOG at-a-glance row"].group(3))
         card_tag, card_date = found["landing newest-build line"].group(1), found["landing newest-build line"].group(2)
         eyebrow = found["landing hero eyebrow"].group(1).strip()
         spec_version = found["landing spec card version"].group(1).strip()
         published = found["landing Published row"].group(1).strip()
 
-        versions = {"CHANGELOG heading": head_version, "CHANGELOG row": row_version,
-                    "landing spec card": spec_version}
-        tags = {"README": readme_tag, "README link": readme_url_tag, "CHANGELOG row": row_tag,
-                "landing card": card_tag}
-        dates = {"README": readme_date, "CHANGELOG heading": head_date, "CHANGELOG row": row_date,
-                 "landing card": card_date, "landing Published": published}
+        if in_progress:
+            # The newest CHANGELOG section is a release being prepared, not something the docs or the
+            # stable feed may announce. The public docs still have to agree with the last published build.
+            head_version = found["CHANGELOG in-progress heading"].group(1)
+            try:
+                build_version = json.loads(VERSION_FILE.read_text(encoding="utf-8")).get("version")
+            except (OSError, ValueError):
+                build_version = None
+            if build_version != head_version:
+                problems.append(f"update.json's build version is {build_version!r}, the in-progress "
+                                f"CHANGELOG heading is {head_version!r}")
+            head_date = row_tag = row_date = None
+            versions = {"landing spec card": spec_version}
+            tags = {"README": readme_tag, "README link": readme_url_tag, "landing card": card_tag}
+            dates = {"README": readme_date, "landing card": card_date, "landing Published": published}
+        else:
+            head_version, head_date = found["CHANGELOG heading"].group(1), found["CHANGELOG heading"].group(2)
+            row_version, row_tag, row_date = (
+                found["CHANGELOG at-a-glance row"].group(1), found["CHANGELOG at-a-glance row"].group(2),
+                found["CHANGELOG at-a-glance row"].group(3))
+            versions = {"CHANGELOG heading": head_version, "CHANGELOG row": row_version,
+                        "landing spec card": spec_version}
+            tags = {"README": readme_tag, "README link": readme_url_tag, "CHANGELOG row": row_tag,
+                    "landing card": card_tag}
+            dates = {"README": readme_date, "CHANGELOG heading": head_date, "CHANGELOG row": row_date,
+                     "landing card": card_date, "landing Published": published}
+
         for label, group in (("version", versions), ("tag", tags), ("date", dates)):
             if len(set(group.values())) > 1:
                 problems.append(f"the {label}s disagree: " + ", ".join(f"{k}={v}" for k, v in group.items()))
         expected_eyebrow = display_of(spec_version)
         if eyebrow != expected_eyebrow:
             problems.append(f"the hero eyebrow says {eyebrow!r}, the spec card says {expected_eyebrow!r}")
-        if row_version != head_version:
+        if not in_progress and row_version != head_version:
             problems.append("the at-a-glance row and the heading name different versions")
         mismatched_tags = [t for t in tags.values() if version_of(t) != spec_version.rstrip()]
         if mismatched_tags:
             problems.append(f"version {spec_version!r} does not match tag(s) {mismatched_tags}")
-        problems.extend(source_problems(head_version, row_tag, head_date))
+        problems.extend(source_problems(head_version if not in_progress else None,
+                                        row_tag if not in_progress else None, head_date))
 
     if problems:
         for problem in problems:

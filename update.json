@@ -1,26 +1,26 @@
 {
-  "stable": "3.5.9",
+  "stable": "3.1.6.1",
   "nightly": "2.1.0-pre",
   "alpha": "3.5.8.7-alpha",
   "version": "3.5.9",
   "releases": {
     "stable": {
-      "version": "3.5.9",
-      "tag": "v3.5.9",
-      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9",
-      "notes": "The first stable build of the 3.5 line, on Spotify 9.2.4: Downloads works on this base, the splash-screen launch fix lets PwEevee and EeveeSpotify share the response path, Wrapped gets a Home banner, and the Headphones page reports failures instead of spinning. Everything from 3.5.8.7-alpha is here too: update channels, release notes with install buttons, team alerts, and Japanese and Turkish for the mod's own screens.",
+      "version": "3.1.6.1",
+      "tag": "v3.1.6.1",
+      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.1.6.1",
+      "notes": "This release introduces an expanded app icon system, additional customization options, and improvements to the build and packaging pipeline.\n\nAdded 10 custom alternate app icons, each with its own name and preview.\nAdded support for custom alternate app icons on iOS 17 and newer.\nUpdated the primary app icon.\nImproved icon registration for iPhone and iPad.",
       "install": [
         {
           "title": "Install with SideStore",
-          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.9%2FPwEevee-3.5.9.ipa"
+          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.1.6.1%2FPwEevee-3.1.6.1.ipa"
         },
         {
           "title": "Install with LiveContainer",
-          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.9%2FPwEevee-3.5.9.ipa"
+          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.1.6.1%2FPwEevee-3.1.6.1.ipa"
         },
         {
           "title": "Install with AltStore",
-          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.9%2FPwEevee-3.5.9.ipa"
+          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.1.6.1%2FPwEevee-3.1.6.1.ipa"
         },
         {
           "title": "Sideloadly (desktop)",
@@ -31,7 +31,7 @@
           "url": "https://esign-ios.app/"
         }
       ],
-      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.9/PwEevee-3.5.9.ipa"
+      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.1.6.1/PwEevee-3.1.6.1.ipa"
     },
     "nightly": {
       "version": "2.1.0-pre",

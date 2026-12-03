@@ -163,7 +163,7 @@ SGUpdateRelease *SGUpdateNewestRelease(void) {
 
 NSString *SGUpdateVersion(void) {
     NSString *version = SGUpdateNewestRelease().version;
-    return version.length && SGVersionIsNewer(version, @(SG_VERSION)) ? version : nil;
+    return SGUpdateOffers(version, @(SG_VERSION)) ? version : nil;
 }
 
 NSString *SGUpdateFeedErrorText(void) {

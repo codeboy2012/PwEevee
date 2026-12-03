@@ -30,6 +30,10 @@ BOOL SGVersionIsNewer(NSString *candidate, NSString *current) {
     return [leftPre compare:rightPre] == NSOrderedDescending;
 }
 
+BOOL SGUpdateOffers(NSString *candidate, NSString *current) {
+    return candidate.length > 0 && SGVersionIsNewer(candidate, current);
+}
+
 BOOL SGUpdateAlertApplies(NSDictionary *alert, NSString *version, NSInteger channel) {
     NSString *before = stringOr(alert[@"appliesBefore"], nil);
     if (before.length && !SGVersionIsNewer(before, version)) return NO;

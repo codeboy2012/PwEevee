@@ -28,6 +28,7 @@ on:
       - update.json
       - scripts/update-release-docs.py
       - scripts/update-feed.py
+      - scripts/update-source.py
   workflow_dispatch:
     inputs:
       tag:
@@ -60,6 +61,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: main
+
+      - name: Write the release into its channel source
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/update-source.py --tag "$TAG"
 
       - name: Write the release's tag and date into the docs
         id: docs
@@ -96,19 +103,19 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -eu
-          if git diff --quiet -- README.md CHANGELOG.md landing/index.html update.json; then
+          if git diff --quiet -- README.md CHANGELOG.md landing/index.html update.json source*.json; then
             echo "the docs already describe $TAG; nothing to commit"
             exit 0
           fi
           git diff --stat
-          git add README.md CHANGELOG.md landing/index.html update.json
+          git add README.md CHANGELOG.md landing/index.html update.json source*.json
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -F - <<MSG
           docs: follow the published $TAG
 
-          README.md, CHANGELOG.md, landing/index.html and update.json: the version, date, what's new and install
-          buttons now come from the $TAG release, written by the release scripts.
+          README.md, CHANGELOG.md, landing/index.html, update.json and the channel sources: the version, date,
+          what's new, download and install buttons now come from the $TAG release, written by the release scripts.
           MSG
           # main can move while this runs — the release itself pushes the sources — so replay the commit first.
           git pull --rebase origin main

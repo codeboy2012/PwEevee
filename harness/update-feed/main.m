@@ -18,6 +18,9 @@ int main(void) {
         require(SGVersionIsNewer(@"3.5.9", @"3.5.8.7-alpha"), @"The stable 3.5.9 is newer than the last alpha");
         require(!SGVersionIsNewer(@"3.5.9", @"3.5.9"), @"The stable build does not update itself");
         require(SGVersionIsNewer(@"3.5.9", @"3.5.8.7"), @"A stable release is newer than its prerelease");
+        require(!SGUpdateOffers(@"3.5.8.7-alpha", @"3.5.8.7-alpha"), @"A latest alpha is not offered again");
+        require(!SGUpdateOffers(@"3.5.9", @"3.5.9"), @"A latest stable build is not offered again");
+        require(SGUpdateOffers(@"3.5.9", @"3.1.6.1"), @"A newer stable is offered to an older build");
 
         NSDictionary *current = @{@"appliesBefore": @"3.5.8.7-alpha", @"channel": @"alpha"};
         require(SGUpdateAlertApplies(current, @"3.5.8-alpha", 2), @"The launch alert reaches older alphas");
