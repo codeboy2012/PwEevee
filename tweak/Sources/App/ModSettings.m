@@ -35,6 +35,27 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
     return SGWithSymbol(SGPageRow(title, page), symbol);
 }
 
+// Wrapped is a Spotify story, not a PwEevee page: try the in-process route first, then the native
+// variant Spotify 9.2.4 also ships, and only hand it to the system when neither dispatcher accepted it.
+// If the system refuses too, say what to paste into Spotify's search instead of leaving the row silent.
+static void openWrappedWithSystem(NSURL *primary, NSURL *native) {
+    [UIApplication.sharedApplication openURL:primary options:@{} completionHandler:^(BOOL opened) {
+        if (opened) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [UIApplication.sharedApplication openURL:native options:@{} completionHandler:^(BOOL nativeOpened) {
+                if (nativeOpened) return;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Could not open Wrapped"
+                        message:@"Open Spotify's search and enter spotify:datastories:wrapped. If Wrapped is live for your account, the story opens directly."
+                        preferredStyle:UIAlertControllerStyleAlert];
+                    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+                    [SGTopController() presentViewController:alert animated:YES completion:nil];
+                });
+            }];
+        });
+    }];
+}
+
 @interface SGPwEeveeSettingsPage : SGModPage
 - (instancetype)initWithSections:(NSArray<SGModSection *> *)sections;
 @end
@@ -130,8 +151,10 @@ UIViewController *SGModSettingsPage(void) {
     // Wrapped has no settings row of its own, so offer its story URI here.
     SGModRow *wrapped = SGActionRow(@"Wrapped", @"Opens Spotify's Wrapped story", ^{
         NSURL *uri = [NSURL URLWithString:@"spotify:datastories:wrapped"];
-        // The dispatcher is nil until Spotify has captured a link; then use the system opener.
-        if (!SGOpenSpotifyURI(uri)) SGOpenURL(uri.absoluteString);
+        NSURL *native = [NSURL URLWithString:@"spotify:datastories:wrapped:native"];
+        if (SGOpenSpotifyURIInApp(uri)) return;
+        if (SGOpenSpotifyURIInApp(native)) return;
+        openWrappedWithSystem(uri, native);
     });
     wrapped.symbol = @"sparkles";
     SGModRow *statsFM = pageRow(@"stats.fm", @"chart.line.uptrend.xyaxis", ^UIViewController *{ return SGStatsFMSettingsPage(); });

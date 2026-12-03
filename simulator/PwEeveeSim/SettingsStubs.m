@@ -74,6 +74,7 @@ void SGStartUpdateChecks(void) {}
 
 // No Spotify dispatcher in the harness; the Wrapped row falls back to the system opener.
 BOOL SGOpenSpotifyURI(NSURL *uri) { return NO; }
+BOOL SGOpenSpotifyURIInApp(NSURL *uri) { return NO; }
 
 // Nothing here can be in another app's process, and FLEX is not in this build.
 BOOL SGEeveeSpotifyPresent(void) { return NO; }

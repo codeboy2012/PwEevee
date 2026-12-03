@@ -17,7 +17,7 @@ static id sg_send(id target, NSString *selector);
 // Spotify has opened a link for itself and the hook below captured a live context.
 static __strong id sg_realContext;
 
-BOOL SGOpenSpotifyURI(NSURL *uri) {
+BOOL SGOpenSpotifyURIInApp(NSURL *uri) {
     // Spotify's navigate entry moved out of ObjC reach in 9.1.90: its reason argument is
     // a Swift enum that nil/zero segfaults. But the already-hooked link dispatcher
     // exposes uriSchemeDispatcher, whose handleURI:context: is the same front door every
@@ -42,6 +42,12 @@ BOOL SGOpenSpotifyURI(NSURL *uri) {
             }
         }
     }
+    return NO;
+}
+
+BOOL SGOpenSpotifyURI(NSURL *uri) {
+    if (SGOpenSpotifyURIInApp(uri)) return YES;
+    if (!uri || !sg_linkDispatcher) return NO;
     // Untouched fallback: iOS hands the spotify: link back to this app and Spotify runs
     // it through its own dispatcher with a reason it composed itself - which the scheme
     // dispatcher hook then captures for every later in-process open.
