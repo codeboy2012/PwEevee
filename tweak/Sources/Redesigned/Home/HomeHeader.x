@@ -24,6 +24,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Home.h"
+#import "HomeWrapped.h"
 
 // Tries at finding the tab's name before settling for the English one: a miss walks the window.
 static const NSUInteger kTitleTries = 8;
@@ -232,10 +233,13 @@ static void layoutHeader(UIViewController *page) {
 - (void)layoutSubviews {
     %orig;
     UIScrollView *list = (UIScrollView *)self;
-    if (list.bounds.size.height < 300 || !sg_bar) return;
+    if (list.bounds.size.height < 300) return;
     for (UIView *v = list.superview; v; v = v.superview) {
         if ([v isKindOfClass:UICollectionView.class]) return;
     }
+    CGFloat p = (list.contentOffset.y + list.adjustedContentInset.top) / kFadeDistance;
+    SGRHomeWrappedBannerProgress(p);
+    if (!sg_bar) return;
     applyScroll(list);
 }
 %end
@@ -245,6 +249,7 @@ static void layoutHeader(UIViewController *page) {
     %orig;
     CFTimeInterval began = SGRHomeProbeBegin();
     layoutHeader((UIViewController *)self);
+    SGRHomeWrappedBannerAttach((UIViewController *)self, sg_header);
     SGRHomeProbeEnd(SGRHomeProbeHeader, began);
 }
 

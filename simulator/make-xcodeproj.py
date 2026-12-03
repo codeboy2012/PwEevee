@@ -23,7 +23,7 @@ TWEAK_SOURCES = [
     "Core/SGLog.m", "Core/SGPrefs.m", "Core/SGViewTree.m", "Core/SGFlagForce.m", "Core/SGUIMode.m",
     "Settings/SGPage.m", "Settings/SGPageStyle.m", "Settings/SGSourcesPage.m",
     "App/ModSettings.m", "Settings/SGModPage.m", "Settings/SGMarquee.m",
-    "Settings/SGOrderPage.m",
+    "Settings/SGOrderPage.m", "Shared/Navigation/Wrapped.m",
     "Shared/AudioEffects/AudioEffectsSettings.m", "Shared/AudioEffects/AudioEffectsPage.m",
     "Shared/AudioEffects/SGDSPCurveView.m", "Shared/AudioEffects/AudioEffectsLibraryPage.m",
     "Shared/AudioEffects/SGDSPFilters.m",

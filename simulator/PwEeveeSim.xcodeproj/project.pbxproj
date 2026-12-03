@@ -24,6 +24,7 @@
 		8F675E5DAA89E796EBE8471E /* Settings/SGModPage.m in Sources */ = {isa = PBXBuildFile; fileRef = DB8B388BEF4F8F8CD169D5F0 /* Settings/SGModPage.m */; };
 		BCFA0D2B7DD8E336FB2CC4F7 /* Settings/SGMarquee.m in Sources */ = {isa = PBXBuildFile; fileRef = C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */; };
 		DEC3F53D3229C713BAF695C2 /* Settings/SGOrderPage.m in Sources */ = {isa = PBXBuildFile; fileRef = E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */; };
+		79DBD2B5D41AA3F383C20927 /* Shared/Navigation/Wrapped.m in Sources */ = {isa = PBXBuildFile; fileRef = F23A7537CA29FDB7E04DF672 /* Shared/Navigation/Wrapped.m */; };
 		4191CD790BD0D14C0661B59B /* Shared/AudioEffects/AudioEffectsSettings.m in Sources */ = {isa = PBXBuildFile; fileRef = A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */; };
 		FD3EBAF9602175C68EF224DA /* Shared/AudioEffects/AudioEffectsPage.m in Sources */ = {isa = PBXBuildFile; fileRef = C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */; };
 		8919F0AD1271A42A2E768FDD /* Shared/AudioEffects/SGDSPCurveView.m in Sources */ = {isa = PBXBuildFile; fileRef = 26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */; };
@@ -55,6 +56,7 @@
 		DB8B388BEF4F8F8CD169D5F0 /* Settings/SGModPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGModPage.m; sourceTree = "<group>"; };
 		C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGMarquee.m; sourceTree = "<group>"; };
 		E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGOrderPage.m; sourceTree = "<group>"; };
+		F23A7537CA29FDB7E04DF672 /* Shared/Navigation/Wrapped.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/Navigation/Wrapped.m; sourceTree = "<group>"; };
 		A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsSettings.m; sourceTree = "<group>"; };
 		C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsPage.m; sourceTree = "<group>"; };
 		26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/SGDSPCurveView.m; sourceTree = "<group>"; };
@@ -123,6 +125,7 @@
 				DB8B388BEF4F8F8CD169D5F0 /* Settings/SGModPage.m */,
 				C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */,
 				E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */,
+				F23A7537CA29FDB7E04DF672 /* Shared/Navigation/Wrapped.m */,
 				A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */,
 				C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */,
 				26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */,
@@ -237,6 +240,7 @@
 				8F675E5DAA89E796EBE8471E /* Settings/SGModPage.m in Sources */,
 				BCFA0D2B7DD8E336FB2CC4F7 /* Settings/SGMarquee.m in Sources */,
 				DEC3F53D3229C713BAF695C2 /* Settings/SGOrderPage.m in Sources */,
+				79DBD2B5D41AA3F383C20927 /* Shared/Navigation/Wrapped.m in Sources */,
 				4191CD790BD0D14C0661B59B /* Shared/AudioEffects/AudioEffectsSettings.m in Sources */,
 				FD3EBAF9602175C68EF224DA /* Shared/AudioEffects/AudioEffectsPage.m in Sources */,
 				8919F0AD1271A42A2E768FDD /* Shared/AudioEffects/SGDSPCurveView.m in Sources */,

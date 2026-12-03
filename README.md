@@ -87,7 +87,8 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 - **stats.fm**: connect a public stats.fm profile to see its listening time, top tracks and artists for the
   last 4 weeks, 6 months and all time, its newest 50 plays, and the playing track's play count on the full
   player's cover. No password or token is stored; the public profile username is all the mod keeps.
-- **Wrapped**: Settings → PwEevee → Extras → Wrapped opens Spotify's own Wrapped story; the route is present
+- **Wrapped**: a banner at the top of the redesigned Home opens Spotify's own Wrapped story. Tapping it
+  dismisses it for good; Wrapped always stays at Settings → PwEevee → Extras → Wrapped. The route is present
   in the 9.2.4 app.
 - **Other mods**: EeveeSpotify's own switches, read and written where it keeps them, with the ones PwEevee
   owns greyed out unless duplicates are explicitly allowed.

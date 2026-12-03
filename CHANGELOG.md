@@ -30,6 +30,17 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
+## Unreleased — Wrapped banner, 3 December 2026
+
+The redesigned Home gets a Wrapped card at the top, under the header. It says where Wrapped will remain and
+opens Spotify's own story when tapped.
+
+* The card sits under the Home header and the feed is inset past it. It follows the title out as the page
+  scrolls, and is only installed while the redesigned UI is on.
+* Tapping it opens Wrapped through the same in-process, native and system routes the settings row uses, then
+  removes the card for good. The choice is stored across launches.
+* Wrapped always remains in Settings → PwEevee → Extras, whether or not the banner was dismissed.
+
 ## Unreleased — launch fix, 3 December 2026
 
 The 3.5.8.7 alpha's splash-screen hang, investigated from the reported `[EeveeSpotify] [HCUS] Patched
