@@ -46,9 +46,15 @@ BOOL SGEeveeSpotifyPresent(void) {
     if (!present && !checkedFiles) {
         checkedFiles = YES;
         NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+        NSString *app = NSBundle.mainBundle.bundlePath;
+        NSFileManager *files = NSFileManager.defaultManager;
+        // The IPA pipeline puts both beside Spotify's executable. PwEeveeBundledMods is the fast
+        // path, but these files still identify the copy if an older injection plist lost that key.
         present = [store objectForKey:@"EeveeSpotify_LastBannerVersion"] != nil
-               || [NSFileManager.defaultManager fileExistsAtPath:@"/Library/Application Support/EeveeSpotify.bundle"]
-               || [NSFileManager.defaultManager fileExistsAtPath:@"/var/jb/Library/Application Support/EeveeSpotify.bundle"];
+               || (app && [files fileExistsAtPath:[app stringByAppendingPathComponent:@"EeveeSpotify.bundle"]])
+               || (app && [files fileExistsAtPath:[app stringByAppendingPathComponent:@"Frameworks/EeveeSpotify.dylib"]])
+               || [files fileExistsAtPath:@"/Library/Application Support/EeveeSpotify.bundle"]
+               || [files fileExistsAtPath:@"/var/jb/Library/Application Support/EeveeSpotify.bundle"];
     }
     if (present) SGLog(@"other mods: EeveeSpotify is in the app");
     return present;

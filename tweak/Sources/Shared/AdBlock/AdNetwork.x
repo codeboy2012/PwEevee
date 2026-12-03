@@ -94,7 +94,7 @@ static BOOL isRefetch(NSString *path) {
 // customize, feed, ad and logout responses. When both mods buffer one task, Eevee's hook consumes the
 // body PwEevee replays; Spotify is then told the task completed without receiving it. One mod has to
 // own the whole response path. Eevee does while its request patching is on; PwEevee's in-process ad
-// work stays. The answer is fixed at launch: Eevee's own settings want a restart.
+// work stays. The answer is remembered once Eevee is visibly present: its own settings want a restart.
 static BOOL eeveeOwnsResponses(void) {
     // Never cache the answer before EeveeSpotify is visibly in the app. The build can load its dylib
     // after the first request, and a dispatch_once that saw NO used to freeze PwEevee onto the same
