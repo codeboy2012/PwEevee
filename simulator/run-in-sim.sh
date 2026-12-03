@@ -21,7 +21,14 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 
-IPA="$REPO/ipa/9.1.90-base.ipa"
+# Prefer a local 9.2.4 base, then the older 9.1.90 one the harness was first checked against.
+IPA="${PWEEVEE_SIM_IPA:-}"
+if [ -z "$IPA" ]; then
+    for candidate in "$REPO/ipa/9.2.4-base.ipa" "$REPO"/ipa/com.spotify.client_v9.2.4*.ipa "$REPO/ipa/9.1.90-base.ipa"; do
+        [ -f "$candidate" ] && { IPA="$candidate"; break; }
+    done
+fi
+[ -n "$IPA" ] || IPA="$REPO/ipa/9.2.4-base.ipa"
 BUNDLE_ID="com.spotify.client"
 DEVICE=""
 DYLIB=""

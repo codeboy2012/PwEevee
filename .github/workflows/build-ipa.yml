@@ -3,8 +3,8 @@ name: Build your own PwEevee IPA
 # Fork this repository, run this workflow, and take the built IPA from the run's artifacts. Nothing here is
 # signed: sign the IPA with your own certificate before installing it.
 #
-# The link to a decrypted Spotify IPA is filled in already (the older 9.1.90 base; this tree now targets 9.2.4), so pressing
-# Run is enough; paste another link to build against a different app.
+# Supply a direct link to a stock, decrypted Spotify 9.2.4 IPA (build 920402656) when starting the run. The
+# workflow checks the base before building, so an old or modded IPA cannot produce a build by accident.
 #
 # Everything the build needs is in the repository, EeveeSpotify included (vendor/eevee/*.deb), so a fork builds
 # the same app this one does.
@@ -12,9 +12,8 @@ on:
   workflow_dispatch:
     inputs:
       ipa_url:
-        description: "Direct link to a decrypted Spotify IPA (the default is 9.1.90; this tree now targets 9.2.4)"
-        required: false
-        default: https://files.catbox.moe/9tmvx3.ipa
+        description: "Direct link to a stock, decrypted Spotify 9.2.4 IPA (build 920402656); required"
+        required: true
         type: string
       mode:
         description: "Which build: release is the one people install, build carries FLEX for inspecting screens"
@@ -79,8 +78,10 @@ jobs:
         env:
           IPA_URL: ${{ inputs.ipa_url }}
         run: |
-          # The field's own default, for a run started from the API or a fork whose dispatch form sent nothing.
-          IPA_URL="${IPA_URL:-https://files.catbox.moe/9tmvx3.ipa}"
+          if [ -z "${IPA_URL}" ]; then
+            echo "::error::Paste a direct link to a stock, decrypted Spotify 9.2.4 IPA (build 920402656)."
+            exit 1
+          fi
           echo "build from $IPA_URL"
           mkdir -p ipa
           curl -fsSL --retry 3 "$IPA_URL" -o ipa/spotify.ipa
@@ -89,6 +90,10 @@ jobs:
             *) echo "::error::That link is not an IPA"; exit 1 ;;
           esac
           unzip -l ipa/spotify.ipa | grep -q 'Payload/.*\.app/Info.plist' || { echo "::error::There is no app inside that IPA"; exit 1; }
+          python3 scripts/check-base-ipa.py ipa/spotify.ipa || {
+            echo "::error::The base must be stock, decrypted Spotify 9.2.4 build 920402656."
+            exit 1
+          }
 
       - name: Build
         run: |
