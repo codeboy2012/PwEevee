@@ -3,6 +3,7 @@
   "nightly": "2.1.0-pre",
   "alpha": "3.5.8.7-alpha",
   "version": "3.5.9",
+  "buildSpotify": "9.2.4",
   "releases": {
     "stable": {
       "version": "3.1.6.1",

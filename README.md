@@ -168,6 +168,7 @@ make install     # build, sign with your certificate, push to the phone on USB
 A build reports `update.json`'s `version` unless `VERSION` says otherwise; a release candidate names itself
 `make release VERSION=3.5.9`. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the
 release asset is uploaded as `PwEevee-3.5.9.ipa`, which is the name the feed's download and install buttons use.
+`update.json`'s `buildSpotify` is the base the landing page names; keep it in step with the IPA.
 When the release is published, `scripts/update-source.py --tag v3.5.9` writes its real date, size and URL into
 the matching channel source; the Release docs workflow runs it automatically.
 

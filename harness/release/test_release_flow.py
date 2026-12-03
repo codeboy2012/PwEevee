@@ -82,6 +82,17 @@ class ReleaseFlowTest(unittest.TestCase):
 
     def test_publish_flow_ends_green(self):
         self.publish_source()
+        # The docs writer runs before the feed writer, so it still sees 3.1.6.1 as the stable channel.
+        self.assertEqual(self.docs.update(TAG, "2026-12-08T12:00:00Z", False), 0)
+        self.assertNotIn("is in progress", (self.root / "README.md").read_text(encoding="utf-8"))
+        landing = (self.root / "landing" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<p class="eyebrow">3.5.9 &middot; Spotify 9.2.4</p>', landing)
+        self.assertIn("<dt>Spotify base</dt><dd><code>9.2.4</code></dd>", landing)
+        self.assertIn("the previous stable was 3.1.6.1", landing)
+        self.assertIn("v3.5.9 is the newest build, published 8 December 2026;", landing)
+        self.assertNotIn("every 3.5 build is an alpha", landing)
+        self.assertNotIn("the alpha, its notes", landing)
+
         feed = json.loads((self.root / "update.json").read_text(encoding="utf-8"))
         feed["stable"] = VERSION
         feed["version"] = VERSION
@@ -95,9 +106,11 @@ class ReleaseFlowTest(unittest.TestCase):
         }
         (self.root / "update.json").write_text(
             json.dumps(feed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        self.assertEqual(self.docs.update(TAG, "2026-12-08T12:00:00Z", False), 0)
-        self.assertNotIn("is in progress", (self.root / "README.md").read_text(encoding="utf-8"))
         self.assertEqual(self.docs.check(), 0)
+
+        stale = landing.replace("Spotify 9.2.4", "Spotify 9.9.9")
+        (self.root / "landing" / "index.html").write_text(stale, encoding="utf-8")
+        self.assertNotEqual(self.docs.check(), 0)
 
 
 if __name__ == "__main__":

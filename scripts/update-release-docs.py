@@ -75,10 +75,17 @@ CHANGELOG_ROW = re.compile(
 LANDING_HEAD = re.compile(
     r'<div class="spec-head">\s*<span>Current build</span>\s*<b>([^<]+)</b>'
 )
-LANDING_EYEBROW = re.compile(r'<p class="eyebrow">([^<&]+?) ?&middot;')
+LANDING_EYEBROW = re.compile(r'<p class="eyebrow">(.+?) &middot; Spotify [^<]+</p>')
+LANDING_SPEC_BASE = re.compile(r"(<dt>Spotify base</dt><dd><code>)([^<]+)(</code></dd>)")
+LANDING_ALPHA_BASE = re.compile(
+    r'<article class="channel channel--alpha">.*?on Spotify ([\d]+(?:\.[\d]+)*)', re.S)
 LANDING_CARD = re.compile(
     r"<p>(" + TAG + r") is the newest build, published (" + DATE + r");"
 )
+LANDING_TAIL = re.compile(
+    r"<p>(" + TAG + r") is the newest build, published (" + DATE + r"); (.*?)</p>", re.S
+)
+LANDING_BASE = re.compile(r'<p class="eyebrow">[^<]+? &middot; Spotify ([^<]+)</p>')
 LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
 LANDING_ICONS = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n[ \t]*)")
 LANDING_CHANNEL = re.compile(
@@ -339,6 +346,10 @@ def gather():
     take("landing spec card version", LANDING, LANDING_HEAD)
     take("landing hero eyebrow", LANDING, LANDING_EYEBROW)
     take("landing newest-build line", LANDING, LANDING_CARD)
+    take("landing release tail", LANDING, LANDING_TAIL)
+    take("landing Spotify base", LANDING, LANDING_BASE)
+    take("landing spec Spotify base", LANDING, LANDING_SPEC_BASE)
+    take("landing alpha Spotify base", LANDING, LANDING_ALPHA_BASE)
     take("landing Published row", LANDING, LANDING_PUBLISHED)
     return files, found, missing, "CHANGELOG in-progress heading" in found
 
@@ -356,6 +367,10 @@ def check():
         eyebrow = found["landing hero eyebrow"].group(1).strip()
         spec_version = found["landing spec card version"].group(1).strip()
         published = found["landing Published row"].group(1).strip()
+        landing_base = found["landing Spotify base"].group(1).strip()
+        spec_base = found["landing spec Spotify base"].group(2).strip()
+        alpha_base = found["landing alpha Spotify base"].group(1).strip()
+        tail_tag, tail_date = found["landing release tail"].group(1), found["landing release tail"].group(2)
 
         if in_progress:
             # The newest CHANGELOG section is a release being prepared, not something the docs or the
@@ -379,12 +394,28 @@ def check():
                 if newest.get("version") and spec_version != newest["version"]:
                     problems.append(f"the current-build docs say {spec_version!r}, the newest published "
                                     f"source version is {newest['version']!r}")
+            if spec_base != alpha_base:
+                problems.append(f"the spec card's Spotify base is {spec_base!r}, the alpha card's is "
+                                f"{alpha_base!r}")
             head_date = row_tag = row_date = None
             versions = {"landing spec card": spec_version}
             tags = {"README": readme_tag, "README link": readme_url_tag, "landing card": card_tag}
             dates = {"README": readme_date, "landing card": card_date, "landing Published": published}
         else:
             head_version, head_date = found["CHANGELOG heading"].group(1), found["CHANGELOG heading"].group(2)
+            try:
+                expected_base = json.loads(VERSION_FILE.read_text(encoding="utf-8")).get("buildSpotify")
+            except (OSError, ValueError):
+                expected_base = None
+            if expected_base and landing_base != expected_base:
+                problems.append(f"the landing Spotify base is {landing_base!r}, the build's base is "
+                                f"{expected_base!r}")
+            if expected_base and spec_base != expected_base:
+                problems.append(f"the landing spec card's Spotify base is {spec_base!r}, the build's base "
+                                f"is {expected_base!r}")
+            if tail_tag != card_tag or tail_date != card_date:
+                problems.append(f"the landing release tail says {tail_tag} on {tail_date}, the current "
+                                f"build line says {card_tag} on {card_date}")
             row_version, row_tag, row_date = (
                 found["CHANGELOG at-a-glance row"].group(1), found["CHANGELOG at-a-glance row"].group(2),
                 found["CHANGELOG at-a-glance row"].group(3))
@@ -401,6 +432,8 @@ def check():
         expected_eyebrow = display_of(spec_version)
         if eyebrow != expected_eyebrow:
             problems.append(f"the hero eyebrow says {eyebrow!r}, the spec card says {expected_eyebrow!r}")
+        if landing_base != spec_base:
+            problems.append(f"the hero Spotify base is {landing_base!r}, the spec card says {spec_base!r}")
         if not in_progress and row_version != head_version:
             problems.append("the at-a-glance row and the heading name different versions")
         mismatched_tags = [t for t in tags.values() if version_of(t) != spec_version.rstrip()]
@@ -484,7 +517,7 @@ def changelog_rules(version, tag, date):
     return [("heading", heading, build_heading), ("at-a-glance row", row, build_row)]
 
 
-def landing_rules(version, tag, date):
+def landing_rules(version, tag, date, spotify_base, previous_stable):
     display = display_of(version)
     channel = channel_of(version)
     channel_card = re.compile(
@@ -502,10 +535,23 @@ def landing_rules(version, tag, date):
         return match.group(0).replace(match.group(1), version)
 
     def build_eyebrow(match):
-        return f'<p class="eyebrow">{display} &middot;'
+        return f'<p class="eyebrow">{display} &middot; Spotify {spotify_base}</p>'
+
+    def build_spec_base(match):
+        return f"{match.group(1)}{spotify_base}{match.group(3)}"
 
     def build_card(match):
         return f"<p>{tag} is the newest build, published {date};"
+
+    def build_tail(match):
+        if channel == "stable":
+            if previous_stable and previous_stable != version:
+                ending = f"the previous stable was {previous_stable}."
+            else:
+                ending = "the previous stable is listed on GitHub Releases."
+        else:
+            ending = f"the newest stable is {previous_stable}."
+        return f"<p>{tag} is the newest build, published {date}; {ending}</p>"
 
     def build_published(match):
         return f"<dt>Published</dt><dd>{date}</dd>"
@@ -516,7 +562,9 @@ def landing_rules(version, tag, date):
 
     rules = [("spec card version", LANDING_HEAD, build_head),
              ("hero eyebrow", LANDING_EYEBROW, build_eyebrow),
+             ("spec Spotify base", LANDING_SPEC_BASE, build_spec_base),
              ("newest-build line", LANDING_CARD, build_card),
+             ("release tail", LANDING_TAIL, build_tail),
              (f"{channel} channel card", channel_card, build_channel)]
     if LANDING_PUBLISHED.search(LANDING.read_text(encoding="utf-8")):
         rules.append(("Published row", LANDING_PUBLISHED, build_published))
@@ -532,11 +580,17 @@ def update(tag, date_text, dry_run):
 
     version = version_of(tag)
     date = published_date(date_text)
+    try:
+        feed = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        feed = {}
+    spotify_base = feed.get("buildSpotify") or "9.2.4"
+    previous_stable = feed.get("stable") or "the previous stable"
     report = Report(dry_run)
 
     rewrite(README, readme_rules(tag, date), report)
     rewrite(CHANGELOG, changelog_rules(version, tag, date), report)
-    rewrite(LANDING, landing_rules(version, tag, date), report)
+    rewrite(LANDING, landing_rules(version, tag, date, spotify_base, previous_stable), report)
 
     for where, before, after in report.changes:
         print(f"changed {where}\n    was: {before}\n    now: {after}")
