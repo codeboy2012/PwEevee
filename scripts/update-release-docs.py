@@ -463,6 +463,17 @@ def changelog_rules(version, tag, date):
 
 def landing_rules(version, tag, date):
     display = display_of(version)
+    channel = channel_of(version)
+    channel_card = re.compile(
+        r'(<article class="channel channel--' + channel + r'">)(.*?)(</article>)', re.S)
+
+    def build_channel(match):
+        block = match.group(2)
+        block = re.sub(r'<p class="ver">[^<]*</p>', f'<p class="ver">{version}</p>', block)
+        block = re.sub(r'releases/tag/[^\"]+', f'releases/tag/{tag}', block)
+        block = re.sub(r'<p class="line">.*?</p>', f'<p class="line">The newest {channel} build.</p>',
+                       block, flags=re.S)
+        return match.group(1) + block + match.group(3)
 
     def build_head(match):
         return match.group(0).replace(match.group(1), version)
@@ -482,7 +493,8 @@ def landing_rules(version, tag, date):
 
     rules = [("spec card version", LANDING_HEAD, build_head),
              ("hero eyebrow", LANDING_EYEBROW, build_eyebrow),
-             ("newest-build line", LANDING_CARD, build_card)]
+             ("newest-build line", LANDING_CARD, build_card),
+             (f"{channel} channel card", channel_card, build_channel)]
     if LANDING_PUBLISHED.search(LANDING.read_text(encoding="utf-8")):
         rules.append(("Published row", LANDING_PUBLISHED, build_published))
     else:
