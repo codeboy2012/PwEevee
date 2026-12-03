@@ -51,7 +51,8 @@ NSArray<SGStatsFMStream *> *SGStatsFMCachedHistory(void);
 void SGStatsFMFetchHistory(void (^done)(NSArray<SGStatsFMStream *> *streams, NSString *message));
 
 // The current track's all-time play count. `found` is NO when the account is private, the track is
-// not in stats.fm's catalog, or there is no connected account. It is fetched for each track
-// activation rather than cached for the session, so a replay or a retry asks again.
+// not in stats.fm's catalog, or there is no connected account; `failed` means a request failed and
+// the caller may retry. It is fetched for each track activation rather than cached for the session,
+// so a replay or a retry asks again.
 void SGStatsFMPlayCount(NSString *title, NSString *artist, NSString *uri,
-                        void (^done)(NSUInteger count, BOOL found));
+                        void (^done)(NSUInteger count, BOOL found, BOOL failed));

@@ -11,6 +11,8 @@ static NSHashTable<UIView *> *sg_covers;
 @interface SGStatsFMPlayCountBadge : UIView
 @property (nonatomic, strong) UILabel *label;
 @property (nonatomic, copy) NSString *uri;
+@property (nonatomic) BOOL failed;
+@property (nonatomic) NSTimeInterval retryAt;
 @end
 
 @implementation SGStatsFMPlayCountBadge
@@ -92,13 +94,28 @@ static void updateBadge(UIView *cover, BOOL force) {
         return;
     }
 
-    if (force || ![badge.uri isEqualToString:uri]) {
+    BOOL retry = badge.failed && [NSDate timeIntervalSinceReferenceDate] >= badge.retryAt;
+    if (force || retry || ![badge.uri isEqualToString:uri]) {
         badge.uri = uri;
+        badge.failed = NO;
+        badge.retryAt = 0;
         badge.hidden = YES;
         badge.label.text = nil;
         // Each activation asks again: a replay must not keep the count from its first play.
-        SGStatsFMPlayCount(title, artist ?: @"", uri, ^(NSUInteger count, BOOL known) {
+        SGStatsFMPlayCount(title, artist ?: @"", uri, ^(NSUInteger count, BOOL known, BOOL failed) {
             if (![badge.uri isEqualToString:uri]) return;
+            if (failed) {
+                badge.failed = YES;
+                badge.retryAt = [NSDate timeIntervalSinceReferenceDate] + 30;
+                [badge showCount:0];
+                // A single timeout or 429 should not hide the count for the rest of the track.
+                __weak UIView *weakCover = badge.superview;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                    UIView *cover = weakCover;
+                    if (cover) updateBadge(cover, NO);
+                });
+                return;
+            }
             [badge showCount:known ? count : 0];
             placeBadge(badge, badge.superview);
         });

@@ -98,11 +98,17 @@ static void openStats(SGStatsFMRange range) {
     }
     UIAlertController *loading = [UIAlertController alertControllerWithTitle:rangeName(range)
         message:@"Loading stats.fm's totals and tops…" preferredStyle:UIAlertControllerStyleAlert];
+    __block BOOL cancelled = NO;
+    [loading addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
+                                              handler:^(UIAlertAction *action) { cancelled = YES; }]];
     // Start the request only once the alert is actually on screen: a cached or disconnected reply
     // arrives synchronously and would otherwise dismiss an alert that has not been presented yet.
     [host presentViewController:loading animated:YES completion:^{
+        if (cancelled) return;
         SGStatsFMFetchStats(range, ^(SGStatsFMStats *stats, NSString *message) {
+            if (cancelled) return;
             [loading dismissViewControllerAnimated:YES completion:^{
+                if (cancelled) return;
                 if (!stats) {
                     showAlert(@"Could not load stats.fm", message ?: @"stats.fm did not return any listening statistics.");
                     return;
@@ -123,9 +129,15 @@ static void openHistory(void) {
     }
     UIAlertController *loading = [UIAlertController alertControllerWithTitle:@"Listening history"
         message:@"Loading the newest 50 plays from stats.fm…" preferredStyle:UIAlertControllerStyleAlert];
+    __block BOOL cancelled = NO;
+    [loading addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
+                                              handler:^(UIAlertAction *action) { cancelled = YES; }]];
     [host presentViewController:loading animated:YES completion:^{
+        if (cancelled) return;
         SGStatsFMFetchHistory(^(NSArray<SGStatsFMStream *> *streams, NSString *message) {
+            if (cancelled) return;
             [loading dismissViewControllerAnimated:YES completion:^{
+                if (cancelled) return;
                 if (!streams) {
                     showAlert(@"Could not load history", message ?: @"stats.fm did not return any recent plays.");
                     return;
