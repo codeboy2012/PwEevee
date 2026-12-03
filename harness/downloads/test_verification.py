@@ -66,6 +66,9 @@ class VerificationTests(unittest.TestCase):
         self.assertIn("0x23f00", guard_header(PROFILE_924))
         self.assertIn("SAPKeyModeCaveOffset=0", key_header(PROFILE_924))
         self.assertIn("d7a6a3ae", PROFILE_924.uuid.hex())
+        fingerprint = profile_fingerprint(PROFILE_924)
+        for constant in ("0x104dc5bec", "0x100023f00", "0x10643c460", "0x340", "0x0", "no-trace"):
+            self.assertIn(constant, fingerprint)
 
 
 if __name__ == "__main__":

@@ -247,9 +247,9 @@ static BOOL nativeState(id wrapper,void **manager,uintptr_t *image,NSMutableDict
     out[@"music_limit"]=@(tracks);out[@"music_duration_seconds"]=@(duration);
     out[@"episode_limit"]=@(episodes);out[@"episode_duration_seconds"]=@(episodeDuration);out[@"abp_duration_seconds"]=@(abpDuration);
     out[@"supported_build"]=@YES;*manager=(void *)pointer;
-    // Флаги самой очереди офлайна. Смещения сняты отладчиком на этой же сборке
-    // (build/device-v14/queue_breakpoint.py): manager+0x220, вот что отвечает на
-    // вопрос «почему трек стоит в waiting» — сеть, политика соединения, лицензия.
+    // Queue flags are verified for 9.1.90 only (manager+0x220, recorded there by
+    // build/device-v14/queue_breakpoint.py). 9.2.4 leaves this offset unset, so
+    // its page reports the flags as unavailable instead of reading guessed memory.
     out[@"queue_flags_valid"]=@NO;
     uint8_t flags[0x30];
     if(SAPNativeQueueFlagsOffset && readMemory(pointer+SAPNativeQueueFlagsOffset,flags,sizeof(flags))) {

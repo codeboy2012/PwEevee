@@ -192,9 +192,10 @@ def guard_header(profile=None):
 
 
 def profile_fingerprint(profile):
-    """Stable ASCII identity for the companion and the built executable."""
-    return ':'.join((profile.version, profile.uuid.hex(), hex(profile.setter), hex(profile.key_call_site),
-                     hex(profile.state_base)))
+    """Stable ASCII identity for every native constant the companion compiles in."""
+    return ':'.join((profile.version, profile.uuid.hex(), hex(profile.setter), hex(profile.cave),
+                     hex(profile.key_call_site), hex(profile.state_base), hex(profile.queue_flags_offset),
+                     hex(profile.manager_vtable), 'trace' if profile.trace else 'no-trace'))
 
 
 def native_profile_header(profile):
