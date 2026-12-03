@@ -81,6 +81,8 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 - **stats.fm**: connect a public stats.fm profile to see its listening time, top tracks and artists for the
   last 4 weeks, 6 months and all time, its newest 50 plays, and the playing track's play count on the full
   player's cover. No password or token is stored; the public profile username is all the mod keeps.
+- **Wrapped**: Settings → PwEevee → Extras → Wrapped opens Spotify's own Wrapped story; the route is present
+  in the 9.2.4 app.
 - **Other mods**: EeveeSpotify's own switches, read and written where it keeps them, with the ones PwEevee
   owns greyed out unless duplicates are explicitly allowed.
 - **Experimental**: an honest page for Chroma 1.2.0-beta.3's free features, listing what has been ported
@@ -160,14 +162,17 @@ link-routing and extension packaging checks, `make log` to stream the tweak's lo
 
 ### Building in GitHub Actions
 
-`.github/workflows/build-ipa.yml` is `workflow_dispatch` only: fork the repository, press **Run workflow**, and
-take the IPA from the run. No secrets and no certificate — the artifact is unsigned, like every other build here.
+`.github/workflows/build-ipa.yml` is `workflow_dispatch` only: fork the repository, paste a direct link to a stock,
+decrypted **Spotify 9.2.4** IPA (build `920402656`), press **Run workflow**, and take the IPA from the run. The
+workflow refuses another version, an encrypted base, or an already-modded IPA before it builds. No secrets and no
+certificate — the artifact is unsigned, like every other build here.
 
 What it does, in order: checks out the tree, hides the IPA link from the log, sets up the latest Xcode, checks out
 Theos into the workspace with its submodules, runs `brew install make dpkg ldid` and `pip install cyan`, refuses to
-continue without an iPhoneOS 26 SDK, downloads the IPA from the `ipa_url` input, builds `release` (or `build`,
-which carries FLEX), writes each IPA's size and SHA-256 into the run summary, and uploads `out/*.ipa` as the
-`PwEevee-ipa` artifact — or to `filebin.net` instead, if that is what you picked.
+continue without an iPhoneOS 26 SDK, downloads the IPA from the required `ipa_url` input and runs
+`scripts/check-base-ipa.py` on it, builds `release` (or `build`, which carries FLEX), writes each IPA's size and
+SHA-256 into the run summary, and uploads `out/*.ipa` as the `PwEevee-ipa` artifact — or to `filebin.net` instead,
+if that is what you picked.
 
 It needs nothing that is not committed. Every path it touches is at the root of this repository: `Makefile`,
 `scripts/pipeline.sh`, `vendor/eevee/` (EeveeSpotify), `vendor/audio/` (the audio effects' libraries), `ipa/` and
@@ -183,8 +188,8 @@ passed every step and produced `PwEevee-3.5.7.ipa`: 272,995,674 bytes, SHA-256
 `SpotifyAudioProbe` and `SpotifyGlassAppGroups` inside and no FLEX, which is what `release` means. A clean clone,
 nothing secret in the repository, an installable-unsigned IPA out.
 
-Two things worth knowing: the default `ipa_url` is a catbox.moe link to a decrypted 9.1.90 IPA (paste a 9.2.4 link to build the current target) and will rot
-eventually — paste your own link when it does — and the artifact expires on GitHub's 90-day retention.
+Two things worth knowing: `ipa_url` has no default, so a direct 9.2.4 link must be supplied and is not stored in
+the repository; and the artifact expires on GitHub's 90-day retention.
 
 ### The simulator harness
 
