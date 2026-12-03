@@ -5,8 +5,10 @@
 // empty. With Spoof Premium on, the bootstrap and customize bodies are rewritten by Premium.m
 // before the client sees them, the endpoints the server would use to log the account out are
 // answered as if they succeeded, and past the first thirty seconds the re-fetches that could bring
-// the real state back are canceled before they leave. Feeds go through Feeds.m. Everything here is
-// EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1 either.
+// the real state back are canceled before they leave. Feeds go through Feeds.m. When EeveeSpotify
+// is loaded and patching, it owns the whole response path instead and none of these hooks touch a
+// body. Everything here is EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1
+// either.
 #import "Core/SGCore.h"
 #import "Core/SGURLSession.h"
 #import "Shared/Compatibility/Mods.h"

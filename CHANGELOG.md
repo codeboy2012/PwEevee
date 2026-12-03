@@ -43,8 +43,9 @@ disappears about a minute later, consistent with a watchdog kill.
   its in-process ad filtering, and still handles the response path when Eevee's patching is disabled or
   `EEVEE_DISABLE_ALL` is set.
 * `eeveeHasPatchedBootstrap` is no longer written; even before this change it did not gate Eevee's hook.
-* Both the 9.1.90 and 9.2.4 IPAs were rebuilt with the change. Neither has been run on a device, so issue #9
-  stays open until a clean launch is confirmed.
+* The 9.1.90 and 9.2.4 IPAs were rebuilt with the change and EeveeSpotify 7.5.1; a separate 9.1.90 control
+  keeps the release's 7.5.0. None has been run on a device, so issue #9 stays open until a clean launch is
+  confirmed.
 
 ## 3.5.8.7-alpha — 30 November 2026
 
