@@ -14,6 +14,10 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from release_common import channel_of, is_rc, refuse_rc
+
 VERSION = "3.5.9"
 SIZE = 274463379
 TAG = "v" + VERSION
@@ -79,6 +83,24 @@ class ReleaseFlowTest(unittest.TestCase):
         self.docs.LANDING.write_text(page.replace("<b>3.5.8.7-alpha</b>", "<b>3.5.7-alpha</b>"),
                                      encoding="utf-8")
         self.assertNotEqual(self.docs.check(), 0)
+
+    def test_release_candidates_never_reach_a_channel(self):
+        self.assertEqual(channel_of("3.5.9-rc.1"), "rc")
+        self.assertTrue(is_rc("3.5.9-RC2"))
+        self.assertFalse(is_rc("3.5.9"))
+        for tag in ("v3.5.9-rc.1", "v3.5.9-RC2"):
+            with self.assertRaises(SystemExit):
+                refuse_rc(tag)
+
+        old_argv = sys.argv
+        try:
+            sys.argv = ["update-source.py", "--tag", "v3.5.9-rc.1"]
+            with self.assertRaises(SystemExit):
+                self.source.main()
+        finally:
+            sys.argv = old_argv
+        self.assertEqual(json.loads((self.root / "source.json").read_text())["apps"][0]["versions"][0]
+                         ["version"], "3.1.6.1")
 
     def test_feed_writer_keeps_the_build_base(self):
         feed = load("release_feed", ROOT / "scripts" / "update-feed.py")

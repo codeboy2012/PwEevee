@@ -19,6 +19,8 @@ import re
 import urllib.parse
 import urllib.request
 
+from release_common import channel_of, refuse_rc, version_key, version_of
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPOSITORY = "codeboy2012/PwEevee"
 SOURCES = {
@@ -27,25 +29,6 @@ SOURCES = {
     "nightly": ROOT / "source-nightly.json",
 }
 LABELS = {"stable": "STABLE", "alpha": "ALPHA", "nightly": "NIGHTLY"}
-
-
-def version_of(tag):
-    return tag[1:] if tag.startswith("v") else tag
-
-
-def channel_of(version):
-    version = version.lower()
-    if "alpha" in version or "beta" in version:
-        return "alpha"
-    if "nightly" in version or version.endswith("-pre"):
-        return "nightly"
-    return "stable"
-
-
-def version_key(version):
-    core, _, prerelease = version.lower().partition("-")
-    numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
-    return numbers, 1 if not prerelease else 0, prerelease
 
 
 def fetch_release(tag):
@@ -110,6 +93,7 @@ def main():
     release = fetch_release(args.tag)
     tag = release.get("tag_name") or args.tag
     version = version_of(tag)
+    refuse_rc(tag)
     channel = channel_of(version)
     path = SOURCES[channel]
     data = json.loads(path.read_text(encoding="utf-8"))

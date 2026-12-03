@@ -20,31 +20,13 @@ import re
 import urllib.parse
 import urllib.request
 
+from release_common import channel_of, refuse_rc, version_key, version_of
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FEED = ROOT / "update.json"
 REPOSITORY = "codeboy2012/PwEevee"
 SIDELOADLY = "https://sideloadly.io/"
 ESIGN = "https://esign-ios.app/"
-
-
-def version_of(tag):
-    return tag[1:] if tag.startswith("v") else tag
-
-
-def channel_of(version):
-    version = version.lower()
-    if "alpha" in version or "beta" in version:
-        return "alpha"
-    if "nightly" in version or version.endswith("-pre"):
-        return "nightly"
-    return "stable"
-
-
-def version_key(version):
-    """3.1.6.1 sorts above 3.1.6, and a release above the same numbers' prerelease."""
-    core, _, prerelease = version.lower().partition("-")
-    numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
-    return numbers, 1 if not prerelease else 0, prerelease
 
 
 def fetch_release(tag):
@@ -140,6 +122,7 @@ def main():
 
     tag = release.get("tag_name") or args.tag
     version = version_of(tag)
+    refuse_rc(tag)
     channel = channel_of(version)
     feed = json.loads(FEED.read_text(encoding="utf-8"))
 

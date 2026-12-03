@@ -44,6 +44,8 @@ import pathlib
 import re
 import sys
 
+from release_common import channel_of, refuse_rc, version_key, version_of
+
 MONTHS = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -109,27 +111,6 @@ def published_date(value):
     except ValueError:
         raise SystemExit(f"cannot read the publication time {value!r}")
     return f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}"
-
-
-def version_of(tag):
-    return tag[1:] if tag.startswith("v") else tag
-
-
-def version_key(version):
-    """3.5.8.7-alpha sorts above 3.5.8-alpha and below 3.5.8.7."""
-    core, _, prerelease = str(version).lower().partition("-")
-    numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
-    return numbers, 1 if not prerelease else 0, prerelease
-
-
-def channel_of(version):
-    """3.5.8-alpha is alpha, 2.1.0-pre is nightly, 3.1.6.1 is stable."""
-    version = version.lower()
-    if "alpha" in version or "beta" in version:
-        return "alpha"
-    if "nightly" in version or version.endswith("-pre"):
-        return "nightly"
-    return "stable"
 
 
 def display_of(version):
@@ -574,6 +555,7 @@ def landing_rules(version, tag, date, spotify_base, previous_stable):
 
 
 def update(tag, date_text, dry_run):
+    refuse_rc(tag)
     for path in (README, CHANGELOG, LANDING):
         if not path.exists():
             raise SystemExit(f"missing {path}")
