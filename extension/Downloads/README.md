@@ -9,7 +9,7 @@ second verified profile for Spotify 9.2.4. It is licensed
 GPL-3.0 (`LICENSE-Pixie-GPL-3.0`); its notices stay as they are.
 
     src/      the companion library, built into SpotifyAudioProbe.dylib and injected beside the tweak
-    tools/    build_downloads.py (run by scripts/pipeline.sh) and the three guarded patchers it uses
+    tools/    build_downloads.py (run by scripts/pipeline.sh) and the guarded patch tools it uses
 
 ## What happens at build time
 
