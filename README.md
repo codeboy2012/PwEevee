@@ -44,11 +44,13 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 > **This tree is the 3.5 alpha, published as
 > [v3.5.8.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha) on 30 November 2026.**
 >
-> **Launch fix, 29 November 2026:** the first 3.5.8-alpha asset hung on the splash screen. The
-> `eeveeHasPatchedBootstrap` write in 3.5.8.7 did not fix every device because EeveeSpotify 7.5.0 never
-> read that key; that write is gone. This tree cannot yet prove the 9.1.90 launch hang is fixed: a debug log
-> from the affected device (`eeveespotify_debug.log`, from Settings → Privacy & Security → Analytics &
-> Improvements → Analytics Data → Spotify-…) is needed. 3.5.7-alpha is superseded.
+> **Launch fix, 3 December 2026:** the 3.5.8.7 release carries EeveeSpotify 7.5.0, whose response hook and
+> PwEevee's own both buffered the same bootstrap reply. Eevee consumed the body PwEevee replayed, so Spotify
+> received a completion without it and stayed on the splash until the watchdog killed it. The
+> `eeveeHasPatchedBootstrap` write could not prevent that and is gone; PwEevee now leaves bootstrap, customize
+> and feed rewrites to Eevee while Eevee's request patching is on, and still answers its own ad and logout
+> probes. The rebuilt 9.1.90 and 9.2.4 IPAs carry this, but neither has been run on a device, so issue #9
+> stays open until a clean launch is confirmed. 3.5.7-alpha is superseded.
 > `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is not in a 9.2.4 build yet: its engine is verified only for 9.1.90, so the pipeline skips it. The mod's own screens can be drawn
 > in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
 > change without notice, and bugs are expected. The last stable release is **v3.1.6.1**, still on

@@ -30,6 +30,20 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
+## Unreleased — launch fix, 3 December 2026
+
+The 3.5.8.7 alpha's splash-screen hang, traced from the reported `[EeveeSpotify] [HCUS] Patched bootstrap`
+log. The release carries EeveeSpotify 7.5.0, which hooks the same bootstrap, customize and feed responses as
+PwEevee. Both mods buffered one task: Eevee's hook consumed the body PwEevee replayed, Spotify received a
+completion without it, and the process was watchdog-killed on the splash about a minute later.
+
+* PwEevee's response hooks now stand down from the rewrites EeveeSpotify already owns while Eevee's request
+  patching is on. Its ad and logout blocking stay on, and PwEevee still patches those responses when Eevee's
+  patching is disabled.
+* `eeveeHasPatchedBootstrap` is no longer written; even before this change it did not gate Eevee's hook.
+* Both the 9.1.90 and 9.2.4 IPAs were rebuilt with the change. Neither has been run on a device, so issue #9
+  stays open until a clean launch is confirmed.
+
 ## 3.5.8.7-alpha — 30 November 2026
 
 The 3.5.8 alpha's build, with PwEevee updating itself from `update.json` and the update feed's own screens.
