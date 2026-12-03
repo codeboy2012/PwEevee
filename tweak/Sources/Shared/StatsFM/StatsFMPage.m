@@ -82,7 +82,14 @@ static void connectAccount(void) {
 
 #pragma mark - loading
 
+static BOOL requireAccount(void) {
+    if (SGStatsFMConnected()) return YES;
+    showAlert(@"Connect stats.fm", @"Connect your public stats.fm profile above first.");
+    return NO;
+}
+
 static void openStats(SGStatsFMRange range) {
+    if (!requireAccount()) return;
     UIViewController *host = SGTopController();
     SGStatsFMStats *cached = SGStatsFMCachedStats(range);
     if (cached) {
@@ -91,19 +98,23 @@ static void openStats(SGStatsFMRange range) {
     }
     UIAlertController *loading = [UIAlertController alertControllerWithTitle:rangeName(range)
         message:@"Loading stats.fm's totals and tops…" preferredStyle:UIAlertControllerStyleAlert];
-    [host presentViewController:loading animated:YES completion:nil];
-    SGStatsFMFetchStats(range, ^(SGStatsFMStats *stats, NSString *message) {
-        [loading dismissViewControllerAnimated:YES completion:^{
-            if (!stats) {
-                showAlert(@"Could not load stats.fm", message ?: @"stats.fm did not return any listening statistics.");
-                return;
-            }
-            SGShowPage(host, SGStatsFMStatsPage(range, stats));
-        }];
-    });
+    // Start the request only once the alert is actually on screen: a cached or disconnected reply
+    // arrives synchronously and would otherwise dismiss an alert that has not been presented yet.
+    [host presentViewController:loading animated:YES completion:^{
+        SGStatsFMFetchStats(range, ^(SGStatsFMStats *stats, NSString *message) {
+            [loading dismissViewControllerAnimated:YES completion:^{
+                if (!stats) {
+                    showAlert(@"Could not load stats.fm", message ?: @"stats.fm did not return any listening statistics.");
+                    return;
+                }
+                SGShowPage(host, SGStatsFMStatsPage(range, stats));
+            }];
+        });
+    }];
 }
 
 static void openHistory(void) {
+    if (!requireAccount()) return;
     UIViewController *host = SGTopController();
     NSArray<SGStatsFMStream *> *cached = SGStatsFMCachedHistory();
     if (cached) {
@@ -111,17 +122,18 @@ static void openHistory(void) {
         return;
     }
     UIAlertController *loading = [UIAlertController alertControllerWithTitle:@"Listening history"
-        message:@"Loading recent plays from stats.fm…" preferredStyle:UIAlertControllerStyleAlert];
-    [host presentViewController:loading animated:YES completion:nil];
-    SGStatsFMFetchHistory(^(NSArray<SGStatsFMStream *> *streams, NSString *message) {
-        [loading dismissViewControllerAnimated:YES completion:^{
-            if (!streams) {
-                showAlert(@"Could not load history", message ?: @"stats.fm did not return any recent plays.");
-                return;
-            }
-            SGShowPage(host, SGStatsFMHistoryPage(streams));
-        }];
-    });
+        message:@"Loading the newest 50 plays from stats.fm…" preferredStyle:UIAlertControllerStyleAlert];
+    [host presentViewController:loading animated:YES completion:^{
+        SGStatsFMFetchHistory(^(NSArray<SGStatsFMStream *> *streams, NSString *message) {
+            [loading dismissViewControllerAnimated:YES completion:^{
+                if (!streams) {
+                    showAlert(@"Could not load history", message ?: @"stats.fm did not return any recent plays.");
+                    return;
+                }
+                SGShowPage(host, SGStatsFMHistoryPage(streams));
+            }];
+        });
+    }];
 }
 
 #pragma mark - period page
@@ -138,8 +150,12 @@ static UIViewController *SGStatsFMStatsPage(SGStatsFMRange range, SGStatsFMStats
     for (SGStatsFMTop *top in stats.topTracks) {
         SGModRow *row = SGStatRow([NSString stringWithFormat:@"%ld. %@", (long)top.position, top.name],
             ^NSString *{ return playsText(top.plays); });
-        row.subtitle = top.ms ? [NSString stringWithFormat:@"%@ · %@", top.detail ?: @"", durationText(top.ms)]
-                              : top.detail;
+        if (top.ms) {
+            row.subtitle = top.detail.length ? [NSString stringWithFormat:@"%@ · %@", top.detail, durationText(top.ms)]
+                                             : durationText(top.ms);
+        } else {
+            row.subtitle = top.detail.length ? top.detail : nil;
+        }
         [tracks addObject:row];
     }
     if (!tracks.count) [tracks addObject:SGStatRow(@"Nothing in this period", nil)];
@@ -153,9 +169,10 @@ static UIViewController *SGStatsFMStatsPage(SGStatsFMRange range, SGStatsFMStats
     }
     if (!artists.count) [artists addObject:SGStatRow(@"Nothing in this period", nil)];
 
-    SGModRow *history = SGStatActionRow(@"Listening history", @"Recent plays from stats.fm",
+    SGModRow *history = SGStatActionRow(@"Listening history", @"The newest 50 plays from stats.fm",
         ^NSString *{ return SGStatsFMCachedHistory() ? @"Open" : @"Load"; }, ^{ openHistory(); });
     history.symbol = @"clock.arrow.circlepath";
+    history.refreshOn = SGStatsFMDataDidChangeNotification;
 
     SGModPage *page = [[SGModPage alloc] initWithTitle:[NSString stringWithFormat:@"stats.fm · %@", rangeName(range)]
         intro:@"These are stats.fm's own counts for your account, not PwEevee's local play log."
@@ -165,8 +182,7 @@ static UIViewController *SGStatsFMStatsPage(SGStatsFMRange range, SGStatsFMStats
             SGSection(@"Top artists", artists),
             SGSection(nil, @[history]),
         ]
-        footer:@"Stats.fm only counts plays it has imported or synced, so its totals can be lower than PwEevee's Listening stats. Top lists show the first 10."];
-    history.refreshOn = SGStatsFMDataDidChangeNotification;
+        footer:@"Stats.fm only counts plays it has imported or synced, so its totals can be lower than PwEevee's Listening stats. Top lists show the first 10; history shows the newest 50 plays."];
     return page;
 }
 
@@ -175,9 +191,8 @@ static UIViewController *SGStatsFMStatsPage(SGStatsFMRange range, SGStatsFMStats
 static UIViewController *SGStatsFMHistoryPage(NSArray<SGStatsFMStream *> *streams) {
     NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
     for (SGStatsFMStream *stream in streams) {
-        // stats.fm's recent-history response has no listened duration (only the track's length), so
-        // leave the value empty rather than claim it was a zero-minute play.
-        SGModRow *row = SGStatRow(stream.name, ^NSString *{ return stream.ms > 0 ? durationText(stream.ms) : @""; });
+        // The recent-history response has no listened duration, so the date and artist carry the row.
+        SGModRow *row = SGStatRow(stream.name, nil);
         NSMutableArray<NSString *> *parts = [NSMutableArray array];
         if (stream.artist.length) [parts addObject:stream.artist];
         if (stream.album.length) [parts addObject:stream.album];
@@ -188,7 +203,7 @@ static UIViewController *SGStatsFMHistoryPage(NSArray<SGStatsFMStream *> *stream
     }
     if (!rows.count) [rows addObject:SGStatRow(@"No recent plays", nil)];
     return [[SGModPage alloc] initWithTitle:@"Listening history"
-        intro:@"The most recent plays stats.fm has for your account."
+        intro:@"The newest 50 plays stats.fm has for your account."
         sections:@[SGSection(nil, rows)]
         footer:@"Newest first. A play appears after stats.fm has imported or synced it; stats.fm can lag behind Spotify."];
 }
@@ -224,9 +239,9 @@ UIViewController *SGStatsFMSettingsPage(void) {
         row.refreshOn = SGStatsFMDataDidChangeNotification;
         [listening addObject:row];
     }
-    SGModRow *history = SGStatActionRow(@"Listening history", @"Recent plays from stats.fm",
+    SGModRow *history = SGStatActionRow(@"Listening history", @"The newest 50 plays from stats.fm",
         ^NSString *{ NSArray *plays = SGStatsFMCachedHistory();
-            return plays ? [NSString stringWithFormat:@"%lu plays", (unsigned long)plays.count] : @"Tap to load"; },
+            return plays ? [NSString stringWithFormat:@"%lu recent", (unsigned long)plays.count] : @"Tap to load"; },
         ^{ openHistory(); });
     history.symbol = @"clock.arrow.circlepath";
     history.refreshOn = SGStatsFMDataDidChangeNotification;
@@ -240,17 +255,12 @@ UIViewController *SGStatsFMSettingsPage(void) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGStatsFMPlayerSettingDidChangeNotification object:nil];
     };
 
-    SGModRow *accountHelp = SGStatRow(@"How it connects", ^NSString *{ return SGStatsFMConnected() ? @"Connected" : @"Public profile"; });
-    accountHelp.subtitle = @"PwEevee only reads your public stats. It never asks for your stats.fm password.";
-    accountHelp.symbol = @"lock.shield";
-
     return [[SGModPage alloc] initWithTitle:@"stats.fm"
         intro:@"Your stats.fm listening totals, top tracks and artists, recent history, and the playing track's play count on the player."
         sections:@[
             SGSection(@"Account", account),
             SGSection(@"Listening", listening),
             SGSection(@"Now Playing", @[playCount]),
-            SGSection(nil, @[accountHelp]),
         ]
         footer:@"stats.fm must have a public profile. Its counts can lag behind Spotify and can be lower than PwEevee's local Listening stats; the local log is kept separately."];
 }

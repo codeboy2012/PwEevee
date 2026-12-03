@@ -138,7 +138,6 @@ static NSMutableDictionary<NSNumber *, SGStatsFMStats *> *sg_statsCache;
 static NSMutableDictionary<NSNumber *, NSDate *> *sg_statsTimes;
 static NSArray<SGStatsFMStream *> *sg_history;
 static NSDate *sg_historyTime;
-static NSMutableDictionary<NSString *, id> *sg_playCounts;
 static NSMutableDictionary<NSString *, NSMutableArray<id> *> *sg_waitingCounts;
 static NSUInteger sg_generation;
 
@@ -148,7 +147,6 @@ static void SGStatsFMClearCaches(void) {
     [sg_statsTimes removeAllObjects];
     sg_history = nil;
     sg_historyTime = nil;
-    [sg_playCounts removeAllObjects];
     [sg_waitingCounts removeAllObjects];
 }
 
@@ -182,6 +180,15 @@ void SGStatsFMConnect(NSString *username, void (^done)(BOOL connected, NSString 
             if (done) done(NO, message ?: [NSString stringWithFormat:@"No public stats.fm profile named @%@.", raw]);
             return;
         }
+        NSDictionary *privacy = SGStatsFMDictionary(item[@"privacySettings"]);
+        NSArray<NSString *> *needs = @[@"streamStats", @"topTracks", @"topArtists", @"recentlyPlayed"];
+        for (NSString *key in needs) {
+            id flag = privacy[key];
+            if ([flag isKindOfClass:NSNumber.class] && ![flag boolValue]) {
+                if (done) done(NO, @"Your stats.fm listening statistics are private. In stats.fm's privacy settings, make listening stats, top lists and recent plays public, then connect again.");
+                return;
+            }
+        }
         NSString *custom = SGStatsFMString(item[@"customId"]);
         NSString *stored = custom.length ? custom : raw;
         [NSUserDefaults.standardUserDefaults setObject:stored forKey:SGKeyStatsFMUsername];
@@ -214,12 +221,7 @@ static NSArray<SGStatsFMTop *> *SGStatsFMTops(NSArray *rows, BOOL artists) {
         top.name = name;
         top.plays = SGStatsFMUInt(row[@"streams"]);
         top.ms = SGStatsFMInt64(row[@"playedMs"]);
-        if (!artists) {
-            top.detail = SGStatsFMJoin(SGStatsFMArray(entity[@"artists"]));
-            NSArray *spotify = SGStatsFMArray(SGStatsFMDictionary(entity[@"externalIds"])[@"spotify"]);
-            NSString *track = SGStatsFMString(spotify.firstObject);
-            if (track.length) top.spotifyURI = [NSString stringWithFormat:@"spotify:track:%@", track];
-        }
+        if (!artists) top.detail = SGStatsFMJoin(SGStatsFMArray(entity[@"artists"]));
         [out addObject:top];
     }];
     return out;
@@ -356,10 +358,6 @@ void SGStatsFMFetchHistory(void (^done)(NSArray<SGStatsFMStream *> *streams, NSS
             stream.name = name;
             stream.artist = SGStatsFMJoin(SGStatsFMArray(track[@"artists"]));
             stream.album = SGStatsFMString(SGStatsFMDictionary(SGStatsFMArray(track[@"albums"]).firstObject)[@"name"]);
-            NSArray *spotify = SGStatsFMArray(SGStatsFMDictionary(track[@"externalIds"])[@"spotify"]);
-            NSString *trackID = SGStatsFMString(spotify.firstObject);
-            if (trackID.length) stream.spotifyURI = [NSString stringWithFormat:@"spotify:track:%@", trackID];
-            stream.ms = SGStatsFMInt64(row[@"playedMs"]);
             NSString *end = SGStatsFMString(row[@"endTime"]);
             stream.date = end.length ? ([fractional dateFromString:end] ?: [plain dateFromString:end]) : nil;
             [streams addObject:stream];
@@ -410,10 +408,8 @@ static void SGStatsFMPerformPlayCount(NSString *title, NSString *artist, NSStrin
     if (!sg_waitingCounts) sg_waitingCounts = [NSMutableDictionary dictionary];
     void (^finish)(NSUInteger, BOOL) = ^(NSUInteger count, BOOL found) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!sg_playCounts) sg_playCounts = [NSMutableDictionary dictionary];
             if (!sg_waitingCounts) sg_waitingCounts = [NSMutableDictionary dictionary];
             if (generation != sg_generation || ![account isEqualToString:SGStatsFMUsername() ?: @""]) return;
-            sg_playCounts[uri] = found ? @(count) : NSNull.null;
             NSArray<id> *callbacks = sg_waitingCounts[uri];
             [sg_waitingCounts removeObjectForKey:uri];
             for (id callback in callbacks) ((void (^)(NSUInteger, BOOL))callback)(count, found);
@@ -454,25 +450,11 @@ static void SGStatsFMPerformPlayCount(NSString *title, NSString *artist, NSStrin
     });
 }
 
-NSUInteger SGStatsFMCachedPlayCount(NSString *uri, BOOL *found) {
-    if (found) *found = NO;
-    id cached = uri.length ? sg_playCounts[uri] : nil;
-    if (!cached) return 0;
-    if (found) *found = YES;
-    return [cached isKindOfClass:NSNumber.class] ? [cached unsignedIntegerValue] : 0;
-}
-
 void SGStatsFMPlayCount(NSString *title, NSString *artist, NSString *uri,
                         void (^done)(NSUInteger count, BOOL found)) {
     if (!done) return;
     if (!SGStatsFMConnected() || !uri.length) {
         done(0, NO);
-        return;
-    }
-    BOOL found = NO;
-    NSUInteger cached = SGStatsFMCachedPlayCount(uri, &found);
-    if (found) {
-        done(cached, YES);
         return;
     }
     if (!sg_waitingCounts) sg_waitingCounts = [NSMutableDictionary dictionary];

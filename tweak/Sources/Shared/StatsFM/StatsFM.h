@@ -17,7 +17,7 @@ typedef NS_ENUM(NSInteger, SGStatsFMRange) {
 
 @interface SGStatsFMTop : NSObject
 @property (nonatomic) NSInteger position;
-@property (nonatomic, copy) NSString *name, *detail, *spotifyURI;
+@property (nonatomic, copy) NSString *name, *detail;
 @property (nonatomic) NSUInteger plays;
 @property (nonatomic) int64_t ms;
 @end
@@ -29,8 +29,7 @@ typedef NS_ENUM(NSInteger, SGStatsFMRange) {
 @end
 
 @interface SGStatsFMStream : NSObject
-@property (nonatomic, copy) NSString *name, *artist, *album, *spotifyURI;
-@property (nonatomic) int64_t ms;
+@property (nonatomic, copy) NSString *name, *artist, *album;
 @property (nonatomic, strong) NSDate *date;
 @end
 
@@ -51,7 +50,7 @@ NSArray<SGStatsFMStream *> *SGStatsFMCachedHistory(void);
 void SGStatsFMFetchHistory(void (^done)(NSArray<SGStatsFMStream *> *streams, NSString *message));
 
 // The current track's all-time play count. `found` is NO when the account is private, the track is
-// not in stats.fm's catalog, or there is no connected account.
+// not in stats.fm's catalog, or there is no connected account. It is fetched for each track
+// activation rather than cached for the session, so a replay or a retry asks again.
 void SGStatsFMPlayCount(NSString *title, NSString *artist, NSString *uri,
                         void (^done)(NSUInteger count, BOOL found));
-NSUInteger SGStatsFMCachedPlayCount(NSString *uri, BOOL *found);

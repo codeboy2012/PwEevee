@@ -96,17 +96,12 @@ static void updateBadge(UIView *cover, BOOL force) {
         badge.uri = uri;
         badge.hidden = YES;
         badge.label.text = nil;
-        BOOL found = NO;
-        NSUInteger cached = SGStatsFMCachedPlayCount(uri, &found);
-        if (found) {
-            [badge showCount:cached];
-        } else {
-            SGStatsFMPlayCount(title, artist ?: @"", uri, ^(NSUInteger count, BOOL known) {
-                if (![badge.uri isEqualToString:uri]) return;
-                [badge showCount:known ? count : 0];
-                placeBadge(badge, badge.superview);
-            });
-        }
+        // Each activation asks again: a replay must not keep the count from its first play.
+        SGStatsFMPlayCount(title, artist ?: @"", uri, ^(NSUInteger count, BOOL known) {
+            if (![badge.uri isEqualToString:uri]) return;
+            [badge showCount:known ? count : 0];
+            placeBadge(badge, badge.superview);
+        });
     }
     placeBadge(badge, cover);
 }
