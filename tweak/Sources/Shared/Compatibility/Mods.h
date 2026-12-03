@@ -12,6 +12,10 @@ BOOL SGEeveeSpotifyInjected(void);
 // EeveeSpotify's own reading of an environment switch: only 1, true, yes or y (any case) is on.
 BOOL SGEeveeEnvFlag(NSString *name);
 
+// Whether EeveeSpotify's code is loaded from this app or is present in the app bundle. Unlike
+// SGEeveeSpotifyPresent, stale defaults and an uninstalled tweak's files elsewhere do not count.
+BOOL SGEeveeSpotifyInBuild(void);
+
 // Whether the mod is in this Spotify process: its loaded code, its defaults or its installed bundle.
 BOOL SGEeveeSpotifyPresent(void);
 

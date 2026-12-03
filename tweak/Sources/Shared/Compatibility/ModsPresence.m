@@ -30,6 +30,22 @@ BOOL SGEeveeSpotifyInjected(void) {
     return found;
 }
 
+// Ownership is about code, not a setting left behind by a removed tweak. A bundled dylib and its
+// bundle are both beside Spotify's executable; the injected image covers an external installation.
+BOOL SGEeveeSpotifyInBuild(void) {
+    static BOOL inBuild, checkedFiles;
+    if (inBuild) return YES;
+    if (SGEeveeSpotifyInjected()) return (inBuild = YES);
+    if (checkedFiles) return NO;
+    checkedFiles = YES;
+    NSString *app = NSBundle.mainBundle.bundlePath;
+    NSFileManager *files = NSFileManager.defaultManager;
+    inBuild = app && ([files fileExistsAtPath:[app stringByAppendingPathComponent:@"EeveeSpotify.bundle"]]
+                   || [files fileExistsAtPath:[app stringByAppendingPathComponent:@"Frameworks/EeveeSpotify.dylib"]]);
+    if (inBuild) SGLog(@"other mods: EeveeSpotify is in this app build");
+    return inBuild;
+}
+
 BOOL SGEeveeSpotifyPresent(void) {
     // A NO from the first request is not final: EeveeSpotify can load after it, and deciding too
     // early used to leave PwEevee buffering a bootstrap Eevee also buffered. Loaded code is asked
@@ -37,7 +53,7 @@ BOOL SGEeveeSpotifyPresent(void) {
     // already on disk when its dylib is still waiting to register.
     static BOOL present, checkedFiles;
     if (present) return YES;
-    if (SGEeveeSpotifyInjected()) {
+    if (SGEeveeSpotifyInBuild()) {
         present = YES;
     } else {
         NSArray *bundled = NSBundle.mainBundle.infoDictionary[@"PwEeveeBundledMods"];

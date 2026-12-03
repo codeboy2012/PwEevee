@@ -14,6 +14,7 @@ NSData *SGStripFeed(NSData *body) { return [@"feed" dataUsingEncoding:NSUTF8Stri
 // The ownership test drives these as if EeveeSpotify's image loaded after the first request.
 static BOOL sgEeveeLoaded, sgEeveeBundled;
 BOOL SGEeveeSpotifyInjected(void) { return sgEeveeLoaded; }
+BOOL SGEeveeSpotifyInBuild(void) { return sgEeveeLoaded || sgEeveeBundled; }
 BOOL SGEeveeSpotifyPresent(void) { return sgEeveeLoaded || sgEeveeBundled; }
 BOOL SGEeveeEnvFlag(NSString *name) { return NO; }
 
