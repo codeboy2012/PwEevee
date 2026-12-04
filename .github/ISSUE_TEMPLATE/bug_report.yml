@@ -1,12 +1,17 @@
-name: Bug report
-description: Something broken, missing or misplaced
+name: Bug report (web form)
+description: Web form — on GitHub Mobile, choose "Bug report (mobile)" from the template list
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        > **Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=0-quick_bug_report.yml) instead.** The quick form requires only "What happened?"; everything else, including a screenshot, is optional.
+        > **In the GitHub mobile app? Choose [Bug report (mobile)](https://github.com/codeboy2012/PwEevee/issues/new?template=0-bug_report_mobile.md) from the template list.**
+        > GitHub Mobile cannot open this YAML form in the app — it leaves for a browser and may ask you to
+        > sign in again. The mobile template is plain text and opens in the app.
+
+        > **Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=0-quick_bug_report.yml) instead.**
+        > The quick form requires only "What happened?"; everything else, including a screenshot, is optional.
 
         PwEevee is an alpha. Before filing, check the [newest release's notes](https://github.com/codeboy2012/PwEevee/releases)
         for what that build did and did not verify — anything on the "not verified" list being wrong is still
@@ -25,29 +30,67 @@ body:
           required: true
         - label: I'm on the newest release (About → Check for updates), and this still happens there.
           required: true
-  - type: input
-    id: mod-version
+  - type: dropdown
+    id: kind
     attributes:
-      label: PwEevee version
-      description: About → Mod → Version
-      placeholder: "3.5.7"
+      label: What kind of problem?
+      description: Pick the closest one. "Not sure" is a valid answer.
+      options:
+        - Crash — the app closes
+        - Freeze or hang — the screen stops responding
+        - Wrong behavior, audio or playback
+        - Missing feature or content
+        - Layout, icon or other visual problem
+        - Cannot install, open or sign in
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: The switches and values involved help — a preset name, an icon, the page you came from. For a freeze or hang, say how long it lasted and whether it recovered.
+      placeholder: "I tap the Lyrics button and nothing opens."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+      placeholder: "The full-screen lyrics should open."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: A rough sequence is fine. If you cannot make it happen again, say so.
+      placeholder: |
+        1. Open Spotify
+        2. Settings → PwEevee settings → Interface → Lyrics
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Most of the time
+        - Sometimes
+        - Once
+        - Not sure
     validations:
       required: true
   - type: input
-    id: spotify-version
+    id: started
     attributes:
-      label: Spotify version
-      description: About → Mod → Spotify. This tree is built for 9.2.4; another version may break in ways that aren't bugs here.
-      placeholder: "9.2.4"
+      label: When did it start? (optional)
+      description: A version, a date, or the setting you changed just before it started.
+      placeholder: "After updating to 3.5.9-rc.3"
     validations:
-      required: true
-  - type: input
-    id: device
-    attributes:
-      label: Device and iOS version
-      placeholder: "iPhone 16 Pro, iOS 26.3"
-    validations:
-      required: true
+      required: false
   - type: dropdown
     id: where
     attributes:
@@ -66,6 +109,37 @@ body:
         - About → Mod, Maintenance, or settings export/import
         - Elsewhere in Spotify (not a settings page)
         - Not sure
+    validations:
+      required: true
+  - type: input
+    id: content
+    attributes:
+      label: Track, album, podcast or screen (optional)
+      description: For a lyrics, playback or artwork bug, the exact item makes it reproducible.
+      placeholder: "https://open.spotify.com/track/… or Now Playing"
+    validations:
+      required: false
+  - type: input
+    id: mod-version
+    attributes:
+      label: PwEevee version
+      description: About → Mod → Version
+      placeholder: "3.5.9"
+    validations:
+      required: true
+  - type: input
+    id: spotify-version
+    attributes:
+      label: Spotify version
+      description: About → Mod → Spotify. This tree is built for 9.2.4; another version may break in ways that aren't bugs here.
+      placeholder: "9.2.4"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and iOS version
+      placeholder: "iPhone 16 Pro, iOS 26.3"
     validations:
       required: true
   - type: dropdown
@@ -91,13 +165,14 @@ body:
         - TrollStore
         - Xcode
         - Other
+        - Not sure
     validations:
       required: true
   - type: input
     id: other-mods
     attributes:
       label: Other mods installed
-      description: Advanced → Other mods. Say which, or "neither".
+      description: Advanced → Other mods. Say which, "neither", or "not sure".
       placeholder: "Neither"
     validations:
       required: true
@@ -112,23 +187,7 @@ body:
         - "Off (default)"
         - "On, and both mods had the same setting on"
         - "On, but only one mod had the setting on"
-    validations:
-      required: true
-  - type: textarea
-    id: what
-    attributes:
-      label: What happens, and what you expected
-      description: The switches and values involved help — a preset name, an icon, the page you came from.
-    validations:
-      required: true
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      placeholder: |
-        1. Open Spotify
-        2. Settings → PwEevee settings → Interface → Lyrics
-        3. …
+        - "Not sure"
     validations:
       required: true
   - type: textarea
@@ -150,3 +209,8 @@ body:
         Together these make a switch-specific bug reproducible without twenty questions.
     validations:
       required: false
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach your Apple ID, password, or account tokens. A maintainer may ask for a log or another
+        setting after reading the report.

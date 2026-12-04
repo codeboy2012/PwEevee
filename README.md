@@ -254,6 +254,12 @@ GitHub.
 The quick form requires only "What happened?"; everything else, including a screenshot, is optional. You do not need logs,
 version numbers or settings paths to start it; a maintainer can ask for those later.
 
+**Filing from the GitHub mobile app? Choose [Bug report (mobile)](https://github.com/codeboy2012/PwEevee/issues/new?template=0-bug_report_mobile.md).**
+GitHub Mobile may show the template list even when a link points at this template; choose **Bug report (mobile)** from
+that list. GitHub Mobile does not render the YAML forms in the app — they open in a browser — while this plain-text
+template opens in the app. It asks for the problem, expected behavior, steps, frequency, versions, install method,
+settings and evidence, but only "The problem" is required.
+
 For a detailed report, include the exact PwEevee, Spotify, iOS and device versions — each alpha's release notes say
 what was verified in that build and what was not.
 

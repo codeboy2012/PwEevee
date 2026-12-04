@@ -1,5 +1,5 @@
-name: Quick bug report
-description: A short form for anyone — no logs or technical details needed
+name: Quick bug report (web form)
+description: Short web form — on GitHub Mobile, choose "Bug report (mobile)" from the template list
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -7,6 +7,8 @@ body:
     attributes:
       value: |
         **You do not need to be technical to use this form.** Describe what you saw in your own words. Only the first question is required; everything else, including a screenshot, is optional. Leave anything you do not know blank.
+
+        **In the GitHub mobile app?** Choose [Bug report (mobile)](https://github.com/codeboy2012/PwEevee/issues/new?template=0-bug_report_mobile.md) from the template list. GitHub Mobile cannot open this YAML form in the app — it leaves for a browser and may ask you to sign in again; the mobile template is plain text and opens in the app.
 
         If you can, check the [existing issues](https://github.com/codeboy2012/PwEevee/issues?q=is%3Aissue) first. If you are not sure, go ahead and report it anyway.
 

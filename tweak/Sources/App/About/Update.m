@@ -322,7 +322,9 @@ void SGStartUpdateChecks(void) {
 
 #pragma mark - where to say something is broken
 
-NSString *const SGIssuesURL = @"https://github.com/codeboy2012/PwEevee/issues/new";
+// The app runs on a phone, so open the plain-text template: GitHub Mobile cannot render the YAML
+// issue forms in the app, and those would leave for a browser and a second sign-in.
+NSString *const SGIssuesURL = @"https://github.com/codeboy2012/PwEevee/issues/new?template=0-bug_report_mobile.md";
 
 // The one address that both sends and receives; nothing else is offered anywhere in the app.
 NSString *SGSupportEmail(void) {
@@ -370,7 +372,7 @@ SGModRow *SGLatestReleaseRow(void) {
 }
 
 SGModSection *SGReportSection(void) {
-    SGModRow *github = SGActionRow(@"Report on GitHub", @"Opens a new issue on the repository", ^{
+    SGModRow *github = SGActionRow(@"Report on GitHub", @"Opens GitHub — choose Bug report (mobile)", ^{
         SGOpenURL(SGIssuesURL);
     });
     github.symbol = @"exclamationmark.bubble";

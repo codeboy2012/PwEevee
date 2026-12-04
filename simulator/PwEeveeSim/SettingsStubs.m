@@ -115,7 +115,7 @@ SGModSection *SGReportSection(void) {
 #pragma mark - what the rows listen to
 
 NSString *const SGReleasesURL = @"https://github.com/PwEevee/PwEevee/releases";
-NSString *const SGIssuesURL = @"https://github.com/PwEevee/PwEevee/issues";
+NSString *const SGIssuesURL = @"https://github.com/codeboy2012/PwEevee/issues/new?template=0-bug_report_mobile.md";
 NSString *const SGUpdateCheckedNotification = @"simulator.updateChecked";
 NSNotificationName const SGSidebarBadgeTextDidChangeNotification = @"simulator.sidebarBadgeText";
 NSNotificationName const SGAutoMixStatusDidChangeNotification = @"simulator.autoMixStatus";
