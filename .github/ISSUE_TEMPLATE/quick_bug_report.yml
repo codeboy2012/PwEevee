@@ -1,0 +1,59 @@
+name: Quick bug report
+description: A short form for anyone — no logs or technical details needed
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **You do not need to be technical to use this form.** Describe what you saw in your own words. A screenshot is helpful but optional, and you can leave anything you do not know blank.
+
+        If you can, check the [existing issues](https://github.com/codeboy2012/PwEevee/issues?q=is%3Aissue) first. If you are not sure, go ahead and report it anyway.
+
+        If you can provide versions and logs, the [detailed bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=bug_report.yml) is more helpful. This short form is here so that missing technical details never stops you from reporting a problem.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Tell us what you saw. Plain language is perfect.
+      placeholder: "I tapped the Lyrics button and nothing opened."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+      description: Optional — tell us what you thought would happen.
+      placeholder: "I expected the full-screen lyrics to open."
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again? (optional)
+      description: A rough sequence is fine. You do not need exact names or settings.
+      placeholder: |
+        1. Open Spotify
+        2. Play a song
+        3. Tap the Lyrics button
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Device (optional)
+      description: For example, iPhone 14. Write "I don't know" if you are not sure.
+      placeholder: "iPhone 14"
+    validations:
+      required: false
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or screen recording (optional)
+      description: Drag a picture or video here if you have one. A screenshot is enough; you do not need a crash log.
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        A maintainer may ask for a log or your settings later. Do not share your Apple ID, password, or account tokens.

@@ -246,9 +246,14 @@ See [`simulator/README.md`](simulator/README.md) for what it covers and what it 
 Use the [issue chooser](https://github.com/codeboy2012/PwEevee/issues/new/choose) for bugs, crashes,
 compatibility reports and feature requests, or write to
 [codeboy2012@pweevee.skytweak.dpdns.org](mailto:codeboy2012@pweevee.skytweak.dpdns.org) if you would rather not use
-GitHub. Include the
-exact PwEevee, Spotify, iOS and device versions — each alpha's release notes say what was verified in that
-build and what was not.
+GitHub.
+
+**Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=quick_bug_report.yml).**
+It asks only what happened, what you expected, and for a screenshot if you have one. You do not need logs, version
+numbers or settings paths to file it; a maintainer can ask for those later.
+
+For a detailed report, include the exact PwEevee, Spotify, iOS and device versions — each alpha's release notes say
+what was verified in that build and what was not.
 
 ## Licensing
 
