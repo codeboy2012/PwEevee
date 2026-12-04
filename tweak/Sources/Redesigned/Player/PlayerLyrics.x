@@ -71,6 +71,8 @@ static __weak UIGestureRecognizer *sg_wake; // on the player, on while alone: th
 @class SGRPlayerLyricsOverlay;
 static void syncSingControl(SGRPlayerLyricsOverlay *overlay);
 static void restartRest(void);
+static UIView *infoUnitView(void);
+static BOOL sg_usableUnit(UIView *view);
 
 #pragma mark - the overlay
 
@@ -127,8 +129,8 @@ static void restartRest(void);
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
     if (hit != self) return hit;
-    UIView *row = SGRPlayerLyricsOpen() ? sg_info.viewIfLoaded : nil;
-    UIView *inRow = row ? [row hitTest:[row convertPoint:point fromView:self] withEvent:event] : nil;
+    UIView *row = SGRPlayerLyricsOpen() ? infoUnitView() : nil;
+    UIView *inRow = sg_usableUnit(row) ? [row hitTest:[row convertPoint:point fromView:self] withEvent:event] : nil;
     return inRow == row ? nil : inRow;
 }
 
@@ -182,18 +184,29 @@ static CGRect untransformed(UIView *view, UIView *host) {
     return CGRectOffset(frame, -t.tx, -t.ty);
 }
 
+// A controller can exist before its SwiftUI content has a frame. Treat that wrapper as missing so the
+// view-tree fallbacks below can find the arranged unit that is actually laid out.
+static BOOL sg_usableUnit(UIView *view) {
+    if (!view || view.hidden || view.alpha < 0.01) return NO;
+    CGSize size = view.bounds.size;
+    return size.width >= 1 && size.height >= 1;
+}
+
 // The units Spotify lays the player out with, found from the views when their controllers have not
 // reported yet: the title label names the information unit, and the unit below it is the duration.
 static UIView *infoUnitView(void) {
     UIView *info = sg_info.viewIfLoaded;
-    if (info) return info;
+    if (sg_usableUnit(info)) return info;
     UIView *host = sg_host;
     if (!host) return nil;
     UIView *stack = SGRFindByIdentifier(host, @"npv.bottomStackView", &kStackKey);
     UIView *title = SGRFindByIdentifier(host, @"now-playing-title-label", &kTitleKey);
     if (stack && title) {
         for (UIView *v = title; v && v != stack; v = v.superview) {
-            if (v.superview == stack) return v;
+            if (v.superview == stack) {
+                if (sg_usableUnit(v)) return v;
+                break;
+            }
         }
     }
     // A player without the identifier: the arranged view of a vertical stack that holds the title.
@@ -201,12 +214,14 @@ static UIView *infoUnitView(void) {
         if (![v.superview isKindOfClass:UIStackView.class]) continue;
         UIStackView *owner = (UIStackView *)v.superview;
         if (owner.axis == UILayoutConstraintAxisVertical && [owner.arrangedSubviews containsObject:v]
-            && owner.arrangedSubviews.count >= 4) return v;
+            && owner.arrangedSubviews.count >= 4 && sg_usableUnit(v)) return v;
     }
     // The bottom stack's own order is information, duration, controls, footer. Its first arranged
     // view is the title row even when Spotify has renamed the label this file looks for.
-    if ([stack isKindOfClass:UIStackView.class] && ((UIStackView *)stack).arrangedSubviews.count >= 2)
-        return ((UIStackView *)stack).arrangedSubviews.firstObject;
+    if ([stack isKindOfClass:UIStackView.class] && ((UIStackView *)stack).arrangedSubviews.count >= 2) {
+        UIView *candidate = ((UIStackView *)stack).arrangedSubviews.firstObject;
+        if (sg_usableUnit(candidate)) return candidate;
+    }
     __block UIView *first = nil;
     SGForEachView(host, ^(UIView *view) {
         if (first || ![view isKindOfClass:UIStackView.class]) return;
@@ -214,12 +229,12 @@ static UIView *infoUnitView(void) {
         if (candidate.axis == UILayoutConstraintAxisVertical && candidate.arrangedSubviews.count >= 4)
             first = candidate.arrangedSubviews.firstObject;
     });
-    return first;
+    return sg_usableUnit(first) ? first : nil;
 }
 
 static UIView *durationUnitView(UIView *info) {
     UIView *duration = sg_duration.viewIfLoaded;
-    if (duration) return duration;
+    if (sg_usableUnit(duration)) return duration;
     UIView *host = sg_host;
     UIView *stack = SGRFindByIdentifier(host, @"npv.bottomStackView", &kStackKey);
     if (info && [info.superview isKindOfClass:UIStackView.class]) {
@@ -228,14 +243,22 @@ static UIView *durationUnitView(UIView *info) {
         NSUInteger index = [views indexOfObject:info];
         // Only a vertical unit row has the duration after the title; the artist row is horizontal.
         BOOL bottom = owner == stack || (owner.axis == UILayoutConstraintAxisVertical && views.count >= 4);
-        if (bottom && index != NSNotFound && index + 1 < views.count) return views[index + 1];
+        if (bottom && index != NSNotFound && index + 1 < views.count) {
+            UIView *next = views[index + 1];
+            if (sg_usableUnit(next)) return next;
+        }
     }
-    if ([stack isKindOfClass:UIStackView.class] && ((UIStackView *)stack).arrangedSubviews.count >= 2)
-        return ((UIStackView *)stack).arrangedSubviews[1];
+    if ([stack isKindOfClass:UIStackView.class] && ((UIStackView *)stack).arrangedSubviews.count >= 2) {
+        UIView *next = ((UIStackView *)stack).arrangedSubviews[1];
+        if (sg_usableUnit(next)) return next;
+    }
     UIView *time = SGRFindByIdentifier(host, @"now-playing-time-take-label", NULL);
     if (stack && time) {
         for (UIView *v = time; v && v != stack; v = v.superview) {
-            if (v.superview == stack) return v;
+            if (v.superview == stack) {
+                if (sg_usableUnit(v)) return v;
+                break;
+            }
         }
     }
     return nil;
@@ -255,12 +278,14 @@ static SGRLyricsLayout layoutIn(UIView *host) {
     SGRLyricsLayout l = {0};
     UIView *info = infoUnitView();
     UIView *duration = info ? durationUnitView(info) : nil;
-    UIView *title = sg_titleElement;
-    if (!host || host.bounds.size.height < kLivingHeight || !info || !duration) return l;
-    CGRect row = untransformed(info, host), bar = untransformed(duration, host);
+    UIView *title = sg_usableUnit(sg_titleElement) ? sg_titleElement : nil;
+    if (!host || host.bounds.size.height < kLivingHeight || !sg_usableUnit(info)) return l;
+    CGRect row = untransformed(info, host);
+    if (row.size.width < 1 || row.size.height < 1) return l;
+    CGRect bar = sg_usableUnit(duration) ? untransformed(duration, host) : CGRectNull;
     CGRect area = SGRPlayerArtworkAreaIn(host), cover = SGRPlayerCoverFrameIn(host);
     BOOL measuredCover = !CGRectIsNull(cover) && cover.size.width > 0 && cover.size.height > 0;
-    if (CGRectIsNull(area) || area.size.width < 1) area = artworkAreaFallback(host, row);
+    if (CGRectIsNull(area) || area.size.width < 1 || area.size.height < 1) area = artworkAreaFallback(host, row);
     // The thumbnail takes the title's own leading edge, so the two line up down the page.
     CGFloat leading = title ? CGRectGetMinX(untransformed(title, host)) : CGRectGetMinX(area) + SGRSideMargin;
     if (leading < CGRectGetMinX(area) || leading + kThumbSide > CGRectGetMaxX(area)) leading = CGRectGetMinX(area) + SGRSideMargin;
@@ -270,12 +295,15 @@ static SGRLyricsLayout layoutIn(UIView *host) {
     l.lift = MIN(0, top - CGRectGetMinY(row));
     l.shift = title ? kThumbSide + kThumbGap : 0;
     CGFloat lines = MAX(CGRectGetMaxY(l.thumb), top + row.size.height) + kLyricsTop;
-    l.stage = CGRectMake(CGRectGetMinX(area), lines, area.size.width, CGRectGetMinY(bar) - kLyricsBottom - lines);
+    // The duration unit can still be a zero-sized wrapper before its own layout, even when the title
+    // row is measured. End the lines at the title row then, instead of asking for a negative stage.
+    CGFloat bottom = CGRectIsNull(bar) ? CGRectGetMaxY(row) : CGRectGetMinY(bar);
+    if (bottom <= CGRectGetMaxY(row)) bottom = CGRectGetMaxY(row);
+    l.stage = CGRectMake(CGRectGetMinX(area), lines, area.size.width, bottom - kLyricsBottom - lines);
     l.cover = measuredCover ? cover : l.thumb;
-    l.ok = l.stage.size.height > kLivingHeight / 2;
+    l.ok = l.stage.size.width >= 1 && l.stage.size.height > kLivingHeight / 2;
     return l;
 }
-
 #pragma mark - the title row
 
 // Where the row's trailing controls start, in the unit's coordinates: the nearest arranged view on the
@@ -325,12 +353,12 @@ static void clipTitle(UIView *element, CGFloat width) {
 // The unit's row lays its arranged views out after the unit's own pass, so the transforms go on after it.
 static void placeTitleRow(SGRLyricsLayout l) {
     UIView *info = infoUnitView();
-    if (!info) return;
+    if (!sg_usableUnit(info)) return;
     [SGRowIn(info) layoutIfNeeded];
     CGFloat lift = sg_open ? l.lift : 0, shift = sg_open ? l.shift : 0;
     CGAffineTransform rise = CGAffineTransformMakeTranslation(0, round(lift));
     if (!CGAffineTransformEqualToTransform(info.transform, rise)) info.transform = rise;
-    UIView *title = sg_titleElement;
+    UIView *title = sg_usableUnit(sg_titleElement) ? sg_titleElement : nil;
     if (!title) return;
     CGAffineTransform slide = CGAffineTransformMakeTranslation(round(shift), 0);
     if (!CGAffineTransformEqualToTransform(title.transform, slide)) title.transform = slide;
@@ -362,7 +390,7 @@ static void clipStageAboveControls(SGRPlayerLyricsOverlay *overlay) {
     UIView *stage = overlay.stage, *bar = info ? durationUnitView(info) : nil;
     CGFloat height = overlay.stage.bounds.size.height;
     CGFloat room = height;
-    if (bar && bar.alpha > 0.01) {
+    if (sg_usableUnit(bar) && bar.alpha > 0.01) {
         room = CGRectGetMinY([bar convertRect:bar.bounds toView:stage]) - kLyricsBottom;
     }
     if (height < 1 || room >= height - 0.5) {
@@ -763,9 +791,11 @@ static void setOpen(BOOL open, BOOL animated) {
     SGRLyricsLayout l = layoutIn(host);
     if (open && !l.ok) {
         UIView *info = infoUnitView(), *duration = info ? durationUnitView(info) : nil;
+        CGRect row = info ? untransformed(info, host) : CGRectNull;
+        CGRect bar = duration ? untransformed(duration, host) : CGRectNull;
         SGLog(@"redesign player: the lyrics have nowhere to go (stage %.0fx%.0f, lift %.0f; host %.0fx%.0f, info %@, duration %@, area %@, cover %@)",
               l.stage.size.width, l.stage.size.height, l.lift, host.bounds.size.width, host.bounds.size.height,
-              info ? @"yes" : @"no", duration ? @"yes" : @"no",
+              NSStringFromCGRect(row), NSStringFromCGRect(bar),
               NSStringFromCGRect(SGRPlayerArtworkAreaIn(host)), NSStringFromCGRect(SGRPlayerCoverFrameIn(host)));
         noteBlockedOpen();
         return;
@@ -863,6 +893,12 @@ static void setOpen(BOOL open, BOOL animated) {
 }
 
 void SGRPlayerToggleLyrics(void) {
+    // A user tap starts a new attempt budget; only the retry timer may consume it. Without this, taps
+    // made before the lines arrive exhausted the ten retries and swallowed the tap that came later.
+    if (!sg_open && !sg_openRetrying) {
+        sg_openTries = 0;
+        sg_openTrack = nil;
+    }
     // The button can be tapped before the first lines arrive; the open is remembered until they do.
     if (!sg_open && !SGRPlayerLyricsAvailable()) {
         noteBlockedOpen();

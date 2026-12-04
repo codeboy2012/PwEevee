@@ -29,3 +29,17 @@ sg-audio:
 
 before-all::
 	@bash ../scripts/check-layers.sh Sources
+
+# The substrate stub in this Theos install records an absolute /Library path, while the app ships
+# CydiaSubstrate.framework inside Frameworks and RC1 linked it through @rpath. Rewrite the dependency
+# after linking and sign again; assert it so a rootless install cannot silently regress.
+after-all::
+	@set -e; \
+	bin="$(THEOS_OBJ_DIR)/spotifyglass.dylib"; \
+	test -f "$$bin"; \
+	if otool -L "$$bin" | grep -Fq '/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate'; then \
+		install_name_tool -change /Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate @rpath/CydiaSubstrate.framework/CydiaSubstrate "$$bin"; \
+	fi; \
+	$(TARGET_CODESIGN) $(TARGET_CODESIGN_FLAGS) "$$bin"; \
+	otool -L "$$bin" | grep -Fq '@rpath/CydiaSubstrate.framework/CydiaSubstrate'; \
+	echo "spotifyglass: CydiaSubstrate loads through @rpath"
