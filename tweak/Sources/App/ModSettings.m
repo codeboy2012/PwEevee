@@ -169,7 +169,7 @@ UIViewController *SGModSettingsPage(void) {
     ])];
 
     // The update feed: which channel's releases are offered, and the team's alerts.
-    SGModRow *channel = SGChoiceRow(@"Update channel", @"Only this channel's releases are offered",
+    SGModRow *channel = SGChoiceRow(@"Update channel", @"Stable only · nightly + stable · every release",
                                      SGUpdateChannelKey, SGUpdateChannelChoices(), SGUpdateDefaultChannelIndex());
     channel.symbol = @"arrow.triangle.2.circlepath";
     channel.chosen = ^(NSInteger index) {

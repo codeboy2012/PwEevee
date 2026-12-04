@@ -2,6 +2,7 @@
 #import "Core/SGURLSession.h"
 #import "LyricsSources.h"
 #import "Shared/AdBlock/Protobuf.h"
+#import "Shared/Lyrics/Lyrics.h"
 #import "Headers/SPTPlayer.h"
 #import <os/lock.h>
 
@@ -47,6 +48,34 @@ static char kStateKey, kAnswerKey;
 static NSData *sg_sectionTemplate;
 static os_unfair_lock sg_templateLock = OS_UNFAIR_LOCK_INIT;
 
+// The bodies and the URLSession completions leave this file here, not on the main queue: a handler
+// another tweak installed can wait on the main queue, and calling it from there would deadlock the
+// player. The queue is serial, so the callbacks keep the order the session gave them.
+static dispatch_queue_t replyQueue(void) {
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ queue = dispatch_queue_create("spotifyglass.lyrics.reply", DISPATCH_QUEUE_SERIAL); });
+    return queue;
+}
+
+// The delegate queue is normally a session's own, but a session can be made to call back on main. A
+// lyrics completion can reach another tweak's handler, so it goes here whenever the caller is main.
+static void forwardReply(SGForwardResponse forward, NSURLResponse *response, SGDisposition handler) {
+    if (![NSThread isMainThread]) {
+        forward(response, handler);
+        return;
+    }
+    dispatch_async(replyQueue(), ^{ forward(response, handler); });
+}
+
+static void forwardEnd(SGForwardEnd forward, NSError *error) {
+    if (![NSThread isMainThread]) {
+        forward(error);
+        return;
+    }
+    dispatch_async(replyQueue(), ^{ forward(error); });
+}
+
 #pragma mark - reading requests
 
 static NSString *lyricsTrack(NSURL *url) {
@@ -86,6 +115,9 @@ static NSURL *urlOf(NSURLSessionTask *task) {
 #pragma mark - the donor
 
 static NSURLRequest *donorRequestFor(NSURLRequest *request) {
+    // EeveeSpotify loaded after this tweak: its lyrics answer Spotify's request, and a second donor
+    // or prefetch beside it is what the conflict rule exists to prevent.
+    if (SGLyricsStandAsideForEevee()) return nil;
     NSString *address = request.URL.absoluteString;
     if (![address containsString:kLyricsPath]) return nil;
     if ([NSURLProtocol propertyForKey:SGLyricsOwnRequestKey inRequest:request] || donorFor(request)) return nil;
@@ -373,7 +405,7 @@ static void answerMissing(id delegate, NSURLSession *session, NSURLSessionDataTa
     if (release) release(choice);
 }
 
-// Main queue, when the chain has answered for a held task. A task that ended meanwhile gets nothing.
+// The reply queue, when the chain has answered for a held task. A task that ended meanwhile gets nothing.
 static void answerHeld(id delegate, NSURLSession *session, NSURLSessionDataTask *task, SGLyricsTaskState *state,
                        SGLyricsResult *chain, NSURLResponse *response, SGDisposition handler, SGForwardResponse forward) {
     BOOL ended, cancelled = NO;
@@ -398,19 +430,29 @@ static void answerHeld(id delegate, NSURLSession *session, NSURLSessionDataTask 
 
 static void receivedResponse(id delegate, NSURLSession *session, NSURLSessionDataTask *task, NSURLResponse *response,
                              SGDisposition handler, SGForwardResponse forward) {
-    if (objc_getAssociatedObject(task, &kStateKey)) {
+    BOOL known = objc_getAssociatedObject(task, &kStateKey) != nil;
+    // A task this file has not taken yet is left alone when EeveeSpotify answers lyrics, even if it
+    // loaded after the hooks were installed. A task already held finishes on this file's terms.
+    if (!known && SGLyricsStandAsideForEevee()) {
         forward(response, handler);
+        return;
+    }
+    if (known) {
+        forwardReply(forward, response, handler);
         return;
     }
     SGLyricsTaskState *state = classify(task, response);
     BOOL held = state.held;
     objc_setAssociatedObject(task, &kStateKey, state ?: NSNull.null, OBJC_ASSOCIATION_RETAIN);
     if (!held) {
-        forward(response, handler);
+        if (state) forwardReply(forward, response, handler);
+        else forward(response, handler);
         return;
     }
     SGLyricsFetch(state.track, ^(SGLyricsResult *chain) {
-        answerHeld(delegate, session, task, state, chain, response, handler, forward);
+        dispatch_async(replyQueue(), ^{
+            answerHeld(delegate, session, task, state, chain, response, handler, forward);
+        });
     });
 }
 
@@ -427,7 +469,7 @@ static BOOL forwardsData(NSURLSessionTask *task, NSData *data) {
     }
 }
 
-// Main queue.
+// The reply queue.
 static void finishSpotify(id delegate, NSURLSession *session, NSURLSessionDataTask *task, SGLyricsTaskState *state,
                           NSData *body, NSError *error, SGForwardEnd forward) {
     if (error) {
@@ -440,13 +482,15 @@ static void finishSpotify(id delegate, NSURLSession *session, NSURLSessionDataTa
         return;
     }
     SGLyricsFetch(state.track, ^(SGLyricsResult *chain) {
-        NSData *page = decide(state.track, chain, body, NO, coloursIn(body));
-        give(delegate, session, task, state, page ?: body);
-        forward(nil);
+        dispatch_async(replyQueue(), ^{
+            NSData *page = decide(state.track, chain, body, NO, coloursIn(body));
+            give(delegate, session, task, state, page ?: body);
+            forward(nil);
+        });
     });
 }
 
-// Main queue.
+// The reply queue.
 static void finishDonor(id delegate, NSURLSession *session, NSURLSessionDataTask *task, SGLyricsTaskState *state,
                         NSData *body, NSError *error, SGForwardEnd forward) {
     SGLyricsResult *chain;
@@ -484,24 +528,28 @@ static void completed(id delegate, NSURLSession *session, NSURLSessionTask *task
         state.ended = YES;
     }
     if (state.kind == SGLyricsTaskCardList) {
-        if (!error) give(delegate, session, dataTask, state, amendedCardList(body, state.track));
-        forward(error);
+        void (^deliver)(void) = ^{
+            if (!error) give(delegate, session, dataTask, state, amendedCardList(body, state.track));
+            forward(error);
+        };
+        if ([NSThread isMainThread]) dispatch_async(replyQueue(), deliver);
+        else deliver();
     } else if (state.kind == SGLyricsTaskSpotify) {
-        dispatch_async(dispatch_get_main_queue(), ^{
+        dispatch_async(replyQueue(), ^{
             finishSpotify(delegate, session, dataTask, state, body, error, forward);
         });
     } else if (held) {
         // Ended while the sources walk: the end goes through now, and their answer to nobody.
-        forward(error);
+        forwardEnd(forward, error);
     } else if (state.kind == SGLyricsTaskDonor) {
-        dispatch_async(dispatch_get_main_queue(), ^{
+        dispatch_async(replyQueue(), ^{
             finishDonor(delegate, session, dataTask, state, body, error, forward);
         });
     } else if (delivering) {
-        // Behind the response and body the main queue is handing over.
-        dispatch_async(dispatch_get_main_queue(), ^{ forward(error); });
+        // Behind the response and body the reply queue is handing over.
+        dispatch_async(replyQueue(), ^{ forward(error); });
     } else {
-        forward(error);
+        forwardEnd(forward, error);
     }
 }
 

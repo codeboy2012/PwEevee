@@ -23,11 +23,16 @@ def channel_of(version):
     return "stable"
 
 
+def prerelease_key(prerelease):
+    """rc.10 after rc.2, and alpha before alpha.1, the way the app reads a prerelease."""
+    return tuple((0, int(part)) if part.isdigit() else (1, part) for part in prerelease.split(".") if part)
+
+
 def version_key(version):
     """3.1.6.1 sorts above 3.1.6, and a release above the same numbers' prerelease."""
     core, _, prerelease = version.lower().partition("-")
     numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
-    return numbers, 1 if not prerelease else 0, prerelease
+    return numbers, 1 if not prerelease else 0, prerelease_key(prerelease)
 
 
 def refuse_rc(tag):

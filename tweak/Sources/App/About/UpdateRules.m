@@ -13,6 +13,40 @@ static NSString *prereleaseOf(NSString *version) {
     return dash.location == NSNotFound ? @"" : [version substringFromIndex:dash.location + 1];
 }
 
+static BOOL numeric(NSString *token) {
+    if (!token.length) return NO;
+    for (NSUInteger i = 0; i < token.length; i++) {
+        unichar c = [token characterAtIndex:i];
+        if (c < '0' || c > '9') return NO;
+    }
+    return YES;
+}
+
+// "rc.10" against "rc.2" is ten against two, not "1" against "2"; the shorter prerelease is the
+// earlier one, so 3.5.9-rc is before 3.5.9-rc.1.
+static NSComparisonResult comparePrerelease(NSString *left, NSString *right) {
+    NSArray<NSString *> *a = [left componentsSeparatedByString:@"."];
+    NSArray<NSString *> *b = [right componentsSeparatedByString:@"."];
+    NSUInteger count = MAX(a.count, b.count);
+    for (NSUInteger i = 0; i < count; i++) {
+        if (i >= a.count) return NSOrderedAscending;
+        if (i >= b.count) return NSOrderedDescending;
+        NSString *x = a[i], *y = b[i];
+        BOOL xn = numeric(x), yn = numeric(y);
+        if (xn && yn) {
+            long long xi = x.longLongValue, yi = y.longLongValue;
+            if (xi != yi) return xi < yi ? NSOrderedAscending : NSOrderedDescending;
+        } else if (xn != yn) {
+            // A number sorts before a word, the way semver reads a prerelease.
+            return xn ? NSOrderedAscending : NSOrderedDescending;
+        } else {
+            NSComparisonResult order = [x caseInsensitiveCompare:y];
+            if (order != NSOrderedSame) return order;
+        }
+    }
+    return NSOrderedSame;
+}
+
 // "3.5.8-alpha" against "3.5.8": the core numbers position by position, then a release over a prerelease.
 BOOL SGVersionIsNewer(NSString *candidate, NSString *current) {
     NSString *left = SGVersionWithoutTag((candidate ?: @"").lowercaseString);
@@ -27,11 +61,28 @@ BOOL SGVersionIsNewer(NSString *candidate, NSString *current) {
     NSString *leftPre = prereleaseOf(left), *rightPre = prereleaseOf(right);
     if (!leftPre.length && rightPre.length) return YES;
     if (leftPre.length && !rightPre.length) return NO;
-    return [leftPre compare:rightPre] == NSOrderedDescending;
+    return comparePrerelease(leftPre, rightPre) == NSOrderedDescending;
 }
 
 BOOL SGUpdateOffers(NSString *candidate, NSString *current) {
     return candidate.length > 0 && SGVersionIsNewer(candidate, current);
+}
+
+BOOL SGUpdateChannelIncludes(NSInteger selected, NSInteger releaseChannel) {
+    return selected >= 0 && selected <= 2 && releaseChannel >= 0 && releaseChannel <= selected;
+}
+
+NSString *SGUpdateNewestVersion(NSDictionary<NSString *, NSString *> *versions, NSInteger channel) {
+    static NSArray<NSString *> *keys;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ keys = @[@"stable", @"nightly", @"alpha"]; });
+    NSString *best = nil;
+    for (NSInteger i = 0; i <= channel && i < (NSInteger)keys.count; i++) {
+        NSString *version = versions[keys[i]];
+        if (![version isKindOfClass:NSString.class] || !version.length) continue;
+        if (!best || SGVersionIsNewer(version, best)) best = version;
+    }
+    return best;
 }
 
 BOOL SGUpdateAlertApplies(NSDictionary *alert, NSString *version, NSInteger channel) {
@@ -39,8 +90,11 @@ BOOL SGUpdateAlertApplies(NSDictionary *alert, NSString *version, NSInteger chan
     if (before.length && !SGVersionIsNewer(before, version)) return NO;
     NSString *wanted = stringOr(alert[@"channel"], nil).lowercaseString;
     if (wanted.length) {
-        NSString *selected = channel == 1 ? @"nightly" : (channel == 2 ? @"alpha" : @"stable");
-        if (![wanted isEqualToString:selected]) return NO;
+        NSInteger wantedChannel = -1;
+        if ([wanted isEqualToString:@"stable"]) wantedChannel = 0;
+        else if ([wanted isEqualToString:@"nightly"]) wantedChannel = 1;
+        else if ([wanted isEqualToString:@"alpha"]) wantedChannel = 2;
+        if (wantedChannel < 0 || !SGUpdateChannelIncludes(channel, wantedChannel)) return NO;
     }
     return YES;
 }

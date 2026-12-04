@@ -17,8 +17,8 @@ extern NSString *const SGUpdateAlertsKey;    // switch: on until switched off
 @property (nonatomic, copy) NSArray<NSDictionary *> *install;   // {title, url}: SideStore, LiveContainer, ...
 @end
 
-SGUpdateRelease *SGUpdateNewestRelease(void);   // the selected channel's latest version, nil before a feed lands
-NSString *SGUpdateVersion(void);                // nil unless the selected channel is newer than this build
+SGUpdateRelease *SGUpdateNewestRelease(void);   // the newest release the selected channel carries, nil before a feed lands
+NSString *SGUpdateVersion(void);                // nil unless that release is newer than this build
 NSString *SGUpdateFeedErrorText(void);          // nil after a successful check; shown only in Mod Settings
 NSArray<NSString *> *SGUpdateChannelChoices(void);
 NSInteger SGUpdateDefaultChannelIndex(void);    // the channel this build belongs to

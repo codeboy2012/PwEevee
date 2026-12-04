@@ -75,14 +75,6 @@ static NSInteger selectedChannelIndex(void) {
     return MAX(0, MIN(2, index));
 }
 
-static NSString *channelVersionKey(void) {
-    switch (selectedChannelIndex()) {
-        case 1: return @"nightly";
-        case 2: return @"alpha";
-        default: return @"stable";
-    }
-}
-
 static BOOL alertApplies(NSDictionary *alert) {
     return SGUpdateAlertApplies(alert, @(SG_VERSION), selectedChannelIndex());
 }
@@ -139,16 +131,38 @@ static NSDictionary *feedFrom(NSData *data) {
     return out;
 }
 
-static NSDictionary *releaseEntry(void) {
-    NSDictionary *releases = feed()[@"releases"];
-    if (![releases isKindOfClass:NSDictionary.class]) return nil;
-    id entry = releases[channelVersionKey()];
-    return [entry isKindOfClass:NSDictionary.class] ? entry : nil;
+// The newest release of every channel this one carries. A nightly that is older than the stable
+// build loses to it; an alpha that is newer than both wins on alpha.
+static NSDictionary *releaseEntry(NSString **versionOut) {
+    NSDictionary *stored = feed();
+    NSDictionary *releases = [stored[@"releases"] isKindOfClass:NSDictionary.class] ? stored[@"releases"] : nil;
+    NSMutableDictionary<NSString *, NSString *> *versions = [NSMutableDictionary dictionary];
+    for (NSString *key in @[@"stable", @"nightly", @"alpha"]) {
+        id entry = releases[key];
+        // The channel field is canonical; a release entry is only its metadata.
+        NSString *version = clipped(stored[key], 40);
+        if (!version.length && [entry isKindOfClass:NSDictionary.class])
+            version = clipped(((NSDictionary *)entry)[@"version"], 40);
+        if (version.length) versions[key] = version;
+    }
+    NSString *bestVersion = SGUpdateNewestVersion(versions, selectedChannelIndex());
+    if (versionOut) *versionOut = bestVersion;
+    if (!bestVersion.length) return nil;
+    NSString *plain = SGVersionWithoutTag(bestVersion).lowercaseString;
+    for (NSString *key in @[@"stable", @"nightly", @"alpha"]) {
+        NSString *version = versions[key];
+        if (!version.length || ![SGVersionWithoutTag(version).lowercaseString isEqualToString:plain]) continue;
+        id entry = releases[key];
+        if (![entry isKindOfClass:NSDictionary.class]) continue;
+        NSString *entryVersion = clipped(((NSDictionary *)entry)[@"version"], 40);
+        if (entryVersion.length && [SGVersionWithoutTag(entryVersion).lowercaseString isEqualToString:plain]) return entry;
+    }
+    return nil;
 }
 
 SGUpdateRelease *SGUpdateNewestRelease(void) {
-    NSDictionary *entry = releaseEntry();
-    NSString *version = clipped(entry[@"version"], 40) ?: feed()[channelVersionKey()];
+    NSString *version = nil;
+    NSDictionary *entry = releaseEntry(&version);
     if (!version.length) return nil;
     version = SGVersionWithoutTag(version);
     SGUpdateRelease *release = [SGUpdateRelease new];

@@ -86,8 +86,10 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
   resets are split by scope; every settings page says so at the top while the mode is on.
 - **Settings export and import**, and **device logs** under Mod.
 - **Update channels and alerts**: `update.json` names the stable, nightly and alpha versions; PwEevee settings ›
-  Updates picks the channel whose releases are offered. Each release entry carries a short what's new and buttons for
-  the IPA, SideStore, LiveContainer, AltStore and the other installers, written automatically by the release workflow.
+  Updates picks the channel whose releases are offered. Stable offers finished builds only, Nightly offers the nightly
+  and stable releases, and Alpha offers every release — alpha, nightly and stable. Each release entry carries a short
+  what's new and buttons for the IPA, SideStore, LiveContainer, AltStore and the other installers, written
+  automatically by the release workflow.
   Alerts, on by default, shows the team's notices as a popup with their own title, message and buttons. If GitHub
   cannot be reached, only that section says so.
 - **stats.fm**: connect a public stats.fm profile to see its listening time, top tracks and artists for the
