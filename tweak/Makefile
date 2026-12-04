@@ -2,6 +2,11 @@ TARGET := iphone:clang:latest:16.0
 ARCHS := arm64
 FINALPACKAGE := 1
 
+# dm.pl defaults to lzma, which is not installed on every build machine; the release pipeline packages
+# with gzip anyway. Keep a clean `gmake package` working without an environment variable.
+THEOS_PLATFORM_DEB_COMPRESSION_TYPE ?= gzip
+export THEOS_PLATFORM_DEB_COMPRESSION_TYPE
+
 SG_VERSION := $(or $(VERSION),$(shell python3 -c 'import json; d = json.load(open("../update.json")); print(d.get("version") or d["alpha"])' 2>/dev/null),0.0.0)
 PACKAGE_VERSION := $(SG_VERSION)
 
