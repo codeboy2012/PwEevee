@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        > **Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=quick_bug_report.yml) instead.** Only "What happened?" is required; everything else, including a screenshot, is optional.
+        > **Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=0-quick_bug_report.yml) instead.** The quick form requires only "What happened?"; everything else, including a screenshot, is optional.
 
         PwEevee is an alpha. Before filing, check the [newest release's notes](https://github.com/codeboy2012/PwEevee/releases)
         for what that build did and did not verify — anything on the "not verified" list being wrong is still

@@ -248,8 +248,8 @@ compatibility reports and feature requests, or write to
 [codeboy2012@pweevee.skytweak.dpdns.org](mailto:codeboy2012@pweevee.skytweak.dpdns.org) if you would rather not use
 GitHub.
 
-**Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=quick_bug_report.yml).**
-Only "What happened?" is required; everything else, including a screenshot, is optional. You do not need logs,
+**Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=0-quick_bug_report.yml).**
+The quick form requires only "What happened?"; everything else, including a screenshot, is optional. You do not need logs,
 version numbers or settings paths to start it; a maintainer can ask for those later.
 
 For a detailed report, include the exact PwEevee, Spotify, iOS and device versions — each alpha's release notes say
