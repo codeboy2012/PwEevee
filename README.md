@@ -249,8 +249,8 @@ compatibility reports and feature requests, or write to
 GitHub.
 
 **Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=quick_bug_report.yml).**
-It asks only what happened, what you expected, and for a screenshot if you have one. You do not need logs, version
-numbers or settings paths to file it; a maintainer can ask for those later.
+Only "What happened?" is required; everything else, including a screenshot, is optional. You do not need logs,
+version numbers or settings paths to start it; a maintainer can ask for those later.
 
 For a detailed report, include the exact PwEevee, Spotify, iOS and device versions — each alpha's release notes say
 what was verified in that build and what was not.
