@@ -43,6 +43,8 @@ UIView *SGRPlayerCoverList(void);
 CGRect SGRPlayerCoverFrameIn(UIView *host);
 CGRect SGRPlayerArtworkAreaIn(UIView *host);
 void SGRPlayerSetCoverHidden(BOOL hidden);
+// While the lyrics are open: put the paging list and its cover cells away, and restore them.
+void SGRPlayerSetLyricsCoverHidden(BOOL hidden);
 CGFloat SGRPlayerCoverScale(void);
 
 #pragma mark - the lyrics in the player (PlayerLyrics.x)

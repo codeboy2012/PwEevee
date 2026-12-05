@@ -14,12 +14,24 @@
 #import <objc/runtime.h>
 #import "Shared/Lyrics/Lyrics.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRField.h"
 
 void SGRHarnessPlayFrom(NSInteger ms);
 void SGRHarnessSetTrack(NSString *uri, NSString *imageURI, BOOL paused);
 
+static UIView *findClass(UIView *root, Class cls) {
+    if ([root isKindOfClass:cls]) return root;
+    for (UIView *sub in root.subviews) {
+        UIView *found = findClass(sub, cls);
+        if (found) return found;
+    }
+    return nil;
+}
+
+static UIView *sg_layers;
+static UIView *sg_mockCell;
 static NSString *scenario(void) {
     const char *value = getenv("HARNESS_SCENARIO");
     return value ? @(value) : @"lyrics";
@@ -147,6 +159,32 @@ static NSString *colorName(UIImage *image) {
 @interface _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit : UIViewController @end
 @implementation _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit @end
 
+// Spotify's play button: the unit's tree is PlayButtonView > UIButton > the disc, and the redesign
+// puts its glyph in the button over the disc. The real class is needed so the source's own hook and
+// the glyph's lookup by accessibility identifier are the ones under test.
+@interface _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView : UIView @end
+@implementation _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView
+- (void)layoutSubviews { [super layoutSubviews]; }
+- (void)uiButtonTapped {}
+@end
+
+static UIView *sg_mockPlay;
+static UIView *mockPlayButton(UIView *parent, CGRect frame) {
+    _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView *play =
+        [[_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView alloc] initWithFrame:frame];
+    play.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+    UIButton *button = [[UIButton alloc] initWithFrame:play.bounds];
+    button.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    UIImageView *disc = [[UIImageView alloc] initWithFrame:button.bounds];
+    disc.backgroundColor = [UIColor colorWithWhite:1 alpha:0.85];
+    disc.layer.cornerRadius = MIN(button.bounds.size.width, button.bounds.size.height) / 2;
+    [button addSubview:disc];
+    [play addSubview:button];
+    [parent addSubview:play];
+    sg_mockPlay = play;
+    return play;
+}
+
 @interface _TtC20NowPlaying_ModesImpl18FooterElementsUnit : UIViewController @end
 @implementation _TtC20NowPlaying_ModesImpl18FooterElementsUnit @end
 
@@ -157,6 +195,11 @@ static NSString *colorName(UIImage *image) {
 
 @interface _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView : UICollectionView @end
 @implementation _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView @end
+
+// The pager as some Spotify builds have it: a plain scroll view under the same kind of name, not a
+// collection view. HARNESS_PLAIN_PAGER builds the player with this one.
+@interface _TtC35NowPlaying_ContentLayerPlatformImpl29AccessibleCollectionViewPlain : UIScrollView @end
+@implementation _TtC35NowPlaying_ContentLayerPlatformImpl29AccessibleCollectionViewPlain @end
 
 @interface _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl : UICollectionViewCell @end
 @implementation _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl @end
@@ -303,7 +346,7 @@ static void loadLyrics(void) {
     NSArray<UIViewController *> *_units;
     UIImageView *_cover, *_barCover;
     UIViewController *_bar;
-    UICollectionView *_covers;
+    UIScrollView *_covers;
     UIScrollView *_list;
     NSUInteger _failures, _checks;
 }
@@ -349,13 +392,17 @@ static void loadLyrics(void) {
 
     // the content layers: the sideways list of covers
     UIView *layers = box(host, UIView.class, host.bounds, nil);
+    sg_layers = layers;
     UICollectionViewFlowLayout *flow = [UICollectionViewFlowLayout new];
-    UICollectionView *covers = [[_TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView alloc]
+    UIScrollView *covers = getenv("HARNESS_PLAIN_PAGER")
+        ? (UIScrollView *)[_TtC35NowPlaying_ContentLayerPlatformImpl29AccessibleCollectionViewPlain new]
+        : (UIScrollView *)[[_TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView alloc]
                                 initWithFrame:layers.bounds collectionViewLayout:flow];
     covers.accessibilityIdentifier = @"nowplaying-contentlayer-collectionview";
     covers.backgroundColor = UIColor.clearColor;
     [layers addSubview:covers];
     UIView *cell = box(covers, _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl.class, covers.bounds, @"nowplaying-contentlayer-cell-0");
+    sg_mockCell = cell;
     UIView *band = box(cell, UIView.class, CGRectMake(0, bandTop, W, bandHeight), nil);
     UIView *inner = box(band, UIView.class, CGRectMake(24, 8, W - 48, bandHeight - 16), nil);
     UIView *tilt = box(inner, _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView.class,
@@ -413,7 +460,7 @@ static void loadLyrics(void) {
 
     UIView *controls = box(bottom, UIView.class, CGRectMake(0, 104, W, 88), nil);
     glyphButton(controls, CGRectMake(W / 2 - 130, 20, 48, 48), @"backward.fill", nil);
-    glyphButton(controls, CGRectMake(W / 2 - 24, 14, 48, 60), @"pause.fill", nil);
+    mockPlayButton(controls, CGRectMake(W / 2 - 24, 14, 48, 60));
     glyphButton(controls, CGRectMake(W / 2 + 82, 20, 48, 48), @"forward.fill", nil);
 
     if (hasVolume) {
@@ -484,6 +531,68 @@ static void loadLyrics(void) {
     if ([scenario() isEqualToString:@"artwork"]) [self runArtworkChecks];
     else if ([scenario() isEqualToString:@"look"]) [self runLook];
     else if ([scenario() isEqualToString:@"scroll"]) [self runScrollChecks];
+    else if ([scenario() isEqualToString:@"auto"]) {
+        after(2, ^{ SGRPlayerToggleLyrics(); });
+    }
+    else if ([scenario() isEqualToString:@"lyricscroll"]) {
+        after(2, ^{ SGRPlayerToggleLyrics(); });
+        after(8, ^{
+            SGRKaraokeView *page = (SGRKaraokeView *)findClass(self.window, SGRKaraokeView.class);
+            for (UIView *sub in page.subviews) {
+                if (![sub isKindOfClass:UIScrollView.class]) continue;
+                UIScrollView *scroll = (UIScrollView *)sub;
+                [scroll setContentOffset:CGPointMake(0, scroll.contentOffset.y + 240) animated:NO];
+                NSLog(@"[harness] lyrics scrolled to %.0f, lines still visible", scroll.contentOffset.y);
+                break;
+            }
+        });
+    }
+    else if ([scenario() isEqualToString:@"close"]) {
+        after(2, ^{ SGRPlayerToggleLyrics(); });
+        after(4, ^{ SGRPlayerToggleLyrics(); });
+    }
+    else if ([scenario() isEqualToString:@"latecover"]) {
+        after(1, ^{ [self->_covers removeFromSuperview]; });
+        after(2, ^{ SGRPlayerToggleLyrics(); });
+        // The stock pager comes back after the lyrics opened: the persistent flag must hide the new
+        // cover too, not only the cells that existed at the click.
+        after(3, ^{
+            [sg_layers addSubview:self->_covers];
+            [self->_covers setNeedsLayout];
+            [self->_covers layoutIfNeeded];
+        });
+        // Spotify can lay a cover cell out again after the lyrics open; the cell hook must hide it
+        // again even when the pager and cell were made after the open.
+        after(4, ^{
+            self->_covers.alpha = 1;
+            sg_mockCell.alpha = 1;
+            [sg_mockCell layoutSubviews];
+        });
+    }
+    else if ([scenario() isEqualToString:@"tap"]) {
+        after(1, ^{ SGRHarnessSetTrack(@"spotify:track:harnessA", nil, NO); });
+        after(2, ^{ [self layOut]; });
+        // The button's own action, before the player core reports the new state: the glyph turns at
+        // the touch and the state settles it afterwards.
+        after(2.2, ^{ [(id)sg_mockPlay performSelector:@selector(uiButtonTapped)]; });
+        after(2.5, ^{ SGRHarnessSetTrack(@"spotify:track:harnessA", nil, YES); });
+        after(3.1, ^{ [(id)sg_mockPlay performSelector:@selector(uiButtonTapped)]; });
+        after(3.4, ^{ SGRHarnessSetTrack(@"spotify:track:harnessA", nil, NO); });
+    }
+    else if ([scenario() isEqualToString:@"buttons"]) {
+        after(1, ^{ SGRHarnessSetTrack(@"spotify:track:harnessA", nil, NO); });
+        after(2, ^{ [self layOut]; });
+        // A state after Spotify has rebuilt its button: the old glyph went with it, so the state
+        // update must make a new one rather than leave the new button's disc showing.
+        after(3, ^{
+            UIView *parent = sg_mockPlay.superview;
+            CGRect frame = sg_mockPlay.frame;
+            [sg_mockPlay removeFromSuperview];
+            mockPlayButton(parent, frame);
+        });
+        after(4, ^{ SGRHarnessSetTrack(@"spotify:track:harnessA", nil, YES); });
+        after(5, ^{ [self layOut]; });
+    }
     // Opened, closed and opened again, so a screenshot can be taken of each state and of the move itself.
     else for (NSNumber *at in @[@2, @6, @10]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(at.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{

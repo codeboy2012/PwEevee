@@ -6,6 +6,7 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Headers/SPTPlayer.h"
 #import "Shared/Player/PlayerState.h"
+#import "Redesigned/Lyrics/LyricsLook.h"
 
 #pragma mark - SGRAccent.x, SGRRepaint.x
 
@@ -80,6 +81,8 @@ BOOL SGRPlayerMotionLyricsBlurEnabled(void) {
     return !enabled || enabled.boolValue;
 }
 
+void SGRPlayerLyricsBlurControlRefresh(void);
+
 void SGRPlayerMotionSetLyricsBlurEnabled(BOOL enabled) {
     NSString *track = SGURIString(SGPlayerState().track.URI);
     if (!track.length) return;
@@ -91,11 +94,7 @@ void SGRPlayerMotionSetLyricsBlurEnabled(BOOL enabled) {
     SGRPlayerLyricsBlurControlRefresh();
 }
 
-void SGRPlayerVanish(UIView *view) {
-    view.alpha = 0;
-    view.userInteractionEnabled = NO;
-    view.accessibilityElementsHidden = YES;
-}
+void SGRPlayerLyricsBlurControlRefresh(void) {}
 
 #pragma mark - Shared/Haptics
 
@@ -131,3 +130,67 @@ void SGKaraokeSeek(NSInteger ms) {
     sg_started = CACurrentMediaTime();
 }
 void SGRHarnessPlayFrom(NSInteger ms) { SGKaraokeSeek(ms); }
+
+#pragma mark - the rest of the player, in no-ops
+
+#import <objc/runtime.h>
+
+void MSHookMessageEx(Class cls, SEL sel, IMP replacement, IMP *result) { if (result) *result = NULL; }
+
+NSString *const SGKaraokeLinesDidChangeNotification = @"spotifyglass.karaokeLinesDidChange";
+NSString *const SGLocalFileEditsDidChangeNotification = @"spotifyglass.localFileEditsDidChange";
+NSString *const SGLyricsLookDidChangeNotification = @"spotifyglass.lyricsLookDidChange";
+NSString *const SGRLyricsLookDidChangeNotification = @"spotifyglass.redesign.lyricsLookDidChange";
+
+SGRLyricsLook SGRLyricsLookNow(void) { return (SGRLyricsLook){30, 24, 1, 1, 1}; }
+SGRLyricsAnimation SGRLyricsAnimationNow(void) { return (SGRLyricsAnimation){NO, 2.5, 0, 0, 0, NO, 22, 0.97, 700, 0.7, 0.86, 0.04, 0.35}; }
+UIFont *SGRLyricsFont(CGFloat size, UIFontWeight weight) { return [UIFont systemFontOfSize:size weight:weight]; }
+NSString *const SGLyricsRomanisedDidChangeNotification = @"spotifyglass.lyricsRomanisedDidChange";
+NSString *const SGLyricsTranslationsDidChangeNotification = @"spotifyglass.lyricsTranslationsDidChange";
+NSString *const SGLyricsMeaningMarkersDidChangeNotification = @"spotifyglass.lyricsMeaningMarkersDidChange";
+
+BOOL SGKaraokeLooking(NSString *trackID) { return NO; }
+BOOL SGLyricsLooksJapanese(NSArray *lines) { return NO; }
+NSString *SGLyricsRomanised(NSString *text, BOOL japanese) { return nil; }
+NSString *SGLyricsTranslationTarget(void) { return @"en"; }
+NSString *SGLyricsSongName(NSString *trackID) { return nil; }
+void SGLyricsSyncSavedTranslation(NSString *track, NSString *language, NSArray *lines) {}
+void SGLyricsSaveTranslation(NSString *track, NSString *language, NSArray *lines) {}
+NSString *SGTrackArtworkCoverPath(NSDictionary *edit) { return nil; }
+NSDictionary *SGTrackEditFor(NSString *uri, NSString *albumURI) { return nil; }
+NSInteger SGTranslatorChoice(void) { return 1; }
+NSString *SGCloudProviderName(void) { return @"the cloud"; }
+BOOL SGCloudProviderNeedsKey(void) { return NO; }
+BOOL SGCloudHasKey(void) { return NO; }
+void SGLyricsTranslateWithCloud(NSString *track, NSArray *lines, NSString *language, void (^progress)(NSArray *, NSString *), void (^done)(NSArray *, NSString *)) {}
+void SGLyricsTranslateWithPublic(NSString *track, NSArray *lines, NSString *language, void (^done)(NSArray *, NSString *)) {}
+BOOL SGLyricsMeaningMarkersShown(void) { return NO; }
+void SGLyricsMeaningsFor(NSString *track, NSArray *lines, void (^done)(NSDictionary *)) {}
+void SGRShowMeanings(NSString *line, NSArray *meanings) {}
+double SGPlayerSpeed(void) { return 1; }
+BOOL SGPlayerSpeedAllowed(void) { return NO; }
+void SGSetPlayerSpeed(double speed) {}
+BOOL SGRPlayerFollowsCover(void) { return NO; }
+void SGRPlayerSetCoverAccent(UIColor *cover) {}
+void SGRPlayerPaintCover(UIView *stack) {}
+BOOL SGRPlayerPlaceVolume(UIView *stack, UIView *controls, UIView *row, CGFloat margin) { return NO; }
+BOOL SGRPlayerVolumeOn(void) { return NO; }
+void SGRPlayerShowLandscape(BOOL show) {}
+void SGRPlayerMotionLyricsChanged(void) {}
+void SGRPlayerMotionFieldLaidOut(void) {}
+void SGRPlayerMotionCoverLaidOut(void) {}
+BOOL SGRPlayerMotionShowing(void) { return NO; }
+void SGRPlayerVisualiserUpdate(void) {}
+BOOL SGRPlayerVisualiserShowing(void) { return NO; }
+void SGRPlayerLyricsBackdropUpdate(void) {}
+UIViewController *SGTopController(void) { return UIApplication.sharedApplication.keyWindow.rootViewController; }
+
+@interface SGOnDeviceTranslation : NSObject
+@end
+
+@implementation SGOnDeviceTranslation
++ (BOOL)translationAvailable { return NO; }
++ (BOOL)appleIntelligenceAvailable:(NSString *)languageTag { return NO; }
++ (void)translate:(NSArray<NSString *> *)lines to:(NSString *)languageTag done:(void (^)(NSArray<NSString *> *, NSString *))done {}
++ (void)translateWithAppleIntelligence:(NSArray<NSString *> *)lines to:(NSString *)languageTag song:(NSString *)song progress:(void (^)(NSArray<NSString *> *))progress done:(void (^)(NSArray<NSString *> *, NSString *))done {}
+@end

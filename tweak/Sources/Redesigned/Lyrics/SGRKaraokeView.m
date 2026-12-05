@@ -1166,6 +1166,9 @@ typedef struct {
     CFTimeInterval _clockTime;
     BOOL _sweepsEstimates;   // the Lyrics page's "Simulate word-by-word timing", read once like the credit
     BOOL _plain;             // the song has no timing at all: every line lit, nothing follows the clock
+    BOOL _linesDirty;        // a source has new lines for this track; keep the old ones until they are here
+    BOOL _lineSwap;          // new lines are being measured over the old ones, which stay on screen
+    NSUInteger _lineSwapBuild;   // cancels a measurement whose song or width moved on
     BOOL _sample, _samplePaused;   // the Lyrics page's preview: its own song and clock, nothing from the player
     NSTimeInterval _sampleLength;
     double _sampleBase;            // where in the song the preview starts, in ms
@@ -1185,6 +1188,8 @@ typedef struct {
     if (!self) return nil;
     self.hidden = YES;
     _focus = _openBreak = -1;
+    _linesDirty = NO;
+    _lineSwap = NO;
     _margin = kMargin;
     [self applyLook];
     _extrasEnabled = YES;
@@ -1434,7 +1439,7 @@ typedef struct {
         _extras.frame = CGRectMake(_margin, bottom - kExtrasSide - kExtrasBottom, kExtrasSide, kExtrasSide);
         _credit.center = CGPointMake(CGRectGetMaxX(_extras.frame) + kExtrasCreditGap + _credit.bounds.size.width / 2, _extras.center.y);
     }
-    if (_lines && self.bounds.size.width != _builtWidth) [self rebuild];
+    if (_lines && fabs(self.bounds.size.width - _builtWidth) > 0.5) [self rebuild];
 }
 
 #pragma mark - the lines' room
@@ -1477,12 +1482,17 @@ typedef struct {
 }
 
 - (void)dropLineViews {
+    _lineSwap = NO;
+    _lineSwapBuild++;
     for (UIView *view in _shown.allValues) [view removeFromSuperview];
     [_shown removeAllObjects];
     _tops = nil;
     _sightArrangement = NSUIntegerMax;
     _build++;
     [self forgetSung];
+    // No tops means no placed lines: hide rather than leave the last frame's empty room up while
+    // the new widths are measured (the completion shows it again when the lines are there).
+    [self setShowing:NO];
 }
 
 // Nothing sung, no break open: the state a song starts from, before the clock places it. The dots
@@ -1561,6 +1571,52 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
     [self askMeanings];
 }
 
+// New lines for the same track: measure them while the old lines stay drawn, then swap them in.
+// This is the source-update path (a second provider, a translation, timed lyrics over plain text),
+// not a new song; dropping the old views first left the open player empty for the measurement.
+- (void)swapInLines:(NSArray<SGKaraokeLine *> *)fresh {
+    if (!_lines || !_tops) {
+        [self dropLineViews];
+        _lines = fresh;
+        _builtWidth = 0;
+        [self timeLines];
+        [self setNeedsLayout];
+        return;
+    }
+    NSUInteger swap = ++_lineSwapBuild;
+    _lineSwap = YES;
+    _lines = fresh;
+    [self timeLines];
+    SGRKaraokeStyle *style = [self styleNow];
+    CGFloat width = self.bounds.size.width;
+    if (width <= 0) {
+        _lineSwap = NO;
+        [self dropLineViews];
+        _lines = fresh;
+        [self setNeedsLayout];
+        return;
+    }
+    NSUInteger build = ++_build;   // a rebuild already in flight is for the old lines
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+        NSArray<NSNumber *> *tops = topsOf(fresh, width - self->_margin * 2, style, self->_lineGap);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (swap != self->_lineSwapBuild || !self->_lineSwap || build != self->_build) return;
+            self->_lineSwap = NO;
+            self->_style = style;
+            self->_tops = tops;
+            self->_builtWidth = width;
+            for (UIView *view in self->_shown.allValues) [view removeFromSuperview];
+            [self->_shown removeAllObjects];
+            self->_scroll.contentOffset = CGPointZero;
+            self->_browsing = NO;   // a source update replaces the stack; place it, do not leave it out
+            [self forgetSung];
+            [self placeLinesAnimated:NO];
+            [self showLinesInSight];
+            if (self->_lines && !(self->_compact && self->_plain)) [self setShowing:YES];
+        });
+    });
+}
+
 // Measures the song for the width and, once that is in, places it; Spotify's own lines stay in view
 // until then, since the page shows nothing of its own before it has lines to show.
 - (void)rebuild {
@@ -1581,6 +1637,9 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
             if (build != self->_build) return;   // the song or the width moved on meanwhile
             self->_tops = tops;
             [self placeLinesAnimated:NO];
+            // The display link may have been put down for a transition, or the build may have taken
+            // longer than a frame: the lines are there now whether or not a tick comes next.
+            if (self->_lines && !(self->_compact && self->_plain)) [self setShowing:YES];
         });
     });
 }
@@ -1614,6 +1673,7 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
 // new ones crossfade over them where they were, so nothing blinks and nothing is lost of the place.
 - (void)restyle {
     [self offerExtras];
+    if (_lineSwap) return;   // the swap carries the style it measured with
     if (!_lines || !_tops || _builtWidth <= 0) return;   // the next build picks the style up
     SGRKaraokeStyle *style = [self styleNow];
     NSArray<SGKaraokeLine *> *lines = _lines;
@@ -1644,6 +1704,8 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
     // was rather than easing in from sharp, which a view made out of sight does unseen.
     for (NSUInteger i = 0; i < _sungCount; i++) [self viewForLine:_sung[i]].active = YES;
     for (SGRKaraokeLineView *view in _shown.allValues) [view.layer removeAnimationForKey:@"blur"];
+    // dropLineViews hid the page while the new style was measured; the lines are placed now.
+    if (_lines && !(_compact && _plain)) [self setShowing:YES];
 }
 
 // The button shows only for a song with a pronunciation or a translation to show, and its menu only
@@ -1844,6 +1906,7 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
 
 // The view of a line, made the first time it is asked for and placed where the stack has it.
 - (SGRKaraokeLineView *)viewForLine:(NSInteger)index {
+    if (_lineSwap) return nil;   // the new lines are not placed against the old tops yet
     SGRKaraokeLineView *view = _shown[@(index)];
     if (view || !_tops || index < 0 || index >= (NSInteger)_tops.count) return view;
     view = [[SGRKaraokeLineView alloc] initWithLine:_lines[index] width:_builtWidth - 2 * _margin style:_style under:nil
@@ -1861,6 +1924,7 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
 // The ones further off are let go, so a long song costs a couple of dozen line views rather than
 // one for every line, and the lines in sight are the only ones the compositor has to draw.
 - (void)showLinesInSight {
+    if (_lineSwap) return;   // scrolling while new lines are measured must not use the old tops
     if (!_tops.count) return;
     CGFloat offset = ((CALayer *)_scroll.layer.presentationLayer ?: _scroll.layer).bounds.origin.y;
     if (offset == _sightOffset && _focusTop == _sightFocus && _arrangement == _sightArrangement) return;
@@ -1936,7 +2000,7 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
 // later, the further down the later, as Apple Music's do. A line sung over it stays where it is
 // below, lit; the stack moves on to it once the line at the anchor is sung out.
 - (void)placeLinesAnimated:(BOOL)animated {
-    if (_browsing || !_tops.count) return;
+    if (_lineSwap || _browsing || !_tops.count) return;
     _focusTop = _tops[(NSUInteger)MAX(_focus, 0)].doubleValue;
     [self showLinesInSight];
     for (NSNumber *key in _shown) [self placeLine:_shown[key] at:key.integerValue animated:animated];
@@ -2042,6 +2106,8 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
     if (!_sample && !(track == _track || [track isEqualToString:_track])) {
         SGLog(@"karaoke: page shows track %@, lyrics %@", track, SGKaraokeLinesForTrack(track) ? @"captured" : @"not captured yet");
         _track = track;
+        _lineSwapBuild++;
+        _lineSwap = NO;
         _lines = nil;
         _translating = nil;
         _untranslated = _foreign = NO;
@@ -2050,21 +2116,32 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
         [self dropLineViews];
         [self offerExtras];
     }
-    // Plain text is shown while Spotify is asked whether it has the song timed; its answer replaces it.
-    NSArray<SGKaraokeLine *> *kept = !_sample && _plain && _lines && track ? SGKaraokeLinesForTrack(track) : nil;
-    if (kept && kept != _lines) {
-        SGLog(@"karaoke: timed lines of %@ came in over the plain text", track);
-        _lines = nil;
-        _builtWidth = 0;
-        [self creditTo:nil];
-        [self dropLineViews];
+    // A new source, a translation or the timed answer over plain text: the lines on screen stay
+    // until there are new ones to put in their place. Clearing first is what made the lyrics vanish
+    // for as long as a source took to answer, while the player stayed open and playing.
+    if (!_sample && track && (_linesDirty || (_plain && _lines))) {
+        NSArray<SGKaraokeLine *> *fresh = SGKaraokeLinesForTrack(track);
+        if (fresh) {
+            _linesDirty = NO;   // only once there is something to swap in; otherwise try again next tick
+            if (fresh != _lines) {
+                SGLog(@"karaoke: %lu new lines for %@ replace the ones on screen", (unsigned long)fresh.count, track);
+                [self creditTo:nil];
+                [self swapInLines:fresh];
+            }
+        }
     }
     if (!_sample && !_lines && track && (_lines = SGKaraokeLinesForTrack(track))) {
         SGLog(@"karaoke: showing %lu lines of %@", (unsigned long)_lines.count, track);
         [self timeLines];
         [self setNeedsLayout];
     }
-    [self setShowing:_tops != nil && !(_compact && _plain)];
+    // The overlay is shown only with placed lines. During a swap the old tops (and old views) are
+    // still there, so it stays up; after a width change the old views are gone with the tops, so an
+    // empty overlay is kept out of the way until the measurement puts the new lines in. The compact
+    // preview has Spotify's own line as a sibling and is hidden for the same reason.
+    BOOL showing = _lines != nil && _tops != nil && !(_compact && _plain);
+    [self setShowing:showing];
+    if (_lineSwap) return;
     // The source is settled a moment after the lines are, so it is asked for until it answers.
     if (!_sample && _crediting && _lines && !_credit.text.length) [self creditTo:SGLyricsCreditFor(track)];
     if (!_tops) return;
@@ -2109,12 +2186,11 @@ static BOOL lyricsAreForeign(NSArray<SGKaraokeLine *> *lines, NSString *language
 - (void)linesChanged:(NSNotification *)note {
     if (_sample) return;   // the preview's song is its own
     if (note.object && ![note.object isEqualToString:_track]) return;
-    _builtWidth = 0;
-    if (_lines) {
-        _lines = nil;
-        [self dropLineViews];
-    }
-    _plain = NO;
+    // Do not take the old lines down here. Sources answer one after another (BiniLyrics, then Spicy,
+    // then a translation), and a notification also arrives when a timed answer replaces plain text;
+    // the gap while the replacement was fetched left the open lyrics empty. tick swaps in the new
+    // array when it is actually available.
+    _linesDirty = YES;
     [self setNeedsLayout];
     [self scheduleLink];
 }

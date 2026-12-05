@@ -86,9 +86,22 @@ static UIView *showingTilt(void) {
 }
 
 UIView *SGRPlayerCoverList(void) {
-    for (UIView *v = showingTilt(); v; v = v.superview) {
-        if ([v isKindOfClass:UICollectionView.class]) return v;
+    // The paging view has been seen as both a UICollectionView and a plain UIScrollView under the
+    // same AccessibleCollectionView name, depending on the Spotify build. Looking only for a
+    // collection view left the player's own full size cover visible under the lyrics on the builds
+    // where it is the latter, which is one of the two covers that showed at once.
+    UIView *tilt = showingTilt();
+    for (UIView *v = tilt; v; v = v.superview) {
+        if ([NSStringFromClass(v.class) containsString:@"AccessibleCollectionView"]) return v;
     }
+    // Builds that renamed the pager still have the cover cell as its child. Do not fall back to any
+    // enclosing scroll or collection view: the player's own list is an ancestor of the tilt too, and
+    // hiding that would take the whole player away rather than the artwork.
+    static Class cellClass;
+    if (!cellClass) cellClass = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
+    UIView *cell = tilt;
+    while (cell && ![cell isKindOfClass:cellClass]) cell = cell.superview;
+    if (cell && [cell.superview isKindOfClass:UIScrollView.class]) return cell.superview;
     return nil;
 }
 
@@ -131,6 +144,65 @@ void SGRPlayerSetCoverHidden(BOOL hidden) {
     plate.alpha = 0;
     sg_hiddenCover = cover;
     sg_hiddenPlate = plate;
+}
+
+// The lyrics overlay's own cover hiding, separate from SGRPlayerSetCoverHidden, which a morph
+// uses and expects to give the same cover back. The paging list, every cover cell still on screen
+// and the paging view itself are put away; nothing here touches the cover's alpha, so the paused
+// shrink and a morph in flight keep working. Reapplied on every layout while the lyrics are open,
+// since Spotify can lay the list out again and put a cell back.
+static __weak UIView *sg_lyricsCoverList;
+static CGFloat sg_lyricsCoverListAlpha;
+static NSMapTable<UIView *, NSNumber *> *sg_lyricsCoverCells;
+static BOOL sg_lyricsCoverHidden;   // the lyrics are open: every cover that appears now stays hidden
+
+void SGRPlayerSetLyricsCoverHidden(BOOL hidden) {
+    if (!hidden) {
+        sg_lyricsCoverHidden = NO;
+        // Clear the state the CoverArtCellImpl layout hook tests before putting alpha back: a
+        // restore can lay a cell out, and a hook that still saw a hidden pager would hide it again
+        // after the restore had run.
+        UIView *list = sg_lyricsCoverList;
+        CGFloat alpha = sg_lyricsCoverListAlpha;
+        NSMapTable<UIView *, NSNumber *> *cells = sg_lyricsCoverCells;
+        sg_lyricsCoverList = nil;
+        sg_lyricsCoverCells = nil;
+        if (list) list.alpha = alpha;
+        NSEnumerator<UIView *> *enumerator = [cells keyEnumerator];
+        for (UIView *cell = enumerator.nextObject; cell; cell = enumerator.nextObject) {
+            cell.alpha = [cells objectForKey:cell].doubleValue;
+        }
+        return;
+    }
+    sg_lyricsCoverHidden = YES;
+    if (!sg_lyricsCoverCells) sg_lyricsCoverCells = [NSMapTable weakToStrongObjectsMapTable];
+    UIView *list = SGRPlayerCoverList();
+    if (list) {
+        if (list != sg_lyricsCoverList) {
+            if (sg_lyricsCoverList) sg_lyricsCoverList.alpha = sg_lyricsCoverListAlpha;
+            sg_lyricsCoverList = list;
+            sg_lyricsCoverListAlpha = list.alpha;
+        }
+        list.alpha = 0;
+    } else if (sg_lyricsCoverList) {
+        // No cover is being measured for a moment (a track change rebuilds the cells): keep the
+        // list that was hidden hidden instead of putting it back under the lyrics.
+        sg_lyricsCoverList.alpha = 0;
+    }
+    static Class cellClass;
+    if (!cellClass) cellClass = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
+    for (UIView *tilt in sg_tilts.allObjects.copy) {
+        if (!tilt.window) continue;
+        UIView *cell = tilt;
+        while (cell && ![cell isKindOfClass:cellClass]) cell = cell.superview;
+        if (!cell) continue;
+        NSNumber *before = [sg_lyricsCoverCells objectForKey:cell];
+        if (!before) {
+            before = @(cell.alpha);
+            [sg_lyricsCoverCells setObject:before forKey:cell];
+        }
+        cell.alpha = 0;
+    }
 }
 
 #pragma mark - the paused shrink
@@ -250,6 +322,15 @@ static void watchHold(UIView *tilt) {
     objc_setAssociatedObject(tilt, &kHoldKey, hold, OBJC_ASSOCIATION_ASSIGN);
 }
 
+// The paging list can lay a cell out again after the lyrics opened and put its alpha back; hiding
+// the cells is the fallback that does not depend on the pager's class, so reapply it from the cell.
+%hook _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl
+- (void)layoutSubviews {
+    %orig;
+    if (sg_lyricsCoverHidden) SGRPlayerSetLyricsCoverHidden(YES);
+}
+%end
+
 %hook _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView
 - (void)layoutSubviews {
     UIView *tilt = (UIView *)self;
@@ -283,6 +364,10 @@ static void watchHold(UIView *tilt) {
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{ SGLog(@"redesign player: cover %@ rounded %.0f with a shadow plate, scale %.2f", NSStringFromClass(cover.class), SGRRadiusArtwork, currentScale()); });
+    // A pager or cell can be made after the lyrics opened (a track change, or the stock cover only
+    // arriving then). The flag makes the new cover hide itself too, rather than relying on the cells
+    // that existed when the lyrics were opened.
+    if (sg_lyricsCoverHidden) SGRPlayerSetLyricsCoverHidden(YES);
 }
 %end
 

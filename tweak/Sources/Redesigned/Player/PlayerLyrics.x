@@ -389,6 +389,15 @@ static void clipStageAboveControls(SGRPlayerLyricsOverlay *overlay) {
     UIView *info = infoUnitView();
     UIView *stage = overlay.stage, *bar = info ? durationUnitView(info) : nil;
     CGFloat height = overlay.stage.bounds.size.height;
+    // While the lines are alone the controls are faded and the stage runs down to the bottom of the
+    // safe area. A mask measured against the progress bar then hides the very lines the alone stage
+    // made room for: it was applied before fadeControls, with the bar still visible, and stayed after
+    // the fade. That made the lyrics vanish at the 4 s rest and again on any scroll, which fades the
+    // controls the same way (PlayerLyrics.x, setAlone).
+    if (sg_alone) {
+        stage.layer.mask = nil;
+        return;
+    }
     CGFloat room = height;
     if (sg_usableUnit(bar) && bar.alpha > 0.01) {
         room = CGRectGetMinY([bar convertRect:bar.bounds toView:stage]) - kLyricsBottom;
@@ -715,6 +724,9 @@ static void setAlone(BOOL alone, BOOL animated) {
     void (^fade)(void) = ^{
         if (overlay.superview) overlay.lyrics.extrasHidden = alone;
         fadeControls(alone);
+        // After the bar's alpha too, not before it: the mask covers the lines' room above the progress
+        // bar, and when the lines are alone there is nothing left to clip them above (clipStageAboveControls).
+        if (overlay.superview) clipStageAboveControls(overlay);
     };
     sg_wake.enabled = alone;
     if (overlay) letLinesSeek(overlay, !alone);
@@ -835,7 +847,7 @@ static void setOpen(BOOL open, BOOL animated) {
         // Spotify's cover goes the moment the redesign's own takes its place: the same picture at the
         // same size with the same corners, so there is nothing to see in the swap. Coming back it waits
         // for the thumbnail to land on it, or the two would be on screen at once, one of them half size.
-        SGRPlayerCoverList().alpha = 0;
+        SGRPlayerSetLyricsCoverHidden(YES);
     }
 
     // Moves and fades apart, as in setAlone: Reduce Motion takes the move and keeps the thumbnail's fade over
@@ -857,7 +869,7 @@ static void setOpen(BOOL open, BOOL animated) {
         sg_moving = NO;
         if (sg_open) return;   // opened again while it was going away
         SGRSingControlRemoveForPage(overlay.stage);
-        SGRPlayerCoverList().alpha = 1;
+        SGRPlayerSetLyricsCoverHidden(NO);
         [overlay removeFromSuperview];
     };
 
@@ -982,7 +994,7 @@ static void replace(void) {
     overlay.thumb.transform = thumbTransform(l);
     overlay.cover.layer.cornerRadius = thumbRadius(l, YES);
     overlay.lyrics.frame = overlay.stage.bounds;
-    SGRPlayerCoverList().alpha = 0;
+    SGRPlayerSetLyricsCoverHidden(YES);
 }
 
 #pragma mark - the units

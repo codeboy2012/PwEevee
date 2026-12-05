@@ -30,12 +30,15 @@ static const CGFloat kMinTouch = 44, kPressAlpha = 0.5, kPressScale = 0.9, kDisa
     if (!symbol || [symbol isEqualToString:_symbol]) return;
     _symbol = [symbol copy];
     UIImage *image = [UIImage systemImageNamed:symbol];
-    if (@available(iOS 17.0, *)) {
-        if (animated && image && self.window && !SGRReduceMotion()) {
-            // Twice UIKit's pace: a control's glyph answers a tap, and the default replace lingers.
-            [self setSymbolImage:image withContentTransition:[NSSymbolReplaceContentTransition transition] options:[NSSymbolEffectOptions optionsWithSpeed:2]];
-            return;
-        }
+    // The image is set every time, never left to a symbol transition: on iOS 17 and later
+    // -setSymbolImage:... updates the image property but can leave the drawn layer on the old
+    // symbol (seen on the player's play button on iOS 26, where the icon stayed a triangle while
+    // playing). A control's glyph has to be the state it says it is.
+    if (animated && image && self.window && !SGRReduceMotion()) {
+        CATransition *fade = [CATransition animation];
+        fade.type = kCATransitionFade;
+        fade.duration = 0.14;
+        [self.layer addAnimation:fade forKey:@"sgr-symbol"];
     }
     self.image = image;
 }
