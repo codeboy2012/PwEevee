@@ -36,7 +36,7 @@ class ReleaseFlowTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temp.name)
         for name in ("README.md", "CHANGELOG.md", "update.json", "source.json",
-                     "source-alpha.json", "source-nightly.json"):
+                     "source-beta.json", "source-alpha.json", "source-nightly.json"):
             shutil.copy(ROOT / name, self.root / name)
         (self.root / "landing").mkdir()
         shutil.copy(ROOT / "landing" / "index.html", self.root / "landing" / "index.html")
@@ -47,8 +47,8 @@ class ReleaseFlowTest(unittest.TestCase):
         self.docs.CHANGELOG = self.root / "CHANGELOG.md"
         self.docs.LANDING = self.root / "landing" / "index.html"
         self.docs.VERSION_FILE = self.root / "update.json"
-        self.docs.SOURCES = (self.root / "source.json", self.root / "source-alpha.json",
-                             self.root / "source-nightly.json")
+        self.docs.SOURCES = (self.root / "source.json", self.root / "source-beta.json",
+                             self.root / "source-alpha.json", self.root / "source-nightly.json")
 
         self.source = load("release_source", ROOT / "scripts" / "update-source.py")
         self.source.SOURCES = {
@@ -75,8 +75,53 @@ class ReleaseFlowTest(unittest.TestCase):
         finally:
             sys.argv = old_argv
 
+    def test_beta_release_ends_green_without_relabelling_alpha(self):
+        beta = json.loads((self.root / "source-beta.json").read_text(encoding="utf-8"))
+        app = beta["apps"][0]
+        entry = {
+            "version": "3.6.0-beta",
+            "date": "2026-12-15",
+            "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0-beta/PwEevee-3.6.0-beta.ipa",
+            "size": 1234,
+            "minOSVersion": "16.1",
+            "localizedDescription": "BETA — a beta build.",
+        }
+        app["versions"].insert(0, entry)
+        app["version"] = entry["version"]
+        app["versionDate"] = entry["date"]
+        app["downloadURL"] = entry["downloadURL"]
+        app["size"] = entry["size"]
+        app["versionDescription"] = entry["localizedDescription"]
+        (self.root / "source-beta.json").write_text(json.dumps(beta, indent=2) + "\n", encoding="utf-8")
+
+        feed = json.loads((self.root / "update.json").read_text(encoding="utf-8"))
+        feed["version"] = entry["version"]
+        (self.root / "update.json").write_text(json.dumps(feed, indent=2, ensure_ascii=False) + "\n",
+                                               encoding="utf-8")
+        changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+        changelog = ("## 3.6.0-beta — 15 December 2026\n\n"
+                     "| 3.6.0-beta | `v3.6.0-beta` | planned | A beta build. |\n\n" + changelog)
+        (self.root / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+
+        self.assertEqual(self.docs.update("v3.6.0-beta", "2026-12-15T12:00:00Z", False), 0)
+        self.assertEqual(self.docs.check(), 0)
+        page = self.docs.LANDING.read_text(encoding="utf-8")
+        alpha = page.split('<article class="channel channel--alpha">', 1)[1].split("</article>", 1)[0]
+        self.assertIn("on Spotify 9.1.90", alpha)
+        self.assertIn("3.5.8.7-alpha", alpha)
+
     def test_in_progress_docs_are_green(self):
         self.assertEqual(self.docs.check(), 0)
+
+    def test_a_prerelease_updates_beta_and_leaves_the_legacy_alpha_card_alone(self):
+        rules = self.docs.landing_rules("3.6.0-beta", "v3.6.0-beta", "9 December 2026", "9.2.4", "3.1.6.1")
+        self.docs.rewrite(self.docs.LANDING, rules, self.docs.Report(False))
+        page = self.docs.LANDING.read_text(encoding="utf-8")
+        alpha = page.split('<article class="channel channel--alpha">', 1)[1].split("</article>", 1)[0]
+        beta = page.split('<article class="channel channel--beta">', 1)[1].split("</article>", 1)[0]
+        self.assertIn("on Spotify 9.1.90", alpha)
+        self.assertIn("3.5.8.7-alpha", alpha)
+        self.assertIn("3.6.0-beta", beta)
 
     def test_in_progress_docs_cannot_name_a_stale_current_build(self):
         page = self.docs.LANDING.read_text(encoding="utf-8")

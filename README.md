@@ -46,7 +46,7 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 >
 > **3.5.9 is in progress.** The first stable build of the 3.5 line is built and checked locally on Spotify
 > 9.2.4. Its RC1 is attached to the [v3.5.9-rc.1 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.1),
-> a download-only prerelease that is not in the update feed or sources. It has not been run on a device: the stable
+> a prerelease that is in the Beta source but not in the update feed. It has not been run on a device: the stable
 > channel remains **3.1.6.1** until the final `v3.5.9` release
 > is promoted and a clean launch is confirmed. Issue #9 is still open for that reason.
 >
@@ -145,10 +145,15 @@ older version, so picking a channel means adding its source:
 | Channel | Source |
 | --- | --- |
 | Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source.json` |
-| Alpha | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-alpha.json` |
-| Nightly | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-nightly.json` |
+| Beta | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json` |
+| Alpha (legacy) | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-alpha.json` |
+| Nightly (legacy) | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-nightly.json` |
 
-All three install as `com.spotify.client`, so switching channels replaces the app rather than stacking beside it.
+Stable takes GitHub releases with the `prerelease` flag off; Beta takes releases with it on, including release
+candidates. The old Alpha and Nightly links still work for existing installs; new prereleases are also published
+in Beta. All four install as `com.spotify.client`, so switching channels replaces the app rather than stacking
+beside it. `scripts/sync-sources.py` writes every file in the same shape and keeps Stable and Beta current from
+the release metadata.
 
 If you would rather not build or sign anything yourself, a fork can produce the IPA for you in GitHub Actions —
 see [Build it yourself](#build-it-yourself).
@@ -172,8 +177,10 @@ A build reports `update.json`'s `version` unless `VERSION` says otherwise; a rel
 `make release VERSION=3.5.9`. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the
 release asset is uploaded as `PwEevee-3.5.9.ipa`, which is the name the feed's download and install buttons use.
 `update.json`'s `buildSpotify` is the base the landing page names; keep it in step with the IPA.
-When the release is published, `scripts/update-source.py --tag v3.5.9` writes its real date, size and URL into
-the matching channel source; the Release docs workflow runs it automatically.
+When the release is published, `scripts/sync-sources.py` puts it in Stable or Beta from the GitHub `prerelease`
+flag and gives every source the same shape; the Sync sources workflow runs it automatically. The old Alpha and
+Nightly files are frozen legacy links; `scripts/update-source.py --tag v3.5.9` can still rewrite one by hand,
+but the release workflows no longer use it.
 
 `scripts/pipeline.sh <decrypted.ipa> [-o out.ipa]` does the work and takes `--no-flex`, `--no-safari`,
 `--no-downloads`, `--install`, `--name`, `--icon` and `--custom-icon`. There are also `make test-safari` for the

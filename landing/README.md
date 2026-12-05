@@ -19,10 +19,10 @@ published by hand. It is not the v4 website and does not restore the retired v3 
   artwork ends up in the repository.
 - Serve the directory with any static file server (`python3 -m http.server`) to look at it locally.
 
-Under the hero are three **channel cards** — Stable, Nightly and Alpha — each carrying a full-width band across the
-bottom of the card in green, midnight purple or red. Their versions are not written by hand alone:
-`scripts/update-release-docs.py --check` compares the Alpha card with `update.json`'s alpha and the Stable and Nightly cards
-with its stable and nightly versions, so a release that is not reflected here turns the drift job
+Under the hero are four **channel cards** — Stable, Beta, Nightly and Alpha — each carrying a full-width band across
+the bottom of the card in green, violet, midnight purple or red. Their versions are not written by hand alone:
+`scripts/update-release-docs.py --check` compares Stable and Beta with the source files and the old Alpha and
+Nightly cards with their frozen source snapshots, so a release that is not reflected here turns the drift job
 red. That script's header also records why `source.json`'s version field holds the PwEevee build number rather than
 Spotify's 9.1.90.
 

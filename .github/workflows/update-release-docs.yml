@@ -29,11 +29,12 @@ on:
       - scripts/update-release-docs.py
       - scripts/update-feed.py
       - scripts/update-source.py
+      - scripts/sync-sources.py
   workflow_dispatch:
     inputs:
       tag:
-        description: The release tag to write into the docs, e.g. v3.5.7-alpha
-        required: true
+        description: The release tag to write into the docs, e.g. v3.5.7-alpha; empty uses the latest release
+        required: false
       published_at:
         description: Its published_at in ISO 8601; left empty, it is read from the release itself
         required: false
@@ -67,17 +68,37 @@ jobs:
         with:
           ref: main
 
-      - name: Write the release into its channel source
+      - name: Resolve the release tag
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TAG_INPUT: ${{ github.event.release.tag_name || inputs.tag }}
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/update-source.py --tag "$TAG"
+        run: |
+          set -eu
+          if [ -n "${TAG_INPUT:-}" ]; then
+            TAG="$TAG_INPUT"
+          else
+            TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+            echo "manual dispatch has no tag; using latest release $TAG"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Sync the channel sources from the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${TAG:-}" ]; then
+            python3 scripts/sync-sources.py --tag "$TAG"
+          else
+            python3 scripts/sync-sources.py
+          fi
 
       - name: Write the release's tag and date into the docs
         id: docs
         continue-on-error: true
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
           PUBLISHED_AT: ${{ github.event.release.published_at || inputs.published_at }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -97,7 +118,6 @@ jobs:
 
       - name: Write the release's notes, download and install buttons into update.json
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/update-feed.py --tag "$TAG"
 
@@ -107,15 +127,13 @@ jobs:
       # Whatever the script did manage to write is worth keeping even when it exits non-zero, so this runs either way.
       - name: Commit when a value changed
         if: always()
-        env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -eu
-          if git diff --quiet -- README.md CHANGELOG.md landing/index.html update.json source*.json; then
+          if [ -z "$(git status --porcelain -- README.md CHANGELOG.md landing/index.html update.json source*.json)" ]; then
             echo "the docs already describe $TAG; nothing to commit"
             exit 0
           fi
-          git diff --stat
+          git status --short -- README.md CHANGELOG.md landing/index.html update.json source*.json
           git add README.md CHANGELOG.md landing/index.html update.json source*.json
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

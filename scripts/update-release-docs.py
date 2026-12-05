@@ -14,12 +14,12 @@ looks like from here, and it is the difference between a green run that means so
 script finished. Beside the three docs above it checks:
 
   update.json          the tree's build version, plus the stable, nightly and alpha versions and the alerts feed
-  source.json          one of the three channel sources (source.json stable, source-alpha.json, source-nightly.json):
-                       each one's newest entry — version, date and the tag inside downloadURL — plus the app-level
-                       fields that mirror it, the newest-first order AltStore reads to pick a latest release, and
-                       an identifier of its own so a sideloader keeps the three apart
-  landing/index.html   the three channel cards: Alpha against update.json's alpha, Stable and Nightly against its
-                       stable and nightly versions
+  source*.json         the channel sources (source.json stable, source-beta.json, and the legacy source-alpha.json
+                       and source-nightly.json): each one's newest entry — version, date and the tag inside
+                       downloadURL — plus the app-level fields that mirror it, the newest-first order AltStore
+                       reads to pick a latest release, and an identifier of its own
+  landing/index.html   the four channel cards: Stable and Beta against their sources, Alpha and Nightly against
+                       their frozen legacy source snapshots
 
 The source's `version` field holds the PwEevee build (3.5.7-alpha), not Spotify's 9.2.4. The IPA keeps Spotify's
 CFBundleShortVersionString — the build pipeline only reads it — so every release of the mod would carry the same
@@ -91,13 +91,14 @@ LANDING_BASE = re.compile(r'<p class="eyebrow">[^<]+? &middot; Spotify ([^<]+)</
 LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
 LANDING_ICONS = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n[ \t]*)")
 LANDING_CHANNEL = re.compile(
-    r'<article class="channel channel--(stable|nightly|alpha)">(.*?)</article>', re.S)
+    r'<article class="channel channel--(stable|nightly|beta|alpha)">(.*?)</article>', re.S)
 README_IN_PROGRESS = re.compile(
     r"^> \*\*([\w.\-]+) is in progress\.\*\*.*?(?=^>\s*$|^$)", re.M | re.S)
 CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
 CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
-SOURCES = (ROOT / "source.json", ROOT / "source-alpha.json", ROOT / "source-nightly.json")
+SOURCES = (ROOT / "source.json", ROOT / "source-beta.json", ROOT / "source-alpha.json",
+           ROOT / "source-nightly.json")
 INSTALLED_BUNDLE_ID = "com.spotify.client"
 VERSION_FILE = ROOT / "update.json"
 ISO_MONTHS = {name: index for index, name in enumerate(MONTHS, 1)}
@@ -158,7 +159,7 @@ def channel_cards():
 
 
 def source_problems(head_version, row_tag, head_date):
-    """update.json, source.json and the landing channel cards, against each other and against the release."""
+    """The sources, update.json and the landing channel cards, against each other and the release."""
     problems = []
     try:
         feed = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
@@ -170,10 +171,7 @@ def source_problems(head_version, row_tag, head_date):
     if not isinstance(tree, str) or not tree.strip():
         return ["update.json has no build version"]
     tree = tree.strip()
-    alpha_version = feed.get("alpha") if isinstance(feed, dict) else None
-    if not isinstance(alpha_version, str) or not alpha_version.strip():
-        return ["update.json has no alpha version"]
-    alpha_version = alpha_version.strip()
+
     # The newest CHANGELOG heading is the version this tree builds; the alpha channel can stay behind it
     # when a stable release has been prepared from the same tree.
     if head_version and tree != head_version:
@@ -185,7 +183,8 @@ def source_problems(head_version, row_tag, head_date):
     except (OSError, ValueError, KeyError, IndexError) as error:
         return problems + [f"a channel source cannot be read: {error!r}"]
 
-    # Three files, three identifiers: a sideloader that sees one identifier twice cannot keep the channels apart.
+    # Each channel source needs its own identifier: a sideloader that sees one identifier twice cannot keep
+    # the channels apart.
     duplicates = sorted({name for name in identifiers if name and identifiers.count(name) > 1})
     if duplicates:
         problems.append(f"two channel sources share the identifier(s) {duplicates}")
@@ -203,15 +202,9 @@ def source_problems(head_version, row_tag, head_date):
 
     if not every:
         return problems + ["no channel source lists a version at all"]
-    # Each channel has a source of its own, so the alpha source is the one update.json's alpha names — a
-    # stable or nightly release published after it does not make the alpha version stale.
-    alpha = channels.get("ALPHA")
-    if alpha and alpha.get("version") != alpha_version:
-        problems.append(f"the alpha source's newest version is {alpha.get('version')!r}, update.json's "
-                        f"alpha is {alpha_version!r}")
-
-    # update.json is the feed the app reads, so its stable and nightly versions have to be the ones published.
-    for name in ("stable", "nightly"):
+    # Alpha and Nightly are frozen legacy links. The app feed and landing cards still follow update.json,
+    # but only the Stable and Beta sources have to name the newest release now.
+    for name in ("stable",):
         want = feed.get(name)
         entry = channels.get(name.upper())
         if not isinstance(want, str) or not want.strip():
@@ -219,19 +212,22 @@ def source_problems(head_version, row_tag, head_date):
         elif entry and want.strip() != entry.get("version"):
             problems.append(f"update.json's {name} version is {want!r}, the newest {name} build is "
                             f"{entry.get('version')!r}")
-    # The docs describe the CHANGELOG's newest heading, so that release has to be in its own channel's source.
+    # The docs describe the CHANGELOG's newest heading, so that release has to be in its source. A
+    # prerelease belongs to Beta; a stable release belongs to Stable.
     if head_version:
         channel = channel_of(head_version)
-        released = channels.get(channel.upper())
+        source_channel = "STABLE" if channel == "stable" else "BETA"
+        released = channels.get(source_channel) or channels.get(channel.upper())
         if released is None:
-            problems.append(f"no channel source lists a {channel} build")
+            problems.append(f"no channel source lists a {source_channel.lower()} build")
         elif head_date:
             expected = iso_of(head_date)
             if released.get("date") != expected:
-                problems.append(f"the {channel} source's newest entry is dated {released.get('date')}, "
-                                f"the release was {expected}")
+                problems.append(f"the {source_channel.lower()} source's newest entry is dated "
+                                f"{released.get('date')}, the release was {expected}")
             if row_tag and f"/download/{row_tag}/" not in released.get("downloadURL", ""):
-                problems.append(f"the {channel} source's newest downloadURL does not point at {row_tag}")
+                problems.append(f"the {source_channel.lower()} source's newest downloadURL does not point at "
+                                f"{row_tag}")
 
     releases = feed.get("releases")
     if not isinstance(releases, dict):
@@ -260,7 +256,7 @@ def source_problems(head_version, row_tag, head_date):
             if download is not None and (not isinstance(download, str) or f"/download/{tag}/" not in download):
                 problems.append(f"update.json's {name} download is {download!r}, not the {tag!r} asset")
 
-    # Each of the three cards is its own app entry, so each one has to stay internally consistent.
+    # Each card is its own app entry, so each one has to stay internally consistent.
     for app in apps:
         own = app["versions"]
         if not own:
@@ -279,9 +275,9 @@ def source_problems(head_version, row_tag, head_date):
                             "read a stale one as latest")
 
     cards = channel_cards()
-    wanted = {"ALPHA": alpha_version}
-    for label, entry in channels.items():
-        wanted.setdefault(label, entry.get("version"))
+    # Landing cards now mirror the source snapshots, not the app update feed: Alpha and Nightly are
+    # frozen legacy links, and a Beta release must not relabel the Alpha card.
+    wanted = {label: entry.get("version") for label, entry in channels.items()}
     for channel, (card_version, card_tag) in cards.items():
         want = wanted.get(channel)
         if want is None:
@@ -293,7 +289,7 @@ def source_problems(head_version, row_tag, head_date):
                             f"{channel.lower()} build is {want!r}")
         elif card_tag and version_of(card_tag) != want:
             problems.append(f"the landing {channel.lower()} card links to {card_tag}, which is not {want!r}")
-    for channel in ("STABLE", "NIGHTLY", "ALPHA"):
+    for channel in ("STABLE", "NIGHTLY", "BETA", "ALPHA"):
         if channel not in cards:
             problems.append(f"the landing page has no {channel.lower()} channel card")
     return problems
@@ -370,8 +366,11 @@ def check():
                 _apps, channels, _ids, _every, _identifiers = source_facts()
             except (OSError, ValueError, KeyError, IndexError):
                 channels = {}
-            if channels:
-                newest = max(channels.values(), key=lambda entry: version_key(entry.get("version", "")))
+            # Beta can be newer than the build the public docs name; an RC is not the current released
+            # build until it has a dated CHANGELOG section and is promoted out of the in-progress state.
+            public_channels = {label: entry for label, entry in channels.items() if label != "BETA"}
+            if public_channels:
+                newest = max(public_channels.values(), key=lambda entry: version_key(entry.get("version", "")))
                 if newest.get("version") and spec_version != newest["version"]:
                     problems.append(f"the current-build docs say {spec_version!r}, the newest published "
                                     f"source version is {newest['version']!r}")
@@ -500,7 +499,8 @@ def changelog_rules(version, tag, date):
 
 def landing_rules(version, tag, date, spotify_base, previous_stable):
     display = display_of(version)
-    channel = channel_of(version)
+    # Every prerelease belongs to Beta now; Alpha and Nightly cards are legacy snapshots and stay put.
+    channel = "stable" if channel_of(version) == "stable" else "beta"
     channel_card = re.compile(
         r'(<article class="channel channel--' + channel + r'">)(.*?)(</article>)', re.S)
 
