@@ -14,7 +14,7 @@ looks like from here, and it is the difference between a green run that means so
 script finished. Beside the three docs above it checks:
 
   update.json          the tree's build version, plus the stable, nightly and alpha versions and the alerts feed
-  source*.json         the channel sources (source.json stable, source-beta.json, and the legacy source-alpha.json
+  source*.json         the channel sources (source-stable.json stable, source-beta.json, and the legacy source-alpha.json
                        and source-nightly.json): each one's newest entry — version, date and the tag inside
                        downloadURL — plus the app-level fields that mirror it, the newest-first order AltStore
                        reads to pick a latest release, and an identifier of its own
@@ -98,7 +98,7 @@ README_IN_PROGRESS = re.compile(
 CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
 CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
-SOURCES = (ROOT / "source.json", ROOT / "source-beta.json", ROOT / "source-alpha.json",
+SOURCES = (ROOT / "source-stable.json", ROOT / "source-beta.json", ROOT / "source-alpha.json",
            ROOT / "source-nightly.json")
 INSTALLED_BUNDLE_ID = "com.spotify.client"
 VERSION_FILE = ROOT / "update.json"
@@ -126,7 +126,7 @@ def first(pattern, text):
 
 
 def iso_of(date):
-    """29 November 2026 becomes 2026-11-29, the form source.json dates use."""
+    """29 November 2026 becomes 2026-11-29, the form source-stable.json dates use."""
     day, month, year = date.split()
     return f"{year}-{ISO_MONTHS[month]:02d}-{int(day):02d}"
 
@@ -317,7 +317,7 @@ def source_problems(head_version, row_tag, head_date):
     for channel, (card_version, card_tag) in cards.items():
         want = wanted.get(channel)
         if want is None:
-            problems.append(f"the landing {channel.lower()} card names {card_version!r}, which no source.json "
+            problems.append(f"the landing {channel.lower()} card names {card_version!r}, which no source-stable.json "
                             "version is labelled")
             continue
         if card_version != want:

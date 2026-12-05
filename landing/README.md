@@ -7,7 +7,7 @@ published by hand. It is not the v4 website and does not restore the retired v3 
 - `index.html` is the whole page — one file, no build, no package install.
 - `icon.png` is the app icon the page and its favicon use — the transparent Winter wreath, which reads on the
   page's dark ground.
-- `source-icon.png` is the icon `source.json` points at: `icons/Seasonal/PwEevee-WINTER-2.icon`'s disc scaled to
+- `source-icon.png` is the icon `source-stable.json` points at: `icons/Seasonal/PwEevee-WINTER-2.icon`'s disc scaled to
   175% about its centre, so the artwork runs to the tile edges, composited on the iOS dark mode pair — a
   `#1C1C1E` → `#000000` vertical gradient standing in for `secondarySystemBackground` over `systemBackground`. It is
   opaque on purpose: a source client that fills transparent pixels with white (SideStore does) would otherwise put
@@ -23,7 +23,7 @@ Under the hero are four **channel cards** — Stable, Beta, Nightly and Alpha �
 the bottom of the card in green, violet, midnight purple or red. Their versions are not written by hand alone:
 `scripts/update-release-docs.py --check` compares Stable and Beta with the source files and the old Alpha and
 Nightly cards with their frozen source snapshots, so a release that is not reflected here turns the drift job
-red. That script's header also records why `source.json`'s version field holds the PwEevee build number rather than
+red. That script's header also records why `source-stable.json`'s version field holds the PwEevee build number rather than
 Spotify's 9.1.90.
 
 Under the channel cards is a **rail of the ten stills** in `ui/`, one card per page with a mono caption, scrolling

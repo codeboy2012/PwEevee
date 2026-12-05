@@ -35,7 +35,7 @@ class ReleaseFlowTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temp.name)
-        for name in ("README.md", "CHANGELOG.md", "update.json", "source.json",
+        for name in ("README.md", "CHANGELOG.md", "update.json", "source-stable.json",
                      "source-beta.json", "source-alpha.json", "source-nightly.json"):
             shutil.copy(ROOT / name, self.root / name)
         (self.root / "landing").mkdir()
@@ -47,12 +47,12 @@ class ReleaseFlowTest(unittest.TestCase):
         self.docs.CHANGELOG = self.root / "CHANGELOG.md"
         self.docs.LANDING = self.root / "landing" / "index.html"
         self.docs.VERSION_FILE = self.root / "update.json"
-        self.docs.SOURCES = (self.root / "source.json", self.root / "source-beta.json",
+        self.docs.SOURCES = (self.root / "source-stable.json", self.root / "source-beta.json",
                              self.root / "source-alpha.json", self.root / "source-nightly.json")
 
         self.source = load("release_source", ROOT / "scripts" / "update-source.py")
         self.source.SOURCES = {
-            "stable": self.root / "source.json",
+            "stable": self.root / "source-stable.json",
             "alpha": self.root / "source-alpha.json",
             "nightly": self.root / "source-nightly.json",
         }
@@ -180,7 +180,7 @@ class ReleaseFlowTest(unittest.TestCase):
                 self.source.main()
         finally:
             sys.argv = old_argv
-        self.assertEqual(json.loads((self.root / "source.json").read_text())["apps"][0]["versions"][0]
+        self.assertEqual(json.loads((self.root / "source-stable.json").read_text())["apps"][0]["versions"][0]
                          ["version"], "3.1.6.1")
 
     def test_feed_writer_keeps_the_build_base(self):

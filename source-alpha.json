@@ -1,0 +1,117 @@
+{
+  "name": "PwEevee Alpha",
+  "identifier": "com.codeboy2012.source.alpha",
+  "subtitle": "Legacy alpha releases",
+  "description": "PwEevee's prereleases, and only those. This is the alpha channel: its newest entry is 3.5.8.7-alpha, the current build — the in-app update feed on top of 3.5.8-alpha, with Chroma out of the package, 93 icons in five groups and Maintenance, on Spotify 9.1.90. Features can be missing and bugs are expected. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Beta, while this old Alpha link remains available.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
+  "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
+  "tintColor": "#1DB954",
+  "featuredApps": [
+    "com.spotify.client"
+  ],
+  "apps": [
+    {
+      "name": "PwEevee",
+      "bundleIdentifier": "com.spotify.client",
+      "developerName": "codeboy2012",
+      "subtitle": "Alpha builds only",
+      "localizedDescription": "The alpha builds, newest first: 3.5.8.7-alpha is the current one — PwEevee updating itself from update.json, with channels, release notes, install buttons and team alerts — then the 3.5.8 alpha with Japanese and Turkish for the mod's own screens, then the 3.5.7 alpha rebuilt without the leftover Safari opener, then alpha 2 of the unified pipeline, then the two 1.2 alphas. Features can be missing and bugs are expected; the finished builds are in the PwEevee source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
+      "tintColor": "#1DB954",
+      "category": "music",
+      "screenshots": [
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/01-root.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/02-app-icon.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/03-appearance.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/04-player.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/05-lyrics.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/06-audio-effects.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/07-presets.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/08-premium-and-ads.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/09-labs.png",
+        "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/10-downloads.png"
+      ],
+      "version": "3.5.8.7-alpha",
+      "versionDate": "2026-11-30",
+      "versionDescription": "ALPHA — the current build and what update.json says: PwEevee updating itself from update.json, with the update channels, a release sheet with Download and on-device install buttons, and team alerts, on top of the 3.5.8 alpha.",
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8.7-alpha/PwEevee-3.5.8.7-alpha.ipa",
+      "size": 268331583,
+      "versions": [
+        {
+          "version": "3.5.8.7-alpha",
+          "date": "2026-11-30",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8.7-alpha/PwEevee-3.5.8.7-alpha.ipa",
+          "size": 268331583,
+          "minOSVersion": "16.1",
+          "localizedDescription": "ALPHA — the current build and what update.json says: PwEevee updating itself from update.json, with the update channels, a release sheet with Download and on-device install buttons, and team alerts, on top of the 3.5.8 alpha."
+        },
+        {
+          "version": "3.5.8-alpha",
+          "date": "2026-11-29",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8-alpha/PwEevee-3.5.8-alpha.ipa",
+          "size": 268329648,
+          "minOSVersion": "16.1",
+          "localizedDescription": "ALPHA — the current build and what update.json says: Japanese and Turkish for the mod's own screens, Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90. The package holds nothing of another build. Features can be missing and bugs are expected."
+        },
+        {
+          "version": "3.5.7-alpha",
+          "date": "2026-11-28",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.7-alpha/PwEevee-3.5.7-alpha.ipa",
+          "size": 268329274,
+          "minOSVersion": "16.1",
+          "localizedDescription": "ALPHA — the 28 November build, rebuilt on the 29th without the leftover Safari opener: Chroma out of the package, 93 icons in five groups, Maintenance, on Spotify 9.1.90."
+        },
+        {
+          "version": "2.2.0-pre",
+          "date": "2026-10-23",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.2.0-pre/PwEevee-0.22.0-alpha.2-unified-Spotify-9.1.90.ipa",
+          "size": 300634848,
+          "minOSVersion": "16.1",
+          "localizedDescription": "ALPHA — alpha 2 of 0.22.0, the first build made by the unified pipeline."
+        },
+        {
+          "version": "1.2.5",
+          "date": "2026-09-27",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.22.0-alpha.2/PwEevee-Alpha-2.ipa",
+          "size": 139511638,
+          "minOSVersion": "15.0",
+          "localizedDescription": "ALPHA — alpha 2 of the 1.2 line."
+        },
+        {
+          "version": "1.2.0",
+          "date": "2026-09-26",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.22.0-alpha/PwEvevee-Alpha.ipa",
+          "size": 154100896,
+          "minOSVersion": "15.0",
+          "localizedDescription": "ALPHA — alpha 1, the first prerelease."
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": [
+    {
+      "title": "3.5.8.7-alpha is out",
+      "identifier": "pweeee-3-5-8-7-alpha",
+      "caption": "PwEevee now updates itself: channels, release notes with install buttons, and team alerts.",
+      "date": "2026-11-30",
+      "tintColor": "#B31220",
+      "notify": false,
+      "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha",
+      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
+    },
+    {
+      "title": "3.5.8-alpha is out",
+      "identifier": "pweeee-3-5-8-alpha",
+      "caption": "Japanese and Turkish for the mod's own screens, and a package of this build's own pieces. Spotify 9.1.90.",
+      "date": "2026-11-29",
+      "tintColor": "#B31220",
+      "notify": false,
+      "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8-alpha",
+      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
+    }
+  ]
+}

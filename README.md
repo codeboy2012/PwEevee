@@ -144,7 +144,7 @@ older version, so picking a channel means adding its source:
 
 | Channel | Source |
 | --- | --- |
-| Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source.json` |
+| Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json` |
 | Beta | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json` |
 | Alpha (legacy) | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-alpha.json` |
 | Nightly (legacy) | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-nightly.json` |

@@ -33,7 +33,7 @@ from release_common import version_key, version_of
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPOSITORY = "codeboy2012/PwEevee"
 SOURCES = {
-    "stable": ROOT / "source.json",
+    "stable": ROOT / "source-stable.json",
     "beta": ROOT / "source-beta.json",
     "alpha": ROOT / "source-alpha.json",
     "nightly": ROOT / "source-nightly.json",

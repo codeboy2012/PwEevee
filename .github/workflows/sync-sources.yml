@@ -1,7 +1,7 @@
 # Keeps the Stable and Beta AltStore sources current, and keeps every source in one shape.
 #
 # The rule is the GitHub release flag, not a version suffix: a release whose prerelease flag is on goes to
-# source-beta.json, every other published release goes to source.json. The old Alpha and Nightly files are
+# source-beta.json, every other published release goes to source-stable.json. The old Alpha and Nightly files are
 # normalized too, but stay legacy links. The work itself is scripts/sync-sources.py, which can be run by hand:
 #   scripts/sync-sources.py
 #   scripts/sync-sources.py --check
