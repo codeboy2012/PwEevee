@@ -35,9 +35,22 @@ were built from, and the repository's own numbering starts at v1.0.0.
 
 The 3.5 line's first stable release, on Spotify 9.2.4. It carries everything from 3.5.8.7-alpha, the
 Downloads port and the launch, Wrapped and Headphones work below, with the mod updating itself from a stable
-channel instead of an alpha one. The candidate IPA is attached to the
-[v3.5.9-rc.1 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.1); the stable release
+channel instead of an alpha one. The final candidate IPA is attached to the
+[v3.5.9-rc.4 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.4); the stable release
 is gated on a clean launch on a device.
+
+### Player footer and DJ fixes (RC4)
+
+The final candidate carries two player fixes found after RC3:
+
+* **#15 — Connect in the footer.** Connect's device name is hidden and its pill is clipped to the same slot as
+  the other footer glyphs. The glyph stays isolated from labels recreated after layout, while the control and a
+  real sibling tap target remain usable.
+* **#14 — Spotify DJ.** DJ mode now gets the redesigned header, play/skip controls, duration, lyrics, footer and
+  cover handling. Its DJ button remains available, and Share and the shared-by chip are hidden in that footer.
+
+Both are covered by the player harness on iOS 26.3 and by a clean Spotify 9.2.4 build; neither has been run on a
+physical device or a real DJ session.
 
 ### Downloads on Spotify 9.2.4
 

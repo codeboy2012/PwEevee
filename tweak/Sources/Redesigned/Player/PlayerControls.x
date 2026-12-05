@@ -80,19 +80,50 @@ static void keepOnTop(UIView *view, UIView *host) {
 
 #pragma mark - previous and next
 
+static UIView *viewOfClass(UIView *host, NSString *name);
+
+static BOOL sg_clearingLegacyIcon;
+static void clearLegacyIcon(UIView *button) {
+    if (![button respondsToSelector:@selector(setIcon:)]) return;
+    // The setter can run applyIcon again; that hook calls us, so guard the re-entry.
+    if (sg_clearingLegacyIcon) return;
+    sg_clearingLegacyIcon = YES;
+    @try {
+        [button setValue:nil forKey:@"icon"];
+    } @catch (__unused NSException *exception) {
+        // A different Spotify build's icon property was not KVC-settable; its image subview is hidden below.
+    } @finally {
+        sg_clearingLegacyIcon = NO;
+    }
+}
+
 static void skipGlyph(UIView *host, NSString *identifier, const void *findKey, NSString *symbol) {
     UIView *button = SGRFindByIdentifier(host, identifier, findKey);
-    UIView *content = button.subviews.firstObject;
-    if (!content) {
+    if (!button) button = viewOfClass(host, identifier);
+    if (!button) {
         logMissing(identifier);
         return;
     }
-    static Class icon;
-    if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+    BOOL legacy = [button isKindOfClass:NSClassFromString(@"SPTNowPlayingButton")];
+    UIView *content = legacy ? button : button.subviews.firstObject;
+    if (!content) content = button;
     SGRGlyphView *glyph = glyphFor(button, symbol, kSkipGlyphSize);
-    SGForEachView(content, ^(UIView *view) {
-        if (view != glyph && [view isKindOfClass:icon]) SGRPlayerVanish(view);
-    });
+    if (legacy) {
+        // SPTNowPlayingButton draws its own icon property rather than the Encore icon view. Clear the
+        // property and hide the icon-bearing children; the button itself stays the tap target.
+        clearLegacyIcon(button);
+        for (UIView *sub in [button.subviews copy]) {
+            if (sub == glyph) continue;
+            NSString *name = NSStringFromClass(sub.class);
+            if ([sub isKindOfClass:UIImageView.class] || [name containsString:@"Icon"] || [name containsString:@"ImageView"]) SGRPlayerVanish(sub);
+        }
+    } else {
+        static Class icon;
+        if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
+        SGForEachView(content, ^(UIView *view) {
+            if (view != glyph && [view isKindOfClass:icon]) SGRPlayerVanish(view);
+        });
+    }
     keepOnTop(glyph, content);
 }
 
@@ -197,9 +228,33 @@ static void playTapped(BOOL before, BOOL hadState) {
     }
 }
 
+// The normal player labels its play button; Spotify DJ's head unit does not. The DJ head can use the
+// normal PlayButtonView wrapper or Spotify's older SPTNowPlayingPlayButton (a UIButton subclass whose
+// icon is a property, not a child UIButton). The normal identifier wins; otherwise try both classes.
+static UIView *viewOfClass(UIView *host, NSString *name) {
+    Class cls = NSClassFromString(name);
+    if (!cls) return nil;
+    __block UIView *found = nil;
+    SGForEachView(host, ^(UIView *view) {
+        if (!found && [view isKindOfClass:cls]) found = view;
+    });
+    return found;
+}
+
+static UIView *playViewIn(UIView *host) {
+    UIView *play = SGRFindByIdentifier(host, @"SPTNowPlayingPlayButton", &kPlayKey);
+    if (play) return play;
+    for (NSString *name in @[@"_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView",
+                             @"SPTNowPlayingPlayButtonV2", @"SPTNowPlayingPlayButton"]) {
+        UIView *found = viewOfClass(host, name);
+        if (found) return found;
+    }
+    return nil;
+}
+
 static void playGlyph(UIView *host) {
     if (sg_glyphing) return;   // refreshPlayGlyph calls this; do not come back into it
-    UIView *play = SGRFindByIdentifier(host, @"SPTNowPlayingPlayButton", &kPlayKey);
+    UIView *play = playViewIn(host);
     if (!play) {
         logMissing(@"SPTNowPlayingPlayButton");
         return;
@@ -207,9 +262,11 @@ static void playGlyph(UIView *host) {
     // Before the player has reported a state the glyph could only guess, so the disc stays.
     SPTPlayerState *state = SGPlayerState();
     if (!state) return;
-    UIButton *button = nil;
-    for (UIView *sub in play.subviews) {
-        if ([sub isKindOfClass:UIButton.class]) button = (UIButton *)sub;
+    UIButton *button = [play isKindOfClass:UIButton.class] ? (UIButton *)play : nil;
+    if (!button) {
+        for (UIView *sub in play.subviews) {
+            if ([sub isKindOfClass:UIButton.class]) button = (UIButton *)sub;
+        }
     }
     if (!button) {
         logMissing(@"the play button's button");
@@ -221,6 +278,9 @@ static void playGlyph(UIView *host) {
     }
     if (!disc) logMissing(@"the play button's disc");
     sg_glyphing = YES;
+    // SPTNowPlayingPlayButton's icon is a property, not a child; clear it before suppressing its image
+    // children, so the old disc/arrow cannot show under the glyph.
+    if ([play isKindOfClass:NSClassFromString(@"SPTNowPlayingButton")]) clearLegacyIcon(play);
     suppressPlayArt(play);
 
     // Inside the button, over the disc it replaces, so it follows the button's own press.
@@ -236,17 +296,44 @@ static void playGlyph(UIView *host) {
     dispatch_once(&once, ^{ SGLog(@"redesign player: play glyph over %@ (disc %@ suppressed), spinner %@", NSStringFromClass(play.class), disc ? NSStringFromClass(disc.class) : @"none", spinnerShowing(button) ? @"showing" : @"hidden"); });
 }
 
-%hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
-    if (!host) return;
+// Spotify's older buttons can draw their icon again in applyIcon or a later layout, after the one
+// pass that cleared it. Keep the glyph on top and the stock icon gone whenever a button we styled
+// lays out or applies an icon; the associated glyph is the marker for a button this tweak owns.
+static void keepLegacyGlyph(UIView *button) {
+    SGRGlyphView *glyph = objc_getAssociatedObject(button, &kGlyphKey);
+    if (!glyph) return;
+    clearLegacyIcon(button);
+    keepOnTop(glyph, button);
+    if (button == sg_playView) refreshPlayGlyph(NO);
+}
+
+static void stylePlaybackControls(UIView *host) {
     // The unit lays out before its row does, and the glyphs are centered on the buttons in it.
     [SGRowIn(host) layoutIfNeeded];
     sg_controlsHost = host;
     skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill");
     skipGlyph(host, @"SPTNowPlayingNextTrackButton", &kNextKey, @"forward.fill");
     playGlyph(host);
+}
+
+%hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
+- (void)viewDidLayoutSubviews {
+    %orig;
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    if (!host) return;
+    stylePlaybackControls(host);
+}
+%end
+
+// Spotify DJ draws its playback controls in a head unit of its own. Style that unit too: the glyphs
+// fall back to PlayButtonView and to the same previous/next identifiers, so the DJ player gets the
+// redesigned controls instead of Spotify's disc while the DJ button and every DJ-only control remain.
+%hook _TtC19Endless_DJMusicImpl25DJMHeadUnitViewController
+- (void)viewDidLayoutSubviews {
+    %orig;
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    if (!host) return;
+    stylePlaybackControls(host);
 }
 %end
 
@@ -297,6 +384,58 @@ static UILabel *monospaced(UIView *host, NSString *identifier, const void *findK
     playTapped(before, hadState);
     static dispatch_once_t once;
     dispatch_once(&once, ^{ SGLog(@"redesign player: play glyph turned at the tap"); });
+}
+%end
+
+// The older head unit's play button is itself the UIButton, so PlayButtonView's layout hook does not
+// see it. Keep its glyph centered and its state current when it lays out.
+%hook SPTNowPlayingButton
+- (void)layoutSubviews {
+    %orig;
+    keepLegacyGlyph((UIView *)self);
+}
+- (void)applyIcon {
+    %orig;
+    keepLegacyGlyph((UIView *)self);
+}
+%end
+
+%hook SPTNowPlayingPlayButton
+- (void)layoutSubviews {
+    %orig;
+    keepLegacyGlyph((UIView *)self);
+}
+- (void)applyIcon {
+    %orig;
+    keepLegacyGlyph((UIView *)self);
+}
+%end
+
+%hook SPTNowPlayingPlayButtonV2
+- (void)layoutSubviews {
+    %orig;
+    keepLegacyGlyph((UIView *)self);
+}
+- (void)applyIcon {
+    %orig;
+    keepLegacyGlyph((UIView *)self);
+}
+%end
+
+// The DJ head unit can use the older SPTNowPlayingHeadUnitView. Its play and skip buttons are found by
+// class above; style them only inside a DJ controller, never another screen that reuses the old head.
+static BOOL inDJHost(UIView *view) {
+    for (UIView *v = view; v; v = v.superview) {
+        if ([NSStringFromClass(v.class) containsString:@"DJM"]) return YES;
+    }
+    return NO;
+}
+
+%hook SPTNowPlayingHeadUnitView
+- (void)layoutSubviews {
+    %orig;
+    UIView *head = (UIView *)self;
+    if (inDJHost(head)) stylePlaybackControls(head);
 }
 %end
 
@@ -437,6 +576,16 @@ static void seekTo(UISlider *slider, CGFloat share) {
 
 static void watchSlider(UIView *host) {
     UISlider *slider = (UISlider *)SGRFindByIdentifier(host, @"SPTNowPlayingSliderV2", &kSliderKey);
+    // DJ's duration unit uses the same ProgressBar.Slider class under a different element tree; find
+    // that class when the normal identifier is absent.
+    if (![slider isKindOfClass:UISlider.class]) {
+        Class sliderClass = NSClassFromString(@"_TtCO17NowPlaying_ECMKit11ProgressBar6Slider");
+        __block UISlider *found = nil;
+        SGForEachView(host, ^(UIView *view) {
+            if (!found && [view isKindOfClass:sliderClass]) found = (UISlider *)view;
+        });
+        slider = found;
+    }
     if (![slider isKindOfClass:UISlider.class]) return;
     SGRSeekTap *tap = objc_getAssociatedObject(host, &kSeekTapKey);
     if (!tap) {
@@ -501,11 +650,7 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
 }
 %end
 
-%hook _TtC20NowPlaying_ModesImpl19DurationElementUnit
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
-    if (!host) return;
+static void styleDuration(UIView *host) {
     watchSlider(host);
     UILabel *taken = monospaced(host, @"now-playing-time-take-label-internal", &kTakeKey);
     monospaced(host, @"now-playing-time-remaning-label-internal", &kRemainingKey);
@@ -513,6 +658,23 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
     if (!taken) return;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ SGLog(@"redesign player: monospaced times in %@ %.0fpt, features %@", taken.font.fontName, taken.font.pointSize, taken.font.fontDescriptor.fontAttributes[UIFontDescriptorFeatureSettingsAttribute]); });
+}
+
+%hook _TtC20NowPlaying_ModesImpl19DurationElementUnit
+- (void)viewDidLayoutSubviews {
+    %orig;
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    if (!host) return;
+    styleDuration(host);
+}
+%end
+
+%hook _TtC19Endless_DJMusicImpl23DJMDurationElementsUnit
+- (void)viewDidLayoutSubviews {
+    %orig;
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    if (!host) return;
+    styleDuration(host);
 }
 %end
 
@@ -524,7 +686,15 @@ static const CGFloat kSeekTrackRest = 7, kSeekTrackHeld = 18;
     SGRequireClasses(@[
         @"_TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit",
         @"_TtC20NowPlaying_ModesImpl19DurationElementUnit",
+        @"_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController",
+        @"_TtC19Endless_DJMusicImpl23DJMDurationElementsUnit",
         @"_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView",
+        @"SPTNowPlayingHeadUnitView",
+        @"SPTNowPlayingButton",
+        @"SPTNowPlayingPlayButton",
+        @"SPTNowPlayingPlayButtonV2",
+        @"SPTNowPlayingNextTrackButton",
+        @"SPTNowPlayingPreviousTrackButton",
         @"SPTEncoreIconView",
         @"_TtCO17NowPlaying_ECMKit11ProgressBar6Slider",
     ]);

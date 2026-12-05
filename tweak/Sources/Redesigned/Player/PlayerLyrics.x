@@ -1025,10 +1025,7 @@ static void replace(void) {
 }
 %end
 
-%hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIViewController *unit = (UIViewController *)self;
+static void watchInfo(UIViewController *unit) {
     sg_info = unit;
     UIView *host = unit.viewIfLoaded;
     // The title and the artist are two labels of one arranged element view, which is what moves.
@@ -1044,13 +1041,39 @@ static void replace(void) {
     }
     replace();
 }
+
+static void watchDuration(UIViewController *unit) {
+    sg_duration = unit;
+    replace();
+}
+
+%hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
+- (void)viewDidLayoutSubviews {
+    %orig;
+    watchInfo((UIViewController *)self);
+}
 %end
 
 %hook _TtC20NowPlaying_ModesImpl19DurationElementUnit
 - (void)viewDidLayoutSubviews {
     %orig;
-    sg_duration = (UIViewController *)self;
-    replace();
+    watchDuration((UIViewController *)self);
+}
+%end
+
+// DJ mode has information and duration units of its own, with the same labels and slider underneath.
+// Watch them as well, so the redesign's title row and progress measure and move in DJ playback.
+%hook _TtC19Endless_DJMusicImpl32DJMInformationUnitViewController
+- (void)viewDidLayoutSubviews {
+    %orig;
+    watchInfo((UIViewController *)self);
+}
+%end
+
+%hook _TtC19Endless_DJMusicImpl23DJMDurationElementsUnit
+- (void)viewDidLayoutSubviews {
+    %orig;
+    watchDuration((UIViewController *)self);
 }
 %end
 
@@ -1192,5 +1215,7 @@ static SGRPlayerLyricsWatcher *sg_watcher;
         @"_TtC20NowPlaying_ModesImpl23InformationElementsUnit",
         @"_TtC20NowPlaying_ModesImpl19DurationElementUnit",
         @"_TtC20NowPlaying_ModesImpl20FloatingElementsUnit",
+        @"_TtC19Endless_DJMusicImpl32DJMInformationUnitViewController",
+        @"_TtC19Endless_DJMusicImpl23DJMDurationElementsUnit",
     ]);
 }

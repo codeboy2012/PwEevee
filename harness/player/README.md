@@ -27,7 +27,13 @@ come late, out of order, or not at all.
 - `lyrics` (default) opens the lyrics at 2 s, closes them at 6 and opens them again at 10.
 - `look` plays one track, then a track from another album at 8 s, whose picture reaches the screens
   0.4 s later. It shows the field, the moving background and its crossfade, and the footer row. At 3 s
-  it logs whether touches on the lowered footer row (issue #54) still reach it.
+  it logs whether touches on the lowered footer row (issue #54) still reach it. It also checks that
+  Connect's device name is hidden and the control is clipped to its glyph (issue #15), that a real
+  window hit in the glyph's slot reaches Connect and its sibling action, and that a label added after
+  layout is hidden on the next pass.
+- `dj` checks the Spotify DJ units (issue #14): the head's unlabelled PlayButtonView and the older
+  SPTNowPlayingHeadUnitView buttons get the redesigned glyphs, and the footer keeps its DJ button while
+  Share and Connect's name go and the lyrics glyph arrives.
 - `artwork` is issue #58. Tracks change while the covers on screen lag behind (3.5 s late, past the
   Kit's last look), two skips come in a row with the older picture answering last, and one track plays
   offline. Each step checks by colour that the Kit and the field show that track's picture, and the log

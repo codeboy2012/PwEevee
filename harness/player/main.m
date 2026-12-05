@@ -14,6 +14,7 @@
 #import <objc/runtime.h>
 #import "Shared/Lyrics/Lyrics.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Kit/SGRGlyph.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRField.h"
@@ -169,6 +170,10 @@ static NSString *colorName(UIImage *image) {
 @end
 
 static UIView *sg_mockPlay;
+static UIView *sg_mockConnect;
+static UIView *sg_mockConnectGlyph;
+static UIButton *sg_mockConnectAction;
+static UILabel *sg_mockConnectLabel;
 static UIView *mockPlayButton(UIView *parent, CGRect frame) {
     _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView *play =
         [[_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView alloc] initWithFrame:frame];
@@ -189,6 +194,42 @@ static UIView *mockPlayButton(UIView *parent, CGRect frame) {
 @implementation _TtC20NowPlaying_ModesImpl18FooterElementsUnit @end
 
 @interface _TtC21NowPlaying_ScrollImpl23NPVScrollViewController : UIViewController <UIScrollViewDelegate> @end
+
+// Spotify DJ's units are a separate set of UIKit controllers. They are made here only when the dj
+// scenario runs; the redesign must style their head, footer, information and duration like the normal
+// player without taking the DJ button away.
+@interface _TtC19Endless_DJMusicImpl25DJMHeadUnitViewController : UIViewController @end
+@implementation _TtC19Endless_DJMusicImpl25DJMHeadUnitViewController @end
+@interface _TtC19Endless_DJMusicImpl27DJMFooterUnitViewController : UIViewController @end
+@implementation _TtC19Endless_DJMusicImpl27DJMFooterUnitViewController @end
+@interface _TtC19Endless_DJMusicImpl32DJMInformationUnitViewController : UIViewController @end
+@implementation _TtC19Endless_DJMusicImpl32DJMInformationUnitViewController @end
+@interface _TtC19Endless_DJMusicImpl23DJMDurationElementsUnit : UIViewController @end
+@implementation _TtC19Endless_DJMusicImpl23DJMDurationElementsUnit @end
+@interface _TtC19Endless_DJMusicImpl19DJMContentLayerCell : UICollectionViewCell @end
+@implementation _TtC19Endless_DJMusicImpl19DJMContentLayerCell @end
+@interface AIDJButton : UIView @end
+@implementation AIDJButton @end
+
+// The older player head that the DJ head can use. Its buttons are UIButton subclasses and carry their
+// icon themselves, unlike PlayButtonView > UIButton > disc.
+@interface SPTNowPlayingButton : UIButton
+@property (nonatomic, weak) UIView *legacyIcon;
+- (void)applyIcon;
+@end
+@implementation SPTNowPlayingButton
+- (void)applyIcon { self.legacyIcon.alpha = 1; }
+@end
+@interface SPTNowPlayingPreviousTrackButton : SPTNowPlayingButton @end
+@implementation SPTNowPlayingPreviousTrackButton @end
+@interface SPTNowPlayingNextTrackButton : SPTNowPlayingButton @end
+@implementation SPTNowPlayingNextTrackButton @end
+@interface SPTNowPlayingPlayButton : SPTNowPlayingButton @end
+@implementation SPTNowPlayingPlayButton @end
+@interface SPTNowPlayingPlayButtonV2 : SPTNowPlayingPlayButton @end
+@implementation SPTNowPlayingPlayButtonV2 @end
+@interface SPTNowPlayingHeadUnitView : UIView @end
+@implementation SPTNowPlayingHeadUnitView @end
 @implementation _TtC21NowPlaying_ScrollImpl23NPVScrollViewController
 - (void)scrollViewDidScroll:(UIScrollView *)list {}
 @end
@@ -222,6 +263,12 @@ static UIView *mockPlayButton(UIView *parent, CGRect frame) {
 
 @interface MockEncoreButton : UIControl @end
 @implementation MockEncoreButton @end
+
+static NSUInteger sg_connectTaps, sg_connectSiblingTaps;
+@interface MockConnectControl : UIControl @end
+@implementation MockConnectControl
+- (void)sgr_tapped { sg_connectTaps++; }
+@end
 
 #pragma mark - building the tree
 
@@ -472,12 +519,33 @@ static void loadLyrics(void) {
 
     UIView *footerView = box(bottom, UIView.class, CGRectMake(0, hasVolume ? 236 : 192, W, 44), nil);
     UIView *footerRow = box(footerView, UIStackView.class, CGRectMake(12, 0, W - 24, 44), nil);
-    UIView *connect = box(footerRow, UIView.class, CGRectMake(0, 4, 153.67, 36), nil);
+    MockConnectControl *connect = (MockConnectControl *)box(footerRow, MockConnectControl.class, CGRectMake(0, 4, 153.67, 36), nil);
+    [connect addTarget:connect action:@selector(sgr_tapped) forControlEvents:UIControlEventTouchUpInside];
+    connect.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    connect.layer.cornerRadius = 18;
     UIView *connectHolder = box(connect, UIView.class, connect.bounds, @"Components.ConnectButtonOutputSwitcher");
     UIImageView *connectGlyph = [[UIImageView alloc] initWithFrame:CGRectMake(0, 8, 19, 19)];
     connectGlyph.image = [UIImage systemImageNamed:@"airpods.pro"];
     connectGlyph.tintColor = UIColor.whiteColor;
     [connectHolder addSubview:connectGlyph];
+    // A real Connect build can keep the tap target beside the glyph; it must stay hittable after the
+    // label and pill around the glyph are isolated.
+    UIButton *connectAction = [UIButton buttonWithType:UIButtonTypeCustom];
+    connectAction.frame = connectGlyph.frame;
+    [connectAction addTarget:self action:@selector(connectActionTapped) forControlEvents:UIControlEventTouchUpInside];
+    [connectHolder addSubview:connectAction];
+    // Issue #15's Connect pill: the device name is a label in the same wide control as the glyph. It must
+    // be gone after the footer lays out, even when Spotify recreates it later.
+    UILabel *connectLabel = [[UILabel alloc] initWithFrame:CGRectMake(27, 8, 120, 20)];
+    connectLabel.text = @"カスタムプレビュー";
+    connectLabel.font = [UIFont systemFontOfSize:13];
+    connectLabel.textColor = UIColor.whiteColor;
+    connectLabel.accessibilityIdentifier = @"ConnectDeviceName";
+    [connectHolder addSubview:connectLabel];
+    sg_mockConnect = connect;
+    sg_mockConnectGlyph = connectGlyph;
+    sg_mockConnectAction = connectAction;
+    sg_mockConnectLabel = connectLabel;
     glyphButton(footerRow, CGRectMake(279, 0, 44, 44), @"square.and.arrow.up", @"ShareButtonNowPlayingView");
     glyphButton(footerRow, CGRectMake(323, 6, 47, 32), @"list.bullet", @"QueueButtonNowPlaying");
 
@@ -529,6 +597,7 @@ static void loadLyrics(void) {
         NSLog(@"[harness] hit on the lines: %@", NSStringFromClass([self.window hitTest:onLines withEvent:nil].class));
     });
     if ([scenario() isEqualToString:@"artwork"]) [self runArtworkChecks];
+    else if ([scenario() isEqualToString:@"dj"]) [self runDJChecks];
     else if ([scenario() isEqualToString:@"look"]) [self runLook];
     else if ([scenario() isEqualToString:@"scroll"]) [self runScrollChecks];
     else if ([scenario() isEqualToString:@"auto"]) {
@@ -603,8 +672,42 @@ static void loadLyrics(void) {
     return YES;
 }
 
+- (void)connectActionTapped { sg_connectSiblingTaps++; }
+
+- (void)checkRecreatedConnectLabel {
+    UIView *holder = sg_mockConnect.subviews.firstObject;
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(27, 8, 120, 20)];
+    label.text = @"カスタムプレビュー";
+    [holder addSubview:label];
+    sg_mockConnectLabel = label;
+    for (UIViewController *unit in _units) {
+        if ([NSStringFromClass(unit.class) containsString:@"FooterElementsUnit"]) [unit viewDidLayoutSubviews];
+    }
+    NSLog(@"[harness] recreated Connect name hidden: %@ -- %@", label.alpha < 0.01 ? @"yes" : @"NO",
+          label.alpha < 0.01 ? @"PASS" : @"FAIL");
+}
+
 - (void)layOut {
     for (UIViewController *unit in _units) [unit viewDidLayoutSubviews];
+    static BOOL checked;
+    if (checked || !sg_mockConnectLabel) return;
+    checked = YES;
+    BOOL labelHidden = sg_mockConnectLabel.alpha < 0.01;
+    BOOL masked = [sg_mockConnect.layer.mask isKindOfClass:CAShapeLayer.class];
+    [(UIControl *)sg_mockConnect sendActionsForControlEvents:UIControlEventTouchUpInside];
+    BOOL tappable = sg_connectTaps > 0;
+    // A real touch at the glyph's center, not just a target send: the moved, masked control has to
+    // remain the view the window's hit test finds.
+    CGPoint center = [sg_mockConnectGlyph convertPoint:CGPointMake(CGRectGetMidX(sg_mockConnectGlyph.bounds), CGRectGetMidY(sg_mockConnectGlyph.bounds)) toView:self.window];
+    UIView *hit = [self.window hitTest:center withEvent:nil];
+    BOOL hitConnect = hit == sg_mockConnect || [hit isDescendantOfView:sg_mockConnect];
+    BOOL hitAction = hit == sg_mockConnectAction || [hit isDescendantOfView:sg_mockConnectAction];
+    if ([hit isKindOfClass:UIControl.class]) [((UIControl *)hit) sendActionsForControlEvents:UIControlEventTouchUpInside];
+    BOOL actionHit = sg_connectSiblingTaps > 0;
+    NSLog(@"[harness] Connect name hidden: %@, holder clipped to its glyph: %@, action still fires: %@, hit reaches Connect: %@ (%@), sibling action hit: %@ -- %@",
+          labelHidden ? @"yes" : @"NO", masked ? @"yes" : @"NO", tappable ? @"yes" : @"NO",
+          hitConnect ? @"yes" : @"NO", NSStringFromClass(hit.class), hitAction ? @"yes" : @"NO",
+          labelHidden && masked && tappable && hitConnect && actionHit ? @"PASS" : @"FAIL");
 }
 
 #pragma mark - tracks
@@ -719,11 +822,96 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
     });
 }
 
+// Issue #14: DJ mode used the stock controls and footer. Its head has a PlayButtonView without the
+// normal accessibility identifier; its footer has Share, Connect and AIDJButton. The head's play glyph
+// and the footer's lyrics must be there, Connect's name must be gone, Share must be gone, and the DJ
+// button must still be visible.
+- (void)runDJChecks {
+    CGFloat W = self.window.bounds.size.width;
+    UIView *head = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 120, W, 88), nil);
+    glyphButton(head, CGRectMake(W / 2 - 130, 20, 48, 48), @"backward.fill", @"SPTNowPlayingPreviousTrackButton");
+    _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView *play =
+        [[_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView alloc] initWithFrame:CGRectMake(W / 2 - 24, 14, 48, 60)];
+    play.accessibilityIdentifier = nil;   // DJ does not label it the normal way
+    UIButton *button = [[UIButton alloc] initWithFrame:play.bounds];
+    UIImageView *disc = [[UIImageView alloc] initWithFrame:button.bounds];
+    [button addSubview:disc];
+    [play addSubview:button];
+    [head addSubview:play];
+    glyphButton(head, CGRectMake(W / 2 + 82, 20, 48, 48), @"forward.fill", @"SPTNowPlayingNextTrackButton");
+    UIViewController *headUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    headUnit.view = head;
+    [headUnit viewDidLayoutSubviews];
+
+    UIView *footer = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 260, W, 44), nil);
+    UIStackView *row = [[UIStackView alloc] initWithFrame:CGRectMake(12, 0, W - 24, 44)];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    [footer addSubview:row];
+    MockConnectControl *connect = (MockConnectControl *)box(row, MockConnectControl.class, CGRectMake(0, 4, 153.67, 36), nil);
+    [connect addTarget:connect action:@selector(sgr_tapped) forControlEvents:UIControlEventTouchUpInside];
+    connect.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    UIView *holder = box(connect, UIView.class, connect.bounds, @"Components.ConnectButtonOutputSwitcher");
+    UIImageView *connectGlyph = [[UIImageView alloc] initWithFrame:CGRectMake(0, 8, 19, 19)];
+    connectGlyph.image = [UIImage systemImageNamed:@"airpods.pro"];
+    [holder addSubview:connectGlyph];
+    UILabel *connectName = [[UILabel alloc] initWithFrame:CGRectMake(27, 8, 120, 20)];
+    connectName.text = @"カスタムプレビュー";
+    [holder addSubview:connectName];
+    UIView *share = box(row, MockEncoreButton.class, CGRectMake(200, 0, 44, 44), @"ShareButtonNowPlayingView");
+    AIDJButton *dj = (AIDJButton *)box(row, AIDJButton.class, CGRectMake(280, 6, 44, 32), nil);
+    dj.accessibilityIdentifier = @"AIDJButton";
+    UILabel *djLabel = [[UILabel alloc] initWithFrame:CGRectMake(8, 8, 28, 16)];
+    djLabel.text = @"DJ";
+    [dj addSubview:djLabel];
+    UIViewController *footerUnit = [_TtC19Endless_DJMusicImpl27DJMFooterUnitViewController new];
+    footerUnit.view = footer;
+    [footerUnit viewDidLayoutSubviews];
+
+    // The other shape of the DJ head: Spotify's older head unit with SPTNowPlayingButton subclasses and
+    // no PlayButtonView or normal identifiers. The class fallback must style these too.
+    UIView *legacyHead = box(self.window.rootViewController.view, SPTNowPlayingHeadUnitView.class, CGRectMake(0, 340, W, 88), nil);
+    SPTNowPlayingPreviousTrackButton *legacyPrevious = [[SPTNowPlayingPreviousTrackButton alloc] initWithFrame:CGRectMake(W / 2 - 130, 20, 48, 48)];
+    SPTNowPlayingPlayButton *legacyPlay = [[SPTNowPlayingPlayButton alloc] initWithFrame:CGRectMake(W / 2 - 24, 14, 48, 60)];
+    SPTNowPlayingNextTrackButton *legacyNext = [[SPTNowPlayingNextTrackButton alloc] initWithFrame:CGRectMake(W / 2 + 82, 20, 48, 48)];
+    UIImageView *legacyIcon = [[UIImageView alloc] initWithFrame:legacyPlay.bounds];
+    legacyIcon.image = [UIImage systemImageNamed:@"play.circle.fill"];
+    [legacyPlay addSubview:legacyIcon];
+    legacyPlay.legacyIcon = legacyIcon;
+    [legacyHead addSubview:legacyPrevious];
+    [legacyHead addSubview:legacyPlay];
+    [legacyHead addSubview:legacyNext];
+    UIViewController *legacyUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    legacyUnit.view = legacyHead;
+    [legacyUnit viewDidLayoutSubviews];
+    BOOL legacyPlayStyled = findClass(legacyPlay, SGRGlyphView.class) != nil;
+    BOOL legacyPreviousStyled = findClass(legacyPrevious, SGRGlyphView.class) != nil;
+    BOOL legacyNextStyled = findClass(legacyNext, SGRGlyphView.class) != nil;
+    BOOL legacyIconHidden = legacyIcon.alpha < 0.01;
+    [legacyPlay applyIcon];
+    BOOL legacyIconRehidden = legacyIcon.alpha < 0.01;
+
+    BOOL playStyled = findClass(play, SGRGlyphView.class) != nil;
+    BOOL nameHidden = connectName.alpha < 0.01;
+    BOOL connectMasked = [connect.layer.mask isKindOfClass:CAShapeLayer.class];
+    BOOL shareHidden = share.alpha < 0.01;
+    BOOL djVisible = dj.alpha > 0.01 && !dj.hidden;
+    BOOL djLabelKept = djLabel.alpha > 0.01 && !djLabel.hidden;
+    BOOL lyricsAdded = findClass(footer, SGRGlyphButton.class) != nil;
+    BOOL ok = playStyled && nameHidden && connectMasked && shareHidden && djVisible && djLabelKept && lyricsAdded
+              && legacyPlayStyled && legacyPreviousStyled && legacyNextStyled && legacyIconHidden && legacyIconRehidden;
+    NSLog(@"[harness] DJ checks: play styled %@, Connect name hidden %@, Connect masked %@, Share hidden %@, DJ button visible/label kept %@/%@, lyrics added %@, legacy play/prev/next %@/%@/%@, legacy icon hidden/rehidden %@/%@ -- %@",
+          playStyled ? @"yes" : @"NO", nameHidden ? @"yes" : @"NO", connectMasked ? @"yes" : @"NO",
+          shareHidden ? @"yes" : @"NO",           djVisible ? @"yes" : @"NO", djLabelKept ? @"yes" : @"NO", lyricsAdded ? @"yes" : @"NO",
+          legacyPlayStyled ? @"yes" : @"NO", legacyPreviousStyled ? @"yes" : @"NO", legacyNextStyled ? @"yes" : @"NO",
+          legacyIconHidden ? @"yes" : @"NO", legacyIconRehidden ? @"yes" : @"NO", ok ? @"PASS" : @"FAIL");
+}
+
 // One track, then another album's at 8 s, its picture on the screens 0.4 s later.
 - (void)runLook {
     UIImage *second = secondArtwork();
     // Issue #54: the footer row moved down past the bottom stack's bounds must still take its touches,
     // at the bottom edge of each glyph as well as the middle.
+    after(4, ^{ [self checkRecreatedConnectLabel]; });
     after(3, ^{
         CGFloat bottom = 0;
         for (NSString *symbol in @[@"list.bullet", @"airpods.pro"]) {

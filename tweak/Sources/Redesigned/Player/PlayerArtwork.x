@@ -53,11 +53,26 @@ static UIView *coverIn(UIView *tilt) {
     return nil;
 }
 
+static BOOL hasLargeCoverTilt(UIView *view) {
+    if ([NSStringFromClass(view.class) containsString:@"CoverArtTiltView"] && view.bounds.size.width >= kCoverMinWidth) return YES;
+    for (UIView *sub in view.subviews) {
+        if (hasLargeCoverTilt(sub)) return YES;
+    }
+    return NO;
+}
+
+static BOOL isCoverCell(UIView *view) {
+    static Class normal, dj;
+    if (!normal) normal = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
+    if (!dj) dj = NSClassFromString(@"_TtC19Endless_DJMusicImpl19DJMContentLayerCell");
+    if ([view isKindOfClass:normal]) return YES;
+    // DJ's content-layer cell is generic; only the one around a full-size cover is the cover cell.
+    return [view isKindOfClass:dj] && hasLargeCoverTilt(view);
+}
+
 static BOOL inCoverCell(UIView *tilt) {
-    static Class cell;
-    if (!cell) cell = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
     for (UIView *v = tilt.superview; v; v = v.superview) {
-        if ([v isKindOfClass:cell]) return YES;
+        if (isCoverCell(v)) return YES;
     }
     return NO;
 }
@@ -97,10 +112,8 @@ UIView *SGRPlayerCoverList(void) {
     // Builds that renamed the pager still have the cover cell as its child. Do not fall back to any
     // enclosing scroll or collection view: the player's own list is an ancestor of the tilt too, and
     // hiding that would take the whole player away rather than the artwork.
-    static Class cellClass;
-    if (!cellClass) cellClass = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
     UIView *cell = tilt;
-    while (cell && ![cell isKindOfClass:cellClass]) cell = cell.superview;
+    while (cell && !isCoverCell(cell)) cell = cell.superview;
     if (cell && [cell.superview isKindOfClass:UIScrollView.class]) return cell.superview;
     return nil;
 }
@@ -189,12 +202,10 @@ void SGRPlayerSetLyricsCoverHidden(BOOL hidden) {
         // list that was hidden hidden instead of putting it back under the lyrics.
         sg_lyricsCoverList.alpha = 0;
     }
-    static Class cellClass;
-    if (!cellClass) cellClass = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
     for (UIView *tilt in sg_tilts.allObjects.copy) {
         if (!tilt.window) continue;
         UIView *cell = tilt;
-        while (cell && ![cell isKindOfClass:cellClass]) cell = cell.superview;
+        while (cell && !isCoverCell(cell)) cell = cell.superview;
         if (!cell) continue;
         NSNumber *before = [sg_lyricsCoverCells objectForKey:cell];
         if (!before) {
@@ -325,6 +336,15 @@ static void watchHold(UIView *tilt) {
 // The paging list can lay a cell out again after the lyrics opened and put its alpha back; hiding
 // the cells is the fallback that does not depend on the pager's class, so reapply it from the cell.
 %hook _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl
+- (void)layoutSubviews {
+    %orig;
+    if (sg_lyricsCoverHidden) SGRPlayerSetLyricsCoverHidden(YES);
+}
+%end
+
+// DJ mode's content layer is a different cell class around the same CoverArtTiltView. Its layout can
+// put a cover back just as the normal cell can, so the lyrics' cover hiding is reapplied from it too.
+%hook _TtC19Endless_DJMusicImpl19DJMContentLayerCell
 - (void)layoutSubviews {
     %orig;
     if (sg_lyricsCoverHidden) SGRPlayerSetLyricsCoverHidden(YES);
@@ -539,6 +559,7 @@ static SGRPlayerArtworkWatcher *sg_artworkWatcher;
     SGRequireClasses(@[
         @"_TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView",
         @"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl",
+        @"_TtC19Endless_DJMusicImpl19DJMContentLayerCell",
         @"_TtC22Lyrics_NPVContainerKit19LyricsContainerView",
     ]);
 }

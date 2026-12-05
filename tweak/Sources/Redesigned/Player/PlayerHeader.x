@@ -83,17 +83,31 @@ static void pillBehindContext(UIViewController *unit) {
     SGRGlassCapsuleInside(box, &kPillKey, box.bounds.size, NO);
 }
 
+static void styleHeader(UIViewController *unit) {
+    static const void *keys[] = {&kCloseKey, &kMoreKey};
+    glassInside(unit, @[@"now-playing-minimize-button", @"Context menu"], keys);
+    pillBehindContext(unit);
+}
+
 %hook _TtC20NowPlaying_ModesImpl18HeaderElementsUnit
 - (void)viewDidLayoutSubviews {
     %orig;
-    static const void *keys[] = {&kCloseKey, &kMoreKey};
-    glassInside((UIViewController *)self, @[@"now-playing-minimize-button", @"Context menu"], keys);
-    pillBehindContext((UIViewController *)self);
+    styleHeader((UIViewController *)self);
+}
+%end
+
+// Spotify DJ has its own header unit, with the same close and context buttons. It used to keep the stock
+// flat buttons while normal playback had the glass ones; style it through the same identifiers.
+%hook _TtC19Endless_DJMusicImpl35DJMHeaderElementsUnitViewController
+- (void)viewDidLayoutSubviews {
+    %orig;
+    styleHeader((UIViewController *)self);
 }
 %end
 
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
-    SGRequireClasses(@[@"_TtC20NowPlaying_ModesImpl18HeaderElementsUnit"]);
+    SGRequireClasses(@[@"_TtC20NowPlaying_ModesImpl18HeaderElementsUnit",
+                       @"_TtC19Endless_DJMusicImpl35DJMHeaderElementsUnitViewController"]);
 }

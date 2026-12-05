@@ -45,7 +45,7 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 > [v3.5.8.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha) on 30 November 2026.**
 >
 > **3.5.9 is in progress.** The first stable build of the 3.5 line is built and checked locally on Spotify
-> 9.2.4. Its RC1 is attached to the [v3.5.9-rc.1 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.1),
+> 9.2.4. Its final candidate is attached to the [v3.5.9-rc.4 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.4),
 > a prerelease that is in the Beta source but not in the update feed. It has not been run on a device: the stable
 > channel remains **3.1.6.1** until the final `v3.5.9` release
 > is promoted and a clean launch is confirmed. Issue #9 is still open for that reason.
