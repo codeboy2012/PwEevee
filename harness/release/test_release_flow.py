@@ -110,6 +110,42 @@ class ReleaseFlowTest(unittest.TestCase):
         self.assertIn("on Spotify 9.1.90", alpha)
         self.assertIn("3.5.8.7-alpha", alpha)
 
+    def test_beta_only_source_update_refreshes_the_beta_card(self):
+        beta = json.loads((self.root / "source-beta.json").read_text(encoding="utf-8"))
+        app = beta["apps"][0]
+        version = "3.6.0-rc.1"
+        download = ("https://github.com/codeboy2012/PwEevee/releases/download/"
+                    f"v{version}/PwEevee-{version}.ipa")
+        entry = {
+            "version": version,
+            "date": "2026-12-09",
+            "downloadURL": download,
+            "size": 1234,
+            "minOSVersion": "16.1",
+            "localizedDescription": f"BETA — {version}.",
+        }
+        app["versions"].insert(0, entry)
+        app["version"] = version
+        app["versionDate"] = entry["date"]
+        app["downloadURL"] = download
+        app["size"] = entry["size"]
+        app["versionDescription"] = entry["localizedDescription"]
+        (self.root / "source-beta.json").write_text(
+            json.dumps(beta, indent=2) + "\n", encoding="utf-8")
+
+        # This is the RC/scheduled path: source-beta.json moved, but no release-docs update ran.
+        self.assertNotEqual(self.docs.check(), 0)
+        self.assertEqual(self.docs.beta_card(), 0)
+        self.assertEqual(self.docs.check(), 0)
+
+        page = self.docs.LANDING.read_text(encoding="utf-8")
+        beta_card = page.split('<article class="channel channel--beta">', 1)[1].split("</article>", 1)[0]
+        alpha = page.split('<article class="channel channel--alpha">', 1)[1].split("</article>", 1)[0]
+        self.assertIn(version, beta_card)
+        self.assertIn(f"releases/tag/v{version}", beta_card)
+        self.assertIn("on Spotify 9.1.90", alpha)
+        self.assertIn("3.5.8.7-alpha", alpha)
+
     def test_in_progress_docs_are_green(self):
         self.assertEqual(self.docs.check(), 0)
 

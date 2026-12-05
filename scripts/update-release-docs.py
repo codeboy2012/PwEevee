@@ -92,6 +92,7 @@ LANDING_PUBLISHED = re.compile(r"<dt>Published</dt><dd>([^<]+)</dd>")
 LANDING_ICONS = re.compile(r"(<dt>Icons</dt><dd>[^<]*</dd>)(\n[ \t]*)")
 LANDING_CHANNEL = re.compile(
     r'<article class="channel channel--(stable|nightly|beta|alpha)">(.*?)</article>', re.S)
+BETA_CARD = re.compile(r'(<article class="channel channel--beta">)(.*?)(</article>)', re.S)
 README_IN_PROGRESS = re.compile(
     r"^> \*\*([\w.\-]+) is in progress\.\*\*.*?(?=^>\s*$|^$)", re.M | re.S)
 CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
@@ -146,8 +147,43 @@ def source_facts():
     return apps, channels, [app.get("bundleIdentifier") for app in apps], every, identifiers
 
 
+def beta_card():
+    """Keep only the Beta landing card in step with source-beta.json."""
+    try:
+        source = json.loads((ROOT / "source-beta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"cannot read source-beta.json: {error!r}", file=sys.stderr)
+        return 2
+    app = source["apps"][0]
+    version = app.get("version")
+    download = app.get("downloadURL", "")
+    match = re.search(r"/releases/download/([^/]+)/", download)
+    if not isinstance(version, str) or not version.strip() or not match:
+        print("source-beta.json has no version/download tag for the Beta card", file=sys.stderr)
+        return 2
+    tag = match.group(1)
+    page = LANDING.read_text(encoding="utf-8")
+
+    def build(card):
+        block = card.group(2)
+        block = re.sub(r'<p class="ver">[^<]*</p>', f'<p class="ver">{version}</p>', block)
+        block = re.sub(r'releases/tag/[^\"]+', f'releases/tag/{tag}', block)
+        return card.group(1) + block + card.group(3)
+
+    updated, count = BETA_CARD.subn(build, page)
+    if count == 0:
+        print("landing/index.html has no Beta card", file=sys.stderr)
+        return 2
+    if updated != page:
+        LANDING.write_text(updated, encoding="utf-8")
+        print(f"Beta card: {version} ({tag})")
+    else:
+        print(f"Beta card already says {version} ({tag})")
+    return 0
+
+
 def channel_cards():
-    """What the three landing cards say: {(channel, (version, tag))}."""
+    """What the landing cards say: {(channel, (version, tag))}."""
     text = LANDING.read_text(encoding="utf-8")
     cards = {}
     for name, block in LANDING_CHANNEL.findall(text):
@@ -603,6 +639,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="verify the three files still match and agree; writes nothing")
+    parser.add_argument("--beta-card", action="store_true",
+                        help="refresh only the landing Beta card from source-beta.json")
     parser.add_argument("--tag", help="the release tag, e.g. v3.5.8-alpha")
     parser.add_argument("--published-at", help="the release's published_at, ISO 8601")
     parser.add_argument("--dry-run", action="store_true", help="report the rewrites without writing them")
@@ -610,6 +648,8 @@ def main():
 
     if args.check:
         return check()
+    if args.beta_card:
+        return beta_card()
     if not args.tag or not args.published_at:
         parser.error("--tag and --published-at are required unless --check is used")
     return update(args.tag.strip(), args.published_at, args.dry_run)
