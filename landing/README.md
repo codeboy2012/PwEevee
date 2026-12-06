@@ -1,12 +1,13 @@
 # PwEevee landing page
 
-The single page served at the project's domain, kept deliberately **offline**: there is no deploy step, no
-GitHub Pages workflow and no hosting configuration in the repository, so the site stays down until it is
-published by hand. It is not the v4 website and does not restore the retired v3 one.
+The single page served at the project's domain, kept deliberately **offline** while v4 is built: there is no
+automated deploy step, no GitHub Pages workflow and no hosting configuration in the repository, so the site
+is published by hand. It is not the finished v4 website and does not restore the retired v3 one.
 
 - `index.html` is the whole page — one file, no build, no package install.
-- `icon.png` is the app icon the page and its favicon use — the transparent Winter wreath, which reads on the
-  page's dark ground.
+- `icon.png` is the app icon the page and its `?v=` cache-busted favicon use — the transparent Winter wreath,
+  which reads on the page's dark ground.
+- `apple-touch-icon.png` and `favicon.ico` are the 180 px iOS home-screen icon and the 64 px fallback favicon.
 - `source-icon.png` is the icon `source-stable.json` points at: `icons/Seasonal/PwEevee-WINTER-2.icon`'s disc scaled to
   175% about its centre, so the artwork runs to the tile edges, composited on the iOS dark mode pair — a
   `#1C1C1E` → `#000000` vertical gradient standing in for `secondarySystemBackground` over `systemBackground`. It is
@@ -29,7 +30,8 @@ Spotify's 9.1.90.
 Under the channel cards is a **rail of the ten stills** in `ui/`, one card per page with a mono caption, scrolling
 sideways and snapping into place; its note records the phone, iOS version and build the recording came from.
 
-Copying this directory to the website docroot is all it takes to put it up. It states the current build
-(3.5.7-alpha on Spotify 9.1.90), points every download at
+The live docroot is `/home/sleepy/pweevee-site/current` on the homelab host. Copy `index.html`, `icon.png`,
+`apple-touch-icon.png`, `favicon.ico`, `source-icon.png` and `ui/` there. It states the current build (3.6.0 on Spotify
+9.2.4), points every download at
 [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases), and carries the GPL-3.0 terms in its
 footer rather than the old commercial-use policy.
