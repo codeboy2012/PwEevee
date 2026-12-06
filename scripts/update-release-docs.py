@@ -544,7 +544,7 @@ def readme_rules(tag, date):
             label = match.group(1)
             if "local test build" in match.group(0):
                 label += " local test build"
-            return f"> **This tree is the {label}, published as\n> [{tag}]({url}) on {date}.**"
+            return f"> **This tree is {label}, published as\n> [{tag}]({url}) on {date}.**"
         pattern = README_STATUS
     else:
         def build(match):
@@ -577,11 +577,16 @@ def changelog_rules(version, tag, date):
 
     rules = [("heading", heading, build_heading), ("at-a-glance row", row, build_row)]
     if version == "3.6.0":
+        # These two lines only exist while the notes are still a draft. A release that is already
+        # published must not report them as missing, or every release-docs run fails with exit 3.
+        current = CHANGELOG.read_text(encoding="utf-8")
         def build_intro(match):
             return (f"A stable release on {match.group(1)}, made from the verified {match.group(2)}. "
                     "Device testing remains as recorded below.")
-        rules += [("draft intro", CHANGELOG_DRAFT_INTRO, build_intro),
-                  ("draft fixes heading", CHANGELOG_DRAFT_FIXES, lambda match: "### Issue fixes")]
+        if CHANGELOG_DRAFT_INTRO.search(current):
+            rules.append(("draft intro", CHANGELOG_DRAFT_INTRO, build_intro))
+        if CHANGELOG_DRAFT_FIXES.search(current):
+            rules.append(("draft fixes heading", CHANGELOG_DRAFT_FIXES, lambda match: "### Issue fixes"))
     return rules
 
 
