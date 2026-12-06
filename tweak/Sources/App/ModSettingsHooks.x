@@ -2,11 +2,41 @@
 // the page and its row are one file that both the tweak and the simulator harness compile.
 #import "App/ModSettings.h"
 #import "App/About/About.h"
+#import "Shared/Compatibility/Mods.h"
 
 %hook _TtC21Settings_PlatformImpl26SettingsListViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    SGSettingsListWillAppear((UIViewController *)self);
+}
+
 - (void)viewDidLayoutSubviews {
     %orig;
     SGSettingsListDidLayout((UIViewController *)self);
+}
+%end
+
+// EeveeSpotify also has fallback hooks for these two controllers. If Spotify 9.2.4 reaches Settings
+// through one of them, its gear would otherwise come back on viewWillAppear.
+%hook SettingsViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    SGSettingsListWillAppear((UIViewController *)self);
+}
+- (void)viewDidLayoutSubviews {
+    %orig;
+    SGEeveeRemoveSettingsEntry((UIViewController *)self);
+}
+%end
+
+%hook RootSettingsViewController
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    SGSettingsListWillAppear((UIViewController *)self);
+}
+- (void)viewDidLayoutSubviews {
+    %orig;
+    SGEeveeRemoveSettingsEntry((UIViewController *)self);
 }
 %end
 

@@ -51,8 +51,9 @@ xcrun --sdk iphoneos swiftc -O -wmo -parse-as-library -target arm64-apple-ios17.
 metadata "$NAME" 17.0 "$APPEX" "$SHARED" "$WIDGET"
 
 sed -e "s/HOST_BUNDLE_ID/$(plutil -extract CFBundleIdentifier raw -o - "$HOST_PLIST")/" \
-    -e "s/HOST_SHORT_VERSION/$(plutil -extract CFBundleShortVersionString raw -o - "$HOST_PLIST")/" \
+    -e "s/HOST_SHORT_VERSION/${PWEEVEE_VERSION:-$(plutil -extract CFBundleShortVersionString raw -o - "$HOST_PLIST")}/" \
     -e "s/HOST_VERSION/$(plutil -extract CFBundleVersion raw -o - "$HOST_PLIST")/" \
+    -e "s/PWEEVEE_VERSION/${PWEEVEE_VERSION:-${VERSION:-3.6.0}}/" \
     "$ROOT/extension/LiveActivity/Info.plist" > "$APPEX/Info.plist"
 plutil -convert binary1 "$APPEX/Info.plist"
 

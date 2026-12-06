@@ -14,8 +14,8 @@ looks like from here, and it is the difference between a green run that means so
 script finished. Beside the three docs above it checks:
 
   update.json          the tree's build version, plus the stable, nightly and alpha versions and the alerts feed
-  source*.json         the channel sources (source-stable.json stable, source-beta.json, and the legacy source-alpha.json
-                       and source-nightly.json): each one's newest entry — version, date and the tag inside
+  source*.json         the channel sources (source-stable.json stable and source-beta.json): each one's
+                       newest entry — version, date and the tag inside
                        downloadURL — plus the app-level fields that mirror it, the newest-first order AltStore
                        reads to pick a latest release, and an identifier of its own
   landing/index.html   the four channel cards: Stable and Beta against their sources, Alpha and Nightly against
@@ -44,7 +44,7 @@ import pathlib
 import re
 import sys
 
-from release_common import channel_of, refuse_rc, version_key, version_of
+from release_common import channel_of, version_key, version_of
 
 MONTHS = (
     "January", "February", "March", "April", "May", "June",
@@ -64,13 +64,32 @@ VERSION = r"[\w.\-]+"
 # The lines the docs are expected to keep. Every one of these is a promise: change the wording and these stop
 # matching, which is exactly what should happen.
 README_STATUS = re.compile(
-    r"> \*\*This tree is the ([^,\n]+), published as\n"
+    r"> \*\*This tree is (?:the )?([^,\n]+), published as\n"
     r"> \[(" + TAG + r")\]\(https://github\.com/codeboy2012/PwEevee/releases/tag/([^)\n]+)\) on (" + DATE + r")\.\*\*"
 )
+# A local test tree says so instead of naming a published release. The match covers the whole
+# blockquote, because the draft text below the first line must go with it when --tag publishes the tree.
+# It is still a build being prepared, so the docs checker treats it as in progress and a release replaces
+# it with the published note.
+README_LOCAL_STATUS = re.compile(
+    r"> \*\*This tree is (" + VERSION + r"), codename [^*\n]+?\.\*\*[^\n]*(?:\n>[^\n]*)*(?=\n\n|\Z)"
+)
 CHANGELOG_HEADING = re.compile(r"^## (" + VERSION + r") — (" + DATE + r")$", re.MULTILINE)
-# A release being prepared has no date yet and must not be announced as published. The same heading is
-# rewritten to a dated one by --tag when the release actually exists.
-CHANGELOG_IN_PROGRESS = re.compile(r"^## (" + VERSION + r") \(in progress\)$", re.MULTILINE)
+# A release being prepared has no date yet and must not be announced as published. A finished but
+# untested draft is still in preparation. The same heading is rewritten to a dated one by --tag when
+# the release actually exists.
+CHANGELOG_IN_PROGRESS = re.compile(
+    r"^## (" + VERSION + r")(?: — [^\n]*)? \((?:in progress|finished, untested)\)$", re.MULTILINE
+)
+CHANGELOG_DRAFT_INTRO = re.compile(
+    r"^A finished stable draft on ([^\n]+), made from the verified ([^\n]+)\. It is not published and has\n"
+    r"not been run on a device; the release notes for the draft are in \[[^\n]+\]\([^\n]+\)\.$",
+    re.MULTILINE,
+)
+CHANGELOG_DRAFT_FIXES = re.compile(r"^### Issue fixes in this draft$", re.MULTILINE)
+CHANGELOG_DRAFT_ROW = re.compile(
+    r"^\| (" + VERSION + r") \| `(" + TAG + r")` \| draft — finished, untested \| .+? \|$", re.MULTILINE
+)
 CHANGELOG_ROW = re.compile(
     r"^\| (" + VERSION + r") \| `(" + TAG + r")` \| (" + DATE + r") \| (.+?) \|$", re.MULTILINE
 )
@@ -79,8 +98,6 @@ LANDING_HEAD = re.compile(
 )
 LANDING_EYEBROW = re.compile(r'<p class="eyebrow">(.+?) &middot; Spotify [^<]+</p>')
 LANDING_SPEC_BASE = re.compile(r"(<dt>Spotify base</dt><dd><code>)([^<]+)(</code></dd>)")
-LANDING_ALPHA_BASE = re.compile(
-    r'<article class="channel channel--alpha">.*?on Spotify ([\d]+(?:\.[\d]+)*)', re.S)
 LANDING_CARD = re.compile(
     r"<p>(" + TAG + r") is the newest (?:alpha )?build, published (" + DATE + r");"
 )
@@ -98,8 +115,7 @@ README_IN_PROGRESS = re.compile(
 CHANNEL_VERSION = re.compile(r'<p class="ver">([^<]+)</p>')
 CHANNEL_TAG = re.compile(r'releases/tag/([^"]+)"')
 
-SOURCES = (ROOT / "source-stable.json", ROOT / "source-beta.json", ROOT / "source-alpha.json",
-           ROOT / "source-nightly.json")
+SOURCES = (ROOT / "source-stable.json", ROOT / "source-beta.json")
 INSTALLED_BUNDLE_ID = "com.spotify.client"
 VERSION_FILE = ROOT / "update.json"
 ISO_MONTHS = {name: index for index, name in enumerate(MONTHS, 1)}
@@ -238,8 +254,7 @@ def source_problems(head_version, row_tag, head_date):
 
     if not every:
         return problems + ["no channel source lists a version at all"]
-    # Alpha and Nightly are frozen legacy links. The app feed and landing cards still follow update.json,
-    # but only the Stable and Beta sources have to name the newest release now.
+    # Only Stable and Beta are source channels now; their newest entries have to name the feed's release.
     for name in ("stable",):
         want = feed.get(name)
         entry = channels.get(name.upper())
@@ -269,7 +284,7 @@ def source_problems(head_version, row_tag, head_date):
     if not isinstance(releases, dict):
         problems.append("update.json has no releases object")
     else:
-        for name in ("stable", "nightly", "alpha"):
+        for name in ("stable", "nightly", "rc", "alpha"):
             want = feed.get(name)
             entry = releases.get(name)
             if not isinstance(entry, dict):
@@ -311,21 +326,19 @@ def source_problems(head_version, row_tag, head_date):
                             "read a stale one as latest")
 
     cards = channel_cards()
-    # Landing cards now mirror the source snapshots, not the app update feed: Alpha and Nightly are
-    # frozen legacy links, and a Beta release must not relabel the Alpha card.
+    # Landing cards mirror the source snapshots. The Alpha and Nightly cards are historical release cards,
+    # not install sources, so they are not checked against a source file.
     wanted = {label: entry.get("version") for label, entry in channels.items()}
     for channel, (card_version, card_tag) in cards.items():
         want = wanted.get(channel)
         if want is None:
-            problems.append(f"the landing {channel.lower()} card names {card_version!r}, which no source-stable.json "
-                            "version is labelled")
             continue
         if card_version != want:
             problems.append(f"the landing {channel.lower()} card says {card_version!r}, the newest "
                             f"{channel.lower()} build is {want!r}")
         elif card_tag and version_of(card_tag) != want:
             problems.append(f"the landing {channel.lower()} card links to {card_tag}, which is not {want!r}")
-    for channel in ("STABLE", "NIGHTLY", "BETA", "ALPHA"):
+    for channel in ("STABLE", "BETA"):
         if channel not in cards:
             problems.append(f"the landing page has no {channel.lower()} channel card")
     return problems
@@ -344,7 +357,9 @@ def gather():
         found[name] = match
         return match
 
-    take("README status note", README, README_STATUS)
+    if not take("README status note", README, README_STATUS):
+        if take("README local status", README, README_LOCAL_STATUS):
+            missing.remove("README status note")
     dated = first(CHANGELOG_HEADING, files[CHANGELOG])
     pending = first(CHANGELOG_IN_PROGRESS, files[CHANGELOG])
     # The newest section decides. A prepared release above the last dated one is in progress; a dated
@@ -356,13 +371,15 @@ def gather():
     else:
         missing.append("CHANGELOG heading")
     take("CHANGELOG at-a-glance row", CHANGELOG, CHANGELOG_ROW)
+    draft_row = first(CHANGELOG_DRAFT_ROW, files[CHANGELOG])
+    if draft_row:
+        found["CHANGELOG draft row"] = draft_row
     take("landing spec card version", LANDING, LANDING_HEAD)
     take("landing hero eyebrow", LANDING, LANDING_EYEBROW)
     take("landing newest-build line", LANDING, LANDING_CARD)
     take("landing release tail", LANDING, LANDING_TAIL)
     take("landing Spotify base", LANDING, LANDING_BASE)
     take("landing spec Spotify base", LANDING, LANDING_SPEC_BASE)
-    take("landing alpha Spotify base", LANDING, LANDING_ALPHA_BASE)
     take("landing Published row", LANDING, LANDING_PUBLISHED)
     return files, found, missing, "CHANGELOG in-progress heading" in found
 
@@ -373,29 +390,45 @@ def check():
     problems = [f"{name} no longer matches — the line was reworded, so a release would silently skip it"
                 for name in missing]
     if not missing:
-        readme_tag, readme_url_tag, readme_date = (
-            found["README status note"].group(2), found["README status note"].group(3),
-            found["README status note"].group(4))
+        readme = found.get("README status note")
+        readme_local = found.get("README local status")
+        readme_tag = readme.group(2) if readme else None
+        readme_url_tag = readme.group(3) if readme else None
+        readme_date = readme.group(4) if readme else None
         card_tag, card_date = found["landing newest-build line"].group(1), found["landing newest-build line"].group(2)
         eyebrow = found["landing hero eyebrow"].group(1).strip()
         spec_version = found["landing spec card version"].group(1).strip()
         published = found["landing Published row"].group(1).strip()
         landing_base = found["landing Spotify base"].group(1).strip()
         spec_base = found["landing spec Spotify base"].group(2).strip()
-        alpha_base = found["landing alpha Spotify base"].group(1).strip()
         tail_tag, tail_date = found["landing release tail"].group(1), found["landing release tail"].group(2)
 
         if in_progress:
             # The newest CHANGELOG section is a release being prepared, not something the docs or the
             # stable feed may announce. The public docs still have to agree with the last published build.
             head_version = found["CHANGELOG in-progress heading"].group(1)
+            draft_row = found.get("CHANGELOG draft row")
+            if "finished, untested" in found["CHANGELOG in-progress heading"].group(0) and not draft_row:
+                problems.append("the CHANGELOG's finished, untested heading has no draft at-a-glance row")
+            if draft_row:
+                if draft_row.group(1) != head_version:
+                    problems.append(f"the CHANGELOG draft row names {draft_row.group(1)!r}, the heading "
+                                    f"names {head_version!r}")
+                if version_of(draft_row.group(2)) != head_version:
+                    problems.append(f"the CHANGELOG draft row's tag is {draft_row.group(2)!r}, not "
+                                    f"{head_version!r}")
             try:
                 build_version = json.loads(VERSION_FILE.read_text(encoding="utf-8")).get("version")
             except (OSError, ValueError):
                 build_version = None
-            if build_version != head_version:
+            # A local test tree can be ahead of the public in-progress heading; its README says so.
+            # Once a release replaces that note, the two must agree again.
+            if build_version != head_version and not readme_local:
                 problems.append(f"update.json's build version is {build_version!r}, the in-progress "
                                 f"CHANGELOG heading is {head_version!r}")
+            if readme_local and build_version != readme_local.group(1):
+                problems.append(f"README's local build is {readme_local.group(1)!r}, update.json's build "
+                                f"version is {build_version!r}")
             # While a new build is being prepared, the public docs still describe the newest published
             # build, not the candidate. That is the alpha source here (or stable when it is ahead).
             try:
@@ -410,13 +443,13 @@ def check():
                 if newest.get("version") and spec_version != newest["version"]:
                     problems.append(f"the current-build docs say {spec_version!r}, the newest published "
                                     f"source version is {newest['version']!r}")
-            if spec_base != alpha_base:
-                problems.append(f"the spec card's Spotify base is {spec_base!r}, the alpha card's is "
-                                f"{alpha_base!r}")
             head_date = row_tag = row_date = None
             versions = {"landing spec card": spec_version}
-            tags = {"README": readme_tag, "README link": readme_url_tag, "landing card": card_tag}
-            dates = {"README": readme_date, "landing card": card_date, "landing Published": published}
+            tags = {"landing card": card_tag}
+            dates = {"landing card": card_date, "landing Published": published}
+            if readme:
+                tags.update({"README": readme_tag, "README link": readme_url_tag})
+                dates["README"] = readme_date
         else:
             head_version, head_date = found["CHANGELOG heading"].group(1), found["CHANGELOG heading"].group(2)
             try:
@@ -506,10 +539,20 @@ def rewrite(path, rules, report):
 def readme_rules(tag, date):
     url = f"https://github.com/codeboy2012/PwEevee/releases/tag/{tag}"
 
-    def build(match):
-        return f"> **This tree is the {match.group(1)}, published as\n> [{tag}]({url}) on {date}.**"
+    if README_STATUS.search(README.read_text(encoding="utf-8")):
+        def build(match):
+            label = match.group(1)
+            if "local test build" in match.group(0):
+                label += " local test build"
+            return f"> **This tree is the {label}, published as\n> [{tag}]({url}) on {date}.**"
+        pattern = README_STATUS
+    else:
+        def build(match):
+            # The local note already reads "This tree is 3.6.0", so it cannot take another "the".
+            return f"> **This tree is {match.group(1)}, published as\n> [{tag}]({url}) on {date}.**"
+        pattern = README_LOCAL_STATUS
 
-    rules = [("status note", README_STATUS, build)]
+    rules = [("status note", pattern, build)]
     if README_IN_PROGRESS.search(README.read_text(encoding="utf-8")):
         rules.append(("in-progress note", README_IN_PROGRESS, lambda match: ""))
     return rules
@@ -517,7 +560,9 @@ def readme_rules(tag, date):
 
 def changelog_rules(version, tag, date):
     heading = re.compile(
-        r"^## " + re.escape(version) + r"(?: — " + DATE + r"| \(in progress\))?$", re.MULTILINE
+        r"^## " + re.escape(version) + r"(?: — " + DATE + r"| — [^\n]*\((?:in progress|finished, untested)\)|"
+        r" \((?:in progress|finished, untested)\))?$",
+        re.MULTILINE,
     )
     row = re.compile(r"^\| " + re.escape(version) + r" \|([^\n]*)$", re.MULTILINE)
 
@@ -530,7 +575,14 @@ def changelog_rules(version, tag, date):
         description = cells[2].strip() if len(cells) > 2 else ""
         return f"| {version} | `{tag}` | {date} | {description} |"
 
-    return [("heading", heading, build_heading), ("at-a-glance row", row, build_row)]
+    rules = [("heading", heading, build_heading), ("at-a-glance row", row, build_row)]
+    if version == "3.6.0":
+        def build_intro(match):
+            return (f"A stable release on {match.group(1)}, made from the verified {match.group(2)}. "
+                    "Device testing remains as recorded below.")
+        rules += [("draft intro", CHANGELOG_DRAFT_INTRO, build_intro),
+                  ("draft fixes heading", CHANGELOG_DRAFT_FIXES, lambda match: "### Issue fixes")]
+    return rules
 
 
 def landing_rules(version, tag, date, spotify_base, previous_stable):
@@ -591,7 +643,6 @@ def landing_rules(version, tag, date, spotify_base, previous_stable):
 
 
 def update(tag, date_text, dry_run):
-    refuse_rc(tag)
     for path in (README, CHANGELOG, LANDING):
         if not path.exists():
             raise SystemExit(f"missing {path}")

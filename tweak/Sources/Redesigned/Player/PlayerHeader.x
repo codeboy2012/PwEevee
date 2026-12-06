@@ -97,9 +97,22 @@ static void styleHeader(UIViewController *unit) {
 %end
 
 // Spotify DJ has its own header unit, with the same close and context buttons. It used to keep the stock
-// flat buttons while normal playback had the glass ones; style it through the same identifiers.
+// flat buttons while normal playback had the glass ones; style it through the same identifiers. This unit
+// never implements viewDidLayoutSubviews, so its view is watched instead.
 %hook _TtC19Endless_DJMusicImpl35DJMHeaderElementsUnitViewController
-- (void)viewDidLayoutSubviews {
+- (void)viewDidLoad {
+    %orig;
+    UIViewController *unit = (UIViewController *)self;
+    UIView *host = unit.viewIfLoaded;
+    if (!host) return;
+    __weak UIViewController *weakUnit = unit;
+    SGRObserveLayout(host, ^(UIView *view) {
+        UIViewController *strongUnit = weakUnit;
+        if (strongUnit && strongUnit.viewIfLoaded == view) styleHeader(strongUnit);
+    });
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weakUnit) styleHeader(weakUnit); });
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
     %orig;
     styleHeader((UIViewController *)self);
 }

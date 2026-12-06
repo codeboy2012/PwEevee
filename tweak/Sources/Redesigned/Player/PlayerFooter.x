@@ -24,6 +24,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Compatibility/Mods.h"
 #import "Player.h"
 
 static const CGFloat kLyricsGlyphSize = 20;
@@ -48,8 +49,11 @@ static const CGFloat kVolumeLift = 10;
 
 static char kConnectKey, kShareKey, kTrimmerKey, kSharedByKey, kQueueKey, kLyricsGlyphKey, kReachKey;
 static __weak SGRGlyphButton *sg_lyricsGlyph;
+static __weak SGRGlyphButton *sg_deviceGlyph;
+static __weak UIView *sg_deviceHost;
 static __weak UIView *sg_footerHost;
 static BOOL sg_playerIsVisible;
+static BOOL sg_deviceRefreshQueued;
 
 static void refreshFooter(void) {
     UIView *host = sg_footerHost;
@@ -159,6 +163,188 @@ static SGRGlyphButton *lyricsGlyphIn(UIView *host) {
     return glyph;
 }
 
+#pragma mark - the device picker beside the save button (issue #17)
+
+static void vanishConnectChrome(UIView *view);
+
+// The save control is the one circular glyph at the trailing edge of the title row. Spotify's id is
+// AddButtonNowPlaying on 9.2.4, but the same control also exposes an Add/Save/Like label; the label
+// lookup keeps a renamed id from putting the device control back over the Eevee pill.
+static BOOL saveControl(UIView *view) {
+    if (![view isKindOfClass:UIControl.class] || view.hidden || view.alpha < 0.05) return NO;
+    if (view.bounds.size.width <= 0 || view.bounds.size.width > 64 || view.bounds.size.height > 64) return NO;
+    NSString *identifier = view.accessibilityIdentifier.lowercaseString ?: @"";
+    NSString *label = view.accessibilityLabel.lowercaseString ?: @"";
+    if ([identifier containsString:@"connect"] || [identifier containsString:@"queue"] ||
+        [identifier containsString:@"share"] || [identifier containsString:@"lyrics"]) return NO;
+    if ([identifier containsString:@"addbutton"] || [identifier containsString:@"addtobutton"] ||
+        [identifier containsString:@"add_to"] || [identifier containsString:@"save"] ||
+        [identifier containsString:@"like"]) return YES;
+    return [label containsString:@"add"] || [label containsString:@"save"] || [label containsString:@"like"];
+}
+
+static UIWindow *playerWindow(void) {
+    UIWindow *window = sg_footerHost.window;
+    if (window) return window;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
+        if ([scene isKindOfClass:UIWindowScene.class])
+            for (UIWindow *candidate in ((UIWindowScene *)scene).windows)
+                if (candidate.isKeyWindow) return candidate;
+    return nil;
+}
+
+// The title row is in the upper half of the player. A save button in a queue sheet, a list below
+// the player, or an underlying screen is not the one the device glyph belongs beside.
+static BOOL playerSaveView(UIView *view, UIView *host) {
+    if (!saveControl(view) || !host.window || view.window != host.window) return NO;
+    CGRect frame = [view convertRect:view.bounds toView:host.window];
+    return frame.size.width > 0 && CGRectGetMidY(frame) < host.window.bounds.size.height * 0.55;
+}
+
+// The player's own container, not the whole window: a save button on the home screen behind a
+// podcast player must never become this player's device anchor.
+static UIView *playerRoot(UIView *host) {
+    UIView *root = host;
+    while (root.superview && root.superview != host.window) root = root.superview;
+    return root;
+}
+
+static UIView *saveControlIn(UIView *host) {
+    __block UIView *known = nil;
+    UIView *root = playerRoot(host);
+    for (NSString *identifier in @[@"AddButtonNowPlaying", @"Components.UI.AddToButton"]) {
+        known = SGRFindByIdentifier(host, identifier, NULL);
+        if (known && playerSaveView(known, host)) return known;
+        known = nil;
+        if (!root) continue;
+        SGForEachView(root, ^(UIView *view) {
+            if (!known && [view.accessibilityIdentifier isEqualToString:identifier] && playerSaveView(view, host)) known = view;
+        });
+        if (known) return known;
+    }
+    __block UIView *best = nil;
+    __block CGFloat trailing = -CGFLOAT_MAX;
+    SGForEachView(host, ^(UIView *view) {
+        if (!saveControl(view)) return;
+        CGRect frame = [view convertRect:view.bounds toView:host];
+        // The save sits in the title row, above the times; a control below that is something else.
+        if (frame.origin.y > host.bounds.size.height * 0.75) return;
+        if (CGRectGetMaxX(frame) > trailing) { trailing = CGRectGetMaxX(frame); best = view; }
+    });
+    return best;
+}
+
+void SGRPlayerPlaceDeviceGlyph(UIViewController *unit) {
+    UIView *host = unit.viewIfLoaded;
+    if (!host) return;
+    UIView *save = saveControlIn(host);
+    SGRGlyphButton *glyph = sg_deviceGlyph;
+    if (!save || save.hidden || save.alpha < 0.05) {
+        glyph.hidden = YES;
+        if (sg_deviceGlyph == glyph && sg_deviceGlyph) {
+            sg_deviceGlyph = nil;
+            sg_deviceHost = nil;
+            [sg_footerHost setNeedsLayout];
+        }
+        return;
+    }
+    if (!glyph) {
+        glyph = [SGRGlyphButton buttonWithSymbol:@"airplayaudio" pointSize:19 title:@"Devices"];
+        glyph.glyph.tintColor = SGRPrimary();
+        glyph.onTap = ^{
+            UIView *connect = SGRFindByIdentifier(playerWindow(), @"Components.ConnectButtonOutputSwitcher", NULL);
+            if (connect) SGRActivate(connect);
+        };
+    }
+    // Anchor to the save's own superview, not the information unit: some Spotify builds put the save
+    // in a sibling unit, and a glyph inside the title row's clipper would disappear. This still places
+    // it immediately left of the save, in the same row.
+    UIView *anchor = save.superview ?: host;
+    if ([anchor isKindOfClass:UIControl.class] && anchor.superview) anchor = anchor.superview;
+    if (glyph.superview != anchor) [anchor addSubview:glyph];
+    // Put it in the free space left of the save. If that is the title's edge, the right side is the
+    // only place it fits, but on a phone the left is empty and keeps the glyph clear of the screen edge.
+    CGRect saveFrame = [save convertRect:save.bounds toView:anchor];
+    CGFloat side = 40, gap = 6;
+    CGFloat x = CGRectGetMinX(saveFrame) - gap - side;
+    if (x < 4) x = CGRectGetMaxX(saveFrame) + gap;
+    CGRect frame = CGRectMake(round(x), round(CGRectGetMidY(saveFrame) - side / 2), side, side);
+    if (!CGRectEqualToRect(glyph.frame, frame)) glyph.frame = frame;
+    glyph.hidden = NO;
+    [anchor bringSubviewToFront:glyph];
+    BOOL changed = sg_deviceGlyph != glyph || sg_deviceHost != anchor;
+    sg_deviceGlyph = glyph;
+    sg_deviceHost = anchor;
+    if (changed && !sg_deviceRefreshQueued) {
+        sg_deviceRefreshQueued = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            sg_deviceRefreshQueued = NO;
+            refreshFooter();
+        });
+    }
+}
+
+// Put the footer's Connect control away while the device glyph is in the title row. The control stays
+// intact and fires through SGRActivate even when its arranged view has alpha 0.
+static BOOL deviceGlyphVisible(void) {
+    SGRGlyphButton *glyph = sg_deviceGlyph;
+    UIWindow *window = glyph.window;
+    if (!glyph || glyph.hidden || glyph.alpha < 0.01 || !window) return NO;
+    CGPoint center = [glyph convertPoint:CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)) toView:window];
+    UIView *hit = [window hitTest:center withEvent:nil];
+    // A covered normal-player glyph (for example while DJ is on top) is not the view at that point.
+    return hit == glyph || [hit isDescendantOfView:glyph];
+}
+
+static __weak UIView *sg_connectVanishItem, *sg_connectVanishControl;
+
+static void hideFooterConnect(UIView *host, UIView *pill) {
+    UIView *connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
+    if (!connect) return;
+    UIView *item = arrangedAround(connect, host);
+    BOOL shared = item && pill && ([pill isDescendantOfView:item] || [item isDescendantOfView:pill]);
+    if (item && !shared) {
+        sg_connectVanishItem = item;
+        sg_connectVanishControl = nil;
+        SGRPlayerVanish(item);
+    } else {
+        // A row item shared with Eevee's lyrics pill cannot be hidden without taking the pill too.
+        // Hide only Connect's own subtree, but keep every image and label intact so restoring it
+        // cannot leave a blank control behind on a podcast or another mode without a save button.
+        sg_connectVanishItem = nil;
+        sg_connectVanishControl = connect;
+        connect.alpha = 0;
+        connect.accessibilityElementsHidden = YES;
+    }
+}
+
+// A podcast or another mode without a save control leaves the title-row glyph hidden; put the footer's
+// Connect holder back rather than leaving a hole where it was.
+static void restoreFooterConnect(UIView *host) {
+    UIView *item = sg_connectVanishItem;
+    UIView *control = sg_connectVanishControl;
+    // A normal-player item is not the DJ footer's. Only touch a view in this host.
+    if (item && item != host && ![item isDescendantOfView:host]) item = nil;
+    if (control && control != host && ![control isDescendantOfView:host]) control = nil;
+    UIView *connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
+    if (!item) item = arrangedAround(connect, host);
+    if (control) {
+        control.alpha = 1;
+        control.accessibilityElementsHidden = NO;
+    } else if (connect) {
+        // Restore both the control and its row item. They can be the same view on some trees.
+        connect.alpha = 1;
+        connect.accessibilityElementsHidden = NO;
+    }
+    if (item) {
+        item.alpha = 1;
+        item.userInteractionEnabled = YES;
+        item.accessibilityElementsHidden = NO;
+    }
+    sg_connectVanishItem = nil;
+    sg_connectVanishControl = nil;
+}
+
 #pragma mark - the row
 
 static BOOL smallIconView(UIView *view) {
@@ -171,6 +357,46 @@ static BOOL smallIconView(UIView *view) {
         || [name containsString:@"ImageView"] || [name containsString:@"Glyph"]) return YES;
     // SwiftUI and newer Element icons can be a bare layer-backed leaf rather than an Encore icon.
     return view.subviews.count == 0 && view.layer.contents != nil;
+}
+
+// EeveeSpotify's custom lyrics view adds a wide pill with a lyric label to the footer. PwEevee also
+// puts Connect in the middle of that row, so the two used to draw over each other (issue #15).
+// Match only Eevee's own markers and the exact title from its bundle. A stock Spotify lyrics button
+// can be wide and called "Lyrics"; treating that as this pill would move the footer controls for no
+// reason.
+static BOOL textIsEeveeLyrics(NSString *text) {
+    if (!text.length) return NO;
+    static NSString *localized;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ localized = SGEeveeLocalizedString(@"glass_lyrics_view"); });
+    if (localized.length && [text caseInsensitiveCompare:localized] == NSOrderedSame) return YES;
+    // Older EeveeSpotify bundles and the English fallback title.
+    return [text caseInsensitiveCompare:@"Custom lyrics view"] == NSOrderedSame;
+}
+
+// The pill itself. The caller uses its arranged row item for positioning, but keeps only this view's
+// subtree out of Connect's isolation pass, so a shared row item cannot preserve Connect's label too.
+// The redesign's own lyrics glyph is only 44pt wide and is not mistaken for the pill.
+static UIView *footerEeveeLyricsPill(UIView *host) {
+    __block UIView *match = nil;
+    SGForEachView(host, ^(UIView *view) {
+        if (match || view.hidden || view.alpha < 0.01 || view.bounds.size.width < 60) return;
+        NSString *text = nil;
+        if ([view isKindOfClass:UILabel.class]) text = ((UILabel *)view).text;
+        else if ([view isKindOfClass:UIButton.class]) {
+            UIButton *button = (UIButton *)view;
+            text = [button titleForState:UIControlStateNormal] ?: [button titleForState:UIControlStateSelected] ?: [button titleForState:UIControlStateHighlighted];
+        }
+        if (!text.length) text = view.accessibilityLabel;
+        NSString *identifier = view.accessibilityIdentifier ?: @"";
+        NSString *name = NSStringFromClass(view.class);
+        // Some EeveeSpotify builds put the custom lyrics view in a Karaoke class/identifier rather
+        // than one named Eevee. A stock Spotify lyrics button does not use either marker.
+        if ([identifier containsString:@"Eevee"] || [name containsString:@"Eevee"]
+            || [identifier containsString:@"Karaoke"] || [name containsString:@"Karaoke"]
+            || textIsEeveeLyrics(text)) match = view;
+    });
+    return match;
 }
 
 static UIView *connectGlyphIn(UIView *holder) {
@@ -220,11 +446,14 @@ static void vanishConnectChrome(UIView *view) {
     view.alpha = 0;
 }
 
-static BOOL isolatePath(UIView *view, UIView *keep) {
+static BOOL isolatePath(UIView *view, UIView *keep, UIView *preserve) {
     if (view == keep) return YES;
+    // A Pill or label that does not belong to Connect may sit in the same arranged item. Keep its
+    // whole subtree, or hiding Connect's chrome would take the other control with it (issue #15).
+    if (preserve && (view == preserve || [view isDescendantOfView:preserve])) return YES;
     BOOL carries = NO;
     for (UIView *sub in [view.subviews copy]) {
-        if (isolatePath(sub, keep)) carries = YES;
+        if (isolatePath(sub, keep, preserve)) carries = YES;
         else vanishConnectChrome(sub);
     }
     if (carries) {
@@ -236,47 +465,66 @@ static BOOL isolatePath(UIView *view, UIView *keep) {
 }
 
 static UIView *sg_footerKeepLabels;
-static void isolateConnectGlyph(UIView *connect, UIView *glyph, UIView *host) {
-    if (!connect || !glyph || ![glyph isDescendantOfView:connect]) return;
-    // Spotify has put the name inside Connect on the clean tree, but some builds keep the glyph in
-    // Connect and the name in the row item around it. Hide every label in the footer, and treat the
-    // row item as the thing to isolate when it is only Connect.
-    SGForEachView(host, ^(UIView *view) {
+static void hideConnectLabels(UIView *root, UIView *keep) {
+    SGForEachView(root, ^(UIView *view) {
         if (sg_footerKeepLabels && [view isDescendantOfView:sg_footerKeepLabels]) return;
+        if (keep && [view isDescendantOfView:keep]) return;
         BOOL label = [view isKindOfClass:UILabel.class] || [NSStringFromClass(view.class) containsString:@"MarqueeLabel"];
         if (!label) return;
         // A label that owns a gesture can be the real tap target; clear its text without disabling it.
         if (view.gestureRecognizers.count > 0) vanishConnectChrome(view);
         else SGRPlayerVanish(view);
     });
+}
+
+static void isolateConnectGlyph(UIView *connect, UIView *glyph, UIView *host, UIView *keepPill) {
+    if (!connect || !glyph || ![glyph isDescendantOfView:connect]) return;
+    // Spotify has put the name inside Connect on the clean tree, but some builds keep the glyph in
+    // Connect and the name in the row item around it. Hide labels in Connect's own row item, and treat
+    // that row item as the thing to isolate when it is only Connect.
     UIView *arranged = arrangedAround(connect, host);
     UIView *container = arranged ?: connect;
-    isolatePath(container, glyph);
-    if (container != connect) isolatePath(connect, glyph);
+    // Hide labels only in Connect's own row item. Hiding every label in the footer also hid EeveeSpotify's
+    // custom lyrics pill, which is a separate item in the same row (issue #15).
+    hideConnectLabels(container, keepPill);
+    if (container != connect) hideConnectLabels(connect, keepPill);
+    isolatePath(container, glyph, keepPill);
+    if (container != connect) isolatePath(connect, glyph, keepPill);
 
     // A pill can be a background on a parent rather than inside Connect. Clear it, and clip the
-    // whole item that moved to the glyph's 44pt slot so a leftover material view cannot show.
+    // item that moved to the glyph's 44pt slot so a leftover material view cannot show. If Eevee's
+    // pill shares that item, mask only Connect; clipping the shared item would erase the pill.
     for (UIView *view = container; view && view != host; view = view.superview) {
+        if (keepPill && ([view isDescendantOfView:keepPill] || [keepPill isDescendantOfView:view])) continue;
         view.backgroundColor = UIColor.clearColor;
         view.layer.backgroundColor = UIColor.clearColor.CGColor;
     }
-    CAShapeLayer *mask = [container.layer.mask isKindOfClass:CAShapeLayer.class] ? (CAShapeLayer *)container.layer.mask : nil;
-    if (!mask) {
-        mask = [CAShapeLayer layer];
-        container.layer.mask = mask;
-    }
     CGPoint center = [glyph convertPoint:CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)) toView:container];
     CGRect slot = CGRectMake(center.x - 22, center.y - 22, 44, 44);
-    if (!CGRectEqualToRect(mask.frame, container.bounds)) mask.frame = container.bounds;
-    UIBezierPath *path = [UIBezierPath bezierPathWithRect:slot];
-    if (mask.path != path.CGPath) mask.path = path.CGPath;
+    UIView *maskTarget = container;
+    if (keepPill && [keepPill isDescendantOfView:container])
+        maskTarget = [keepPill isDescendantOfView:connect] ? nil : connect;
+    if (maskTarget != container) container.layer.mask = nil;
+    if (!maskTarget) connect.layer.mask = nil;
+    if (maskTarget) {
+        CAShapeLayer *mask = [maskTarget.layer.mask isKindOfClass:CAShapeLayer.class] ? (CAShapeLayer *)maskTarget.layer.mask : nil;
+        if (!mask) {
+            mask = [CAShapeLayer layer];
+            maskTarget.layer.mask = mask;
+        }
+        CGRect targetSlot = [container convertRect:slot toView:maskTarget];
+        if (!CGRectEqualToRect(mask.frame, maskTarget.bounds)) mask.frame = maskTarget.bounds;
+        UIBezierPath *path = [UIBezierPath bezierPathWithRect:targetSlot];
+        if (mask.path != path.CGPath) mask.path = path.CGPath;
+    }
 
     // A build can put the name or the pill in a sibling of Connect's row item. Hide any other
     // arranged item that reaches into the glyph's slot; the row's queue, lyrics and DJ button do not.
     UIView *row = arranged.superview;
     CGRect onScreen = [container convertRect:slot toView:host];
     for (UIView *sibling in [row.subviews copy]) {
-        if (sibling == arranged) continue;
+        if (sibling == arranged || sibling == keepPill) continue;
+        if (keepPill && ([sibling isDescendantOfView:keepPill] || [keepPill isDescendantOfView:sibling])) continue;
         CGRect frame = [sibling convertRect:sibling.bounds toView:host];
         if (CGRectIntersectsRect(frame, onScreen)) vanishConnectChrome(sibling);
     }
@@ -423,57 +671,95 @@ static void lowerRow(UIView *row) {
     SGRPlayerVanish(sharedBy);
     SGRPlayerVanish(arrangedAround(sharedBy, host));
 
+    // With EeveeSpotify's wide custom lyrics pill in the middle, keep that pill where it is and spread
+    // the redesign's three glyphs around it: lyrics left, Connect in the clear space before the pill,
+    // queue far right.
+    UIView *eeveePillView = footerEeveeLyricsPill(host);
+    UIView *eeveePillItem = arrangedAround(eeveePillView, host) ?: eeveePillView;
+    BOOL eeveePill = eeveePillView != nil;
+    CGRect eeveePillFrame = eeveePillItem ? [eeveePillItem convertRect:eeveePillItem.bounds toView:host] : CGRectZero;
+    // Move Connect to the clear space before the pill. The minimum keeps room for the lyrics glyph on
+    // a narrow phone; the pill's own frame keeps longer translations clear of Connect.
+    CGFloat lyricX = eeveePill ? (width < 360 ? 0.07 : 0.09) : kLeading;
+    CGFloat minConnect = width < 360 ? 0.23 : 0.17;
+    CGFloat connectX = eeveePill ? MIN(kMiddle, MAX(minConnect, (CGRectGetMinX(eeveePillFrame) - 30) / width)) : kMiddle;
+    CGFloat queueX = eeveePill ? (width < 360 ? 0.90 : 0.92) : kTrailing;
+    if (eeveePill) {
+        CGFloat connectLeft = connectX * width - 22;
+        if (lyricX * width + 22 > connectLeft - 8)
+            lyricX = MAX(0.05, (connectLeft - 30) / width);
+        CGFloat pillRight = CGRectGetMaxX(eeveePillFrame);
+        if (queueX * width - 24 < pillRight + 8) queueX = MIN(0.95, (pillRight + 32) / width);
+    }
     SGRGlyphButton *lyrics = lyricsGlyphIn(host);
     lyrics.bounds = CGRectMake(0, 0, 44, 44);
-    lyrics.center = CGPointMake(round(width * (rtl ? kTrailing : kLeading)), middleY);
+    lyrics.center = CGPointMake(round(width * (rtl ? 1 - lyricX : lyricX)), middleY);
     SGRPlayerLyricsChanged();
 
-    UIView *connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
-    // The unit lays out before Connect has sized its glyph, the first time the player opens: Connect is laid
-    // out first so the glyph is there to move to the middle. Should it still be missing, Connect stays where
-    // Spotify put it, since centering the whole control would leave the glyph well off the middle, and the unit
-    // looks again on the next turn of the run loop.
-    [connect layoutIfNeeded];
-    UIView *glyph = connectGlyphIn(connect);
-    static NSUInteger lookedAgain;   // a Connect with no glyph at all is left alone after this many
-    if (glyph) lookedAgain = 0;
-    if (connect && !glyph && lookedAgain++ < 20) {
-        __weak UIView *weakHost = host;
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakHost setNeedsLayout]; });
+    BOOL deviceBySave = deviceGlyphVisible();
+    UIView *connect = nil;
+    UIView *glyph = nil;
+    CGFloat connectFrom = -1;
+    if (deviceBySave) {
+        // The device picker is in the title row now. Leave Connect in the tree, hidden, so the glyph's
+        // tap can still fire its own output-switcher action; the Eevee pill keeps the middle.
+        hideFooterConnect(host, eeveePillView);
+    } else {
+        restoreFooterConnect(host);
+        connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
+        // The unit lays out before Connect has sized its glyph, the first time the player opens: Connect is laid
+        // out first so the glyph is there to move to the middle. Should it still be missing, Connect stays where
+        // Spotify put it, since centering the whole control would leave the glyph well off the middle, and the unit
+        // looks again on the next turn of the run loop.
+        [connect layoutIfNeeded];
+        glyph = connectGlyphIn(connect);
+        static NSUInteger lookedAgain;   // a Connect with no glyph at all is left alone after this many
+        if (glyph) lookedAgain = 0;
+        if (connect && !glyph && lookedAgain++ < 20) {
+            __weak UIView *weakHost = host;
+            dispatch_async(dispatch_get_main_queue(), ^{ [weakHost setNeedsLayout]; });
+        }
+        // The name is a MarqueeLabel on the phone's speaker and a plain Encore label on AirPods; Connect holds
+        // nothing else that draws text.
+        SGForEachView(connect, ^(UIView *view) {
+            if ([view isKindOfClass:UILabel.class] || [NSStringFromClass(view.class) containsString:@"MarqueeLabel"]) SGRPlayerVanish(view);
+        });
+        connectFrom = glyph ? moveTo(arrangedAround(connect, host), glyph, CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * (rtl ? 1 - connectX : connectX))) : -1;
     }
-    // The name is a MarqueeLabel on the phone's speaker and a plain Encore label on AirPods; Connect holds
-    // nothing else that draws text.
-    SGForEachView(connect, ^(UIView *view) {
-        if ([view isKindOfClass:UILabel.class] || [NSStringFromClass(view.class) containsString:@"MarqueeLabel"]) SGRPlayerVanish(view);
-    });
-    CGFloat connectFrom = glyph ? moveTo(arrangedAround(connect, host), glyph, CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * kMiddle)) : -1;
 
     UIView *queue = SGRFindByIdentifier(host, @"QueueButtonNowPlaying", &kQueueKey);
-    CGFloat queueFrom = moveTo(arrangedAround(queue, host), queue, CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds)), host, round(width * (rtl ? kLeading : kTrailing)));
+    CGFloat queueFrom = moveTo(arrangedAround(queue, host), queue, CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds)), host, round(width * (rtl ? 1 - queueX : queueX)));
 
     lowerRow(host);
-    coverConnect(arrangedAround(connect, host), glyph);
-    isolateConnectGlyph(connect, glyph, host);
+    if (!deviceBySave) {
+        coverConnect(arrangedAround(connect, host), glyph);
+        isolateConnectGlyph(connect, glyph, host, eeveePillView);
+    }
     [host bringSubviewToFront:lyrics];
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        SGLog(@"redesign player: footer lyrics at %.0f, connect %.0f (%@) to %.0f, queue %.0f to %.0f, share %@", lyrics.center.x,
-              connectFrom, glyph ? @"glyph" : @"button", round(width * kMiddle), queueFrom, round(width * (rtl ? kLeading : kTrailing)), share ? @"gone" : @"not found");
+        SGLog(@"redesign player: footer lyrics at %.0f, connect %.0f (%@) to %.0f, queue %.0f to %.0f, Eevee pill %@ at %.0f..%.0f, share %@", lyrics.center.x,
+              connectFrom, glyph ? @"glyph" : @"button", round(width * connectX), queueFrom, round(width * queueX), eeveePill ? @"yes" : @"no",
+              CGRectGetMinX(eeveePillFrame), CGRectGetMaxX(eeveePillFrame), share ? @"gone" : @"not found");
     });
 }
 %end
 
 // Spotify DJ is a player mode with units of its own. Its footer has the DJ button and Spotify's Connect,
-// Share, and shared-by views, but no queue. Give it the normal footer's leading lyrics and centered,
-// glyph-only Connect, hide Share and the shared-by chip, and leave the DJ button at the trailing edge.
-%hook _TtC19Endless_DJMusicImpl27DJMFooterUnitViewController
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
+// Share, and shared-by views, but no queue. Give it the normal footer's leading lyrics and, while the
+// device picker is not in the title row, a glyph-only Connect; hide Share and the shared-by chip, and
+// leave the DJ button at the trailing edge.
+//
+// Its view controller does not implement viewDidLayoutSubviews (testing the class's real method list is
+// what showed why the first DJ redesign never ran), so watch its view's layout instead and also lay it
+// out again when it first joins the player.
+static void styleDJFooter(UIViewController *unit) {
+    UIView *host = unit.viewIfLoaded;
     if (!host) return;
     sg_footerHost = host;
     CGFloat width = host.bounds.size.width;
+    if (width <= 0) return;
     BOOL rtl = host.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     __block UIView *dj = nil;
     SGForEachView(host, ^(UIView *view) {
@@ -487,41 +773,79 @@ static void lowerRow(UIView *row) {
     if (!dj || ![dj isDescendantOfView:shareItem]) SGRPlayerVanish(shareItem);
     SGRPlayerVanish(share);
 
-    // DJ's footer also has Spotify's Connect control and its shared-by chip. Give Connect the same
-    // glyph-only treatment as the normal footer; there is no queue in this row, and the DJ button
-    // stays at the trailing edge.
     UIView *trimmer = SGRFindByIdentifier(host, @"nowplaying-npv-media-trimmer-navigation-button", &kTrimmerKey);
     SGRPlayerVanish(trimmer);
     SGRPlayerVanish(arrangedAround(trimmer, host));
     UIView *sharedBy = SGRFindByIdentifier(host, @"Components.UI.SharedByChip", &kSharedByKey);
     SGRPlayerVanish(sharedBy);
     SGRPlayerVanish(arrangedAround(sharedBy, host));
+    UIView *eeveePillView = footerEeveeLyricsPill(host);
+    UIView *eeveePillItem = arrangedAround(eeveePillView, host) ?: eeveePillView;
+    BOOL eeveePill = eeveePillView != nil;
+    CGRect eeveePillFrame = eeveePillItem ? [eeveePillItem convertRect:eeveePillItem.bounds toView:host] : CGRectZero;
+    CGFloat lyricX = eeveePill ? (width < 360 ? 0.07 : 0.09) : kLeading;
+    BOOL deviceBySave = deviceGlyphVisible();
     UIView *connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
-    [connect layoutIfNeeded];
-    UIView *glyph = connectGlyphIn(connect);
-    if (glyph) {
-        moveTo(arrangedAround(connect, host), glyph,
-               CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * kMiddle));
-        coverConnect(arrangedAround(connect, host), glyph);
+    UIView *glyph = nil;
+    if (deviceBySave) {
+        hideFooterConnect(host, eeveePillView);
+    } else {
+        restoreFooterConnect(host);
+        CGFloat minConnect = width < 360 ? 0.23 : 0.17;
+        CGFloat connectX = eeveePill ? MIN(kMiddle, MAX(minConnect, (CGRectGetMinX(eeveePillFrame) - 30) / width)) : kMiddle;
+        [connect layoutIfNeeded];
+        glyph = connectGlyphIn(connect);
+        if (glyph) {
+            moveTo(arrangedAround(connect, host), glyph,
+                   CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * (rtl ? 1 - connectX : connectX)));
+            coverConnect(arrangedAround(connect, host), glyph);
+        }
     }
 
     SGRGlyphButton *lyrics = lyricsGlyphIn(host);
     lyrics.bounds = CGRectMake(0, 0, 44, 44);
-    lyrics.center = CGPointMake(round(width * (rtl ? kTrailing : kLeading)), CGRectGetMidY(host.bounds));
+    lyrics.center = CGPointMake(round(width * (rtl ? 1 - lyricX : lyricX)), CGRectGetMidY(host.bounds));
     if (dj) [host bringSubviewToFront:dj];
     // The DJ button can carry a text label; that is the one label in the footer Connect's isolation
     // must not hide.
-    sg_footerKeepLabels = dj;
-    isolateConnectGlyph(connect, glyph, host);
-    sg_footerKeepLabels = nil;
+    if (!deviceBySave) {
+        sg_footerKeepLabels = dj;
+        isolateConnectGlyph(connect, glyph, host, eeveePillView);
+        sg_footerKeepLabels = nil;
+    }
     [host bringSubviewToFront:lyrics];
     SGRPlayerLyricsChanged();
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        SGLog(@"redesign player: DJ footer keeps %@, Share hidden, Connect %@, lyrics at %.0f of %.0f",
-              dj ? @"its DJ button" : @"the DJ button (not found by name)", glyph ? @"glyph" : @"not found", lyrics.center.x, width);
+        SGLog(@"redesign player: DJ footer keeps %@, Share hidden, Connect %@, lyrics at %.0f of %.0f, Eevee pill %@",
+              dj ? @"its DJ button" : @"the DJ button (not found by name)", deviceBySave ? @"by the save button" : glyph ? @"glyph" : @"not found",
+              lyrics.center.x, width, eeveePill ? @"yes" : @"no");
     });
+}
+
+%hook _TtC19Endless_DJMusicImpl27DJMFooterUnitViewController
+- (void)loadView {
+    %orig;
+    UIViewController *unit = (UIViewController *)self;
+    UIView *host = unit.viewIfLoaded;
+    if (!host) return;
+    __weak UIViewController *weakUnit = unit;
+    SGRObserveLayout(host, ^(UIView *view) {
+        UIViewController *strongUnit = weakUnit;
+        if (strongUnit && strongUnit.viewIfLoaded == view) styleDJFooter(strongUnit);
+    });
+    // Style the view the lifecycle already built, then once more after the first layout. The async
+    // pass catches a footer whose row is filled in after loadView.
+    styleDJFooter(unit);
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weakUnit) styleDJFooter(weakUnit); });
+}
+
+- (void)didMoveToParentViewController:(UIViewController *)parent {
+    %orig;
+    UIViewController *unit = (UIViewController *)self;
+    styleDJFooter(unit);
+    dispatch_async(dispatch_get_main_queue(), ^{ styleDJFooter(unit); });
 }
 %end
 

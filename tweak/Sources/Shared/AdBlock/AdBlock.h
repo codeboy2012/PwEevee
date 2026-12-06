@@ -33,6 +33,19 @@ void SGAdBlockSawOne(NSString *label);
 NSUInteger SGAdBlockChecked(NSString *label);
 void SGResetAdBlock(void);
 
+// Premium.m: who owns premium response patching. EeveeSpotify is primary whenever its code is in
+// the build and its patchType is unset or requests (2); PwEevee's own spoof is the fallback only
+// when Eevee is absent or explicitly disabled (patchType 1). Both never touch the same response.
+BOOL SGPremiumEeveeOwns(void);
+BOOL SGPremiumFallbackActive(void);
+BOOL SGPremiumSessionAuthenticated(void);
+// A short, user-facing line for the Spoof Premium row: Eevee primary, PwEevee fallback, or both off.
+NSString *SGPremiumRoutingStatus(void);
+// AdNetwork.x calls this after a response has arrived. It marks a confirmed account only from an
+// authenticated bootstrap/customize body, an account/profile request, or a live player state, and
+// clears the mark on logout. It is a no-op while EeveeSpotify owns the response path.
+void SGPremiumObserveResponse(NSURL *url, NSData *body, NSError *error);
+
 // Premium.m: the body of v1/customize, or the bootstrap message that wraps one, rewritten to a
 // Premium account's. nil when the bytes do not parse.
 NSData *SGPatchCustomize(NSData *body);

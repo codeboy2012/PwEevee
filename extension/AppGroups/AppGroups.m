@@ -15,6 +15,11 @@
 #import <objc/runtime.h>
 #import <os/log.h>
 
+#ifndef PWEEVEE_VERSION
+#define PWEEVEE_VERSION "0.0.0"
+#endif
+__attribute__((used)) static const char SGAppGroupsBuildVersion[] = PWEEVEE_VERSION;
+
 typedef struct __SecTask *SecTaskRef;
 extern SecTaskRef SecTaskCreateFromSelf(CFAllocatorRef allocator);
 extern CFTypeRef SecTaskCopyValueForEntitlement(SecTaskRef task, CFStringRef entitlement, CFErrorRef *error);

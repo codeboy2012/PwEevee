@@ -2,18 +2,20 @@
 #import <math.h>
 #import "Core/SGCore.h"
 #import "SGRTokens.h"
+#import "Core/SGPalette.h"
 #import "SGRAccent.h"
 
-const CGFloat SGRSideMargin = 16;
+const CGFloat SGRSideMargin = 20;
 const CGFloat SGRGrid = 8;
-const CGFloat SGRRadiusArtwork = 12;
-const CGFloat SGRRadiusCard = 16;
-const CGFloat SGRRadiusCover = 8;
-const CGFloat SGRRadiusThumb = 6;
-const CGFloat SGRGlassCircleSize = 44;
-const CGFloat SGRActionHeight = 48;
+const CGFloat SGRRadiusArtwork = 20;
+const CGFloat SGRRadiusCard = 24;
+const CGFloat SGRRadiusCover = 12;
+const CGFloat SGRRadiusThumb = 9;
+const CGFloat SGRRadiusRowCard = 18;
+const CGFloat SGRGlassCircleSize = 46;
+const CGFloat SGRActionHeight = 52;
 const CGFloat SGRActionSpacing = 12;
-const CGFloat SGRGlassSpacing = 16;
+const CGFloat SGRGlassSpacing = 20;
 const NSTimeInterval SGRCrossfade = 0.35;
 
 // A layout spring settles in about this long without overshooting; a press gives a little back.
@@ -24,20 +26,20 @@ static const NSTimeInterval kRespondDuration = 0.4, kExitDuration = 0.26;
 static const CGFloat kRespondDamping = 0.78, kExitDamping = 1;
 
 UIColor *SGRPrimary(void) {
-    return UIColor.whiteColor;
+    return SGPaletteCream();
 }
 
 UIColor *SGRSecondary(void) {
-    return [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.80 : 0.65];
+    return [UIColor colorWithRed:0xF8/255.0 green:0xF2/255.0 blue:0xE7/255.0 alpha:SGRIncreaseContrast() ? 0.84 : 0.68];
 }
 
 UIColor *SGRTertiary(void) {
-    return [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.60 : 0.40];
+    return [UIColor colorWithRed:0xF8/255.0 green:0xF2/255.0 blue:0xE7/255.0 alpha:SGRIncreaseContrast() ? 0.64 : 0.44];
 }
 
 // Read per call: the accent is stored as it is picked, and the colour row reads it the same way.
 UIColor *SGRAccent(void) {
-    return SGRAccentColor() ?: [UIColor colorWithRed:0x1E / 255.0 green:0xD7 / 255.0 blue:0x60 / 255.0 alpha:1];
+    return SGRAccentColor() ?: [UIColor colorWithRed:0xFF / 255.0 green:0xB2 / 255.0 blue:0x5C / 255.0 alpha:1];
 }
 
 NSInteger SGRAccentRGB(void) {
@@ -49,22 +51,50 @@ NSInteger SGRAccentRGB(void) {
 NSString *const SGRPlainCheckIdentifier = @"sg.plaincheck";
 
 UIColor *SGRNeutralField(void) {
-    return [UIColor colorWithRed:0x12 / 255.0 green:0x12 / 255.0 blue:0x12 / 255.0 alpha:1];
+    return SGPaletteInk();
 }
 
 UIColor *SGRSolidGlassFill(void) {
-    return [UIColor colorWithWhite:1 alpha:0.16];
+    return [UIColor colorWithRed:1 green:0.94 blue:0.86 alpha:0.16];
 }
 
 UIColor *SGRHairline(void) {
-    return [UIColor colorWithWhite:1 alpha:SGRIncreaseContrast() ? 0.20 : 0.12];
+    return [UIColor colorWithRed:1 green:0.94 blue:0.86 alpha:SGRIncreaseContrast() ? 0.24 : 0.13];
+}
+
+UIColor *SGRWarmAmber(void) {
+    return SGPaletteWarmAmber();
+}
+
+UIColor *SGRWarmLavender(void) {
+    return SGPaletteWarmLavender();
+}
+
+UIColor *SGRWarmBorder(void) {
+    return SGPaletteWarmBorder();
+}
+
+void SGRWarmWashSetColors(CAGradientLayer *wash, CGFloat amberAlpha, CGFloat lavenderAlpha) {
+    if (!wash) return;
+    wash.colors = @[(__bridge id)[SGRWarmAmber() colorWithAlphaComponent:amberAlpha].CGColor,
+                    (__bridge id)[SGRWarmLavender() colorWithAlphaComponent:lavenderAlpha].CGColor];
+}
+
+CAGradientLayer *SGRWarmWashLayer(void) {
+    CAGradientLayer *wash = [CAGradientLayer layer];
+    wash.startPoint = CGPointMake(0, 0);
+    wash.endPoint = CGPointMake(1, 1);
+    wash.cornerCurve = kCACornerCurveContinuous;
+    wash.masksToBounds = YES;
+    SGRWarmWashSetColors(wash, 0.18, 0.14);
+    return wash;
 }
 
 UIColor *SGRElevated(UIColor *field) {
     CGFloat r = 0, g = 0, b = 0, a = 1;
     if (![field getRed:&r green:&g blue:&b alpha:&a]) return [UIColor colorWithWhite:1 alpha:0.08];
-    // 12% towards white keeps a card on a black field clear of the greys SGRAmoled.x turns black.
-    CGFloat lift = 0.12;
+    // 10% towards white keeps a card on a black field clear of the greys SGRAmoled.x turns black.
+    CGFloat lift = 0.10;
     return [UIColor colorWithRed:r + (1 - r) * lift green:g + (1 - g) * lift blue:b + (1 - b) * lift alpha:1];
 }
 
@@ -73,7 +103,10 @@ UIFont *SGRFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategor
     if (largest && UIContentSizeCategoryCompareToCategory(current, largest) == NSOrderedDescending) current = largest;
     UITraitCollection *traits = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:current];
     CGFloat size = [UIFont preferredFontForTextStyle:style compatibleWithTraitCollection:traits].pointSize;
-    return [UIFont systemFontOfSize:size weight:weight];
+    UIFont *base = [UIFont systemFontOfSize:size weight:weight];
+    UIFontDescriptor *descriptor = base.fontDescriptor;
+    UIFontDescriptor *rounded = [descriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
+    return rounded ? [UIFont fontWithDescriptor:rounded size:size] : base;
 }
 
 UIFont *SGRMonospacedDigitsFont(UIFont *font) {

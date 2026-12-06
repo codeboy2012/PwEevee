@@ -158,6 +158,67 @@ static void fetchText(NSArray<NSURL *> *urls, void (^done)(NSString *text, NSStr
     for (NSURLSessionDataTask *task in tasks) [task resume];
 }
 
+// EeveeSpotify downloads a headphone's parametric correction, not its GraphicEQ: the same index, but the
+// "<folder> ParametricEQ.txt" file. Its own equalizer stores these filters per audio output.
+static NSArray<NSURL *> *parametricEqURLs(NSString *path) {
+    NSString *folder = path.stringByRemovingPercentEncoding ?: path;
+    NSString *file = [NSString stringWithFormat:@"%@/%@ ParametricEQ.txt", folder, folder.lastPathComponent];
+    NSCharacterSet *allowed = [NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~/"];
+    NSString *encoded = [file stringByAddingPercentEncodingWithAllowedCharacters:allowed];
+    return urlsFor(encoded);
+}
+
+NSArray<NSDictionary<NSString *, id> *> *SGAutoEqParseParametric(NSString *text) {
+    static NSRegularExpression *expression;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        expression = [NSRegularExpression regularExpressionWithPattern:@"^Filter\\s+\\d+:\\s+ON\\s+([A-Z]+)\\s+Fc\\s+([0-9.]+)\\s*Hz\\s+Gain\\s+(-?[0-9.]+)\\s*dB\\s+Q\\s+([0-9.]+)"
+            options:NSRegularExpressionAnchorsMatchLines error:NULL];
+    });
+    if (!expression || !text.length) return nil;
+    NSMutableArray<NSDictionary<NSString *, id> *> *filters = [NSMutableArray array];
+    __block BOOL unknown = NO;
+    [expression enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *match, NSMatchingFlags flags, BOOL *stop) {
+        if (!match) return;
+        NSString *(^field)(NSInteger) = ^NSString *(NSInteger index) {
+            NSRange range = [match rangeAtIndex:index];
+            return range.location == NSNotFound ? @"" : [text substringWithRange:range];
+        };
+        NSString *kind = field(1);
+        NSString *mapped = [kind isEqualToString:@"PK"] ? @"peak"
+                        : [kind isEqualToString:@"LSC"] ? @"lowShelf"
+                        : [kind isEqualToString:@"HSC"] ? @"highShelf" : nil;
+        double frequency = field(2).doubleValue, gain = field(3).doubleValue, q = field(4).doubleValue;
+        if (!mapped || frequency <= 0 || q <= 0) { unknown = YES; return; }
+        [filters addObject:@{@"kind": mapped, @"frequency": @(frequency), @"gain": @(gain), @"q": @(q)}];
+    }];
+    NSUInteger enabled = 0;
+    for (NSString *line in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+        if ([line rangeOfString:@"^Filter\\s+\\d+:\\s+ON\\b" options:NSRegularExpressionSearch].location != NSNotFound) enabled++;
+    }
+    if (unknown || !filters.count || filters.count != enabled) return nil;
+    return filters;
+}
+
+void SGAutoEqLoadParametric(SGAutoEqHeadphone *headphone, void (^done)(NSArray<NSDictionary<NSString *, id> *> *, NSString *)) {
+    if (!headphone.path.length) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(nil, @"AutoEq has no correction file for that headphone."); });
+        return;
+    }
+    NSArray<NSURL *> *urls = parametricEqURLs(headphone.path);
+    if (!urls.count) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(nil, @"AutoEq has no source to ask."); });
+        return;
+    }
+    fetchText(urls, ^(NSString *text, NSString *error) {
+        NSArray<NSDictionary<NSString *, id> *> *filters = SGAutoEqParseParametric(text);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (filters.count) done(filters, nil);
+            else done(nil, error.length ? error : @"AutoEq's correction has no filters this build can read.");
+        });
+    });
+}
+
 void SGAutoEqLoadIndex(BOOL refresh, void (^done)(NSArray<SGAutoEqHeadphone *> *, NSString *)) {
     NSURL *cache = cachedIndex();
     NSDate *saved = [NSFileManager.defaultManager attributesOfItemAtPath:cache.path error:nil].fileModificationDate;

@@ -11,6 +11,10 @@
 #pragma mark - SGRAccent.x, SGRRepaint.x
 
 UIColor *SGRAccentColor(void) { return nil; }
+NSString *SGEeveeLocalizedString(NSString *key) {
+    const char *value = getenv("HARNESS_EEVEE_LOCALIZED");
+    return value ? @(value) : nil;
+}
 __weak UIView *sgr_nowPlayingRoot = nil;
 __weak UIView *sgr_nowPlayingCard = nil;
 __weak UIView *sgr_lyricsPageRoot = nil;

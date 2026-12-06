@@ -6,9 +6,11 @@
 // before the client sees them, the endpoints the server would use to log the account out are
 // answered as if they succeeded, and past the first thirty seconds the re-fetches that could bring
 // the real state back are canceled before they leave. Feeds go through Feeds.m. When EeveeSpotify
-// is loaded and patching, it owns the whole response path instead and none of these hooks touch a
-// body. Everything here is EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1
-// either.
+// is loaded and patching, it owns premium patching; these hooks only observe its account,
+// bootstrap and customize bodies and never rewrite them. When PwEevee's spoof is the fallback,
+// bootstrap/customize are observed but never rewritten until a confirmed account, and explicit
+// logout is allowed through so the guard clears. Everything
+// here is EeveeSpotify's, less its Ably hooks, which it does not turn on for 9.1 either.
 #import "Core/SGCore.h"
 #import "Core/SGURLSession.h"
 #import "Shared/Compatibility/Mods.h"
@@ -18,9 +20,9 @@ static BOOL ads, premium;
 static NSDate *started;
 static NSObject *cacheLock;
 static NSData *cachedCustomize;   // the last rewritten customize body, for a 304 and the re-fetches
-static char kBufferKey, kServedKey, kPassKey, kCoreAdKey;
+static char kBufferKey, kServedKey, kPassKey, kCoreAdKey, kObserveKey, kDecisionKey;
 
-typedef NS_ENUM(NSInteger, SGNet) { SGNetPass, SGNetBlock, SGNetPatch };
+typedef NS_ENUM(NSInteger, SGNet) { SGNetPass, SGNetBlock, SGNetPatch, SGNetObserve };
 
 static NSTimeInterval elapsed(void) {
     return -started.timeIntervalSinceNow;
@@ -40,10 +42,23 @@ static BOOL isFeed(NSString *path) {
     return has(path, @"/browsita/") || has(path, @"/casita/") || has(path, @"/scrollsita/");
 }
 
+static BOOL isAccountProbe(NSString *path) {
+    return [path hasSuffix:@"/me"] || [path hasSuffix:@"/me/"] || has(path, @"/user/me")
+        || has(path, @"/account/v1/me") || has(path, @"/account/me")
+        || has(path, @"/profile/v1/me") || has(path, @"/profile/me");
+}
+
 static BOOL isLogout(NSString *path) {
     return has(path, @"logout") || has(path, @"sign-out") || has(path, @"session/purge") || has(path, @"token/revoke")
         || has(path, @"auth/expire") || (has(path, @"melody") && has(path, @"check")) || has(path, @"product-state")
         || (has(path, @"license") && has(path, @"check")) || has(path, @"deletetoken");
+}
+
+// A logout the person asked for is allowed to finish so the session guard sees it and clears. The
+// server-driven checks above stay blocked while the fallback owns the session, as they did before.
+static BOOL isExplicitLogout(NSString *path) {
+    return has(path, @"logout") || has(path, @"sign-out") || has(path, @"signout")
+        || has(path, @"session/purge") || has(path, @"token/revoke") || has(path, @"deletetoken");
 }
 
 static NSString *const adPaths[] = {
@@ -90,35 +105,44 @@ static BOOL isRefetch(NSString *path) {
         || has(path, @"pushka-tokens") || has(path, @"apresolve") || has(path, @"pses/screenconfig") || isCustomize(path);
 }
 
-// EeveeSpotify 7.5.x installs its own hooks on the same delegates and owns the same bootstrap,
-// customize, feed, ad and logout responses. When both mods buffer one task, Eevee's hook consumes the
-// body PwEevee replays; Spotify is then told the task completed without receiving it. One mod has to
-// own the whole response path. Eevee does while its request patching is on; PwEevee's in-process ad
-// work stays. The answer is remembered once Eevee is visibly present: its own settings want a restart.
+// The old name is kept as the single decision point: ownership now lives in Premium.m, where the
+// fallback and its session guard are also implemented.
 static BOOL eeveeOwnsResponses(void) {
-    // Never cache the answer before EeveeSpotify's code is visibly in the app. The build can load its
-    // dylib after the first request, and a dispatch_once that saw NO used to freeze PwEevee onto the
-    // same bootstrap Eevee later buffers: the first launch then completed without a body and was killed.
-    // Presence from stale defaults is not ownership: only loaded or bundled code is.
-    if (SGEeveeEnvFlag(@"EEVEE_DISABLE_ALL") || !SGEeveeSpotifyInBuild()) return NO;
-    static BOOL owns;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        // EeveePatchType: 0 notSet, 1 disabled, 2 requests. A missing key means requests.
-        NSNumber *type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
-        owns = type == nil || type.integerValue == 2;
-        if (owns) SGLog(@"premium: EeveeSpotify owns the shared response path");
-    });
-    return owns;
+    return SGPremiumEeveeOwns();
 }
 
+// One owner for premium response patching, decided in Premium.m. EeveeSpotify is primary whenever
+// its code is in the build and patchType is unset/2; PwEevee's spoof is only the fallback when Eevee
+// is missing or explicitly disabled. While it owns premium, ads stay on its path too; PwEevee's ad
+// blocking runs when the fallback owns the response path.
 static SGNet classify(NSURL *url) {
-    if (eeveeOwnsResponses()) return SGNetPass;
     NSString *path = url.path.lowercaseString ?: @"";
-    if (premium && isLogout(path)) return SGNetBlock;
+    // While EeveeSpotify owns premium, observe the account/logout responses and the bootstrap and
+    // customize bodies so the fallback knows whether a real account signed in or out before
+    // ownership changes. They are delivered untouched; if Eevee never injects, even its launch
+    // bootstrap cannot leave the fallback without a session. Everything else, including ads, stays
+    // EeveeSpotify's to handle, as before.
+    if (eeveeOwnsResponses()) {
+        if (isLogout(path) || isAccountProbe(path) || isBootstrap(path) || isCustomize(path)) return SGNetObserve;
+        return SGNetPass;
+    }
     if (ads && isAd(url, path)) return SGNetBlock;
-    if (premium && elapsed() > 30 && isRefetch(path)) return SGNetBlock;
-    if (premium && (isBootstrap(path) || isCustomize(path))) return SGNetPatch;
+    BOOL fallback = SGPremiumFallbackActive();
+    BOOL signedIn = fallback && SGPremiumSessionAuthenticated();
+    // Before a confirmed account, premium-only logout blocking, re-fetch cancellation and config
+    // rewriting are all off. Content ad blocking can still run safely.
+    if (signedIn && isLogout(path) && !isExplicitLogout(path)) return SGNetBlock;
+    if (signedIn && elapsed() > 30 && isRefetch(path)) return SGNetBlock;
+    if (fallback && (isBootstrap(path) || isCustomize(path))) {
+        if (signedIn) return SGNetPatch;
+        static NSMutableSet<NSString *> *waiting;
+        if (!waiting) waiting = [NSMutableSet set];
+        if (![waiting containsObject:path]) {
+            [waiting addObject:path];
+            SGLog(@"premium: passing %@ through untouched until a confirmed account", path);
+        }
+        return SGNetObserve;
+    }
     if (ads && isFeed(path)) return SGNetPatch;
     return SGNetPass;
 }
@@ -171,7 +195,8 @@ static void deliver(id<NSURLSessionDataDelegate> delegate, NSURLSession *session
 
 // A customize the server says has not changed, answered with the rewritten one from last time.
 static NSHTTPURLResponse *replayFor(NSURLSessionTask *task, NSURLResponse *response) {
-    if (eeveeOwnsResponses() || !premium || ![response isKindOfClass:NSHTTPURLResponse.class]
+    if (SGPremiumEeveeOwns() || !SGPremiumFallbackActive() || !SGPremiumSessionAuthenticated()
+        || ![response isKindOfClass:NSHTTPURLResponse.class]
         || ((NSHTTPURLResponse *)response).statusCode != 304) return nil;
     NSURL *url = SGURLSessionTaskURL(task);
     if (!isCustomize(url.path.lowercaseString ?: @"") || !cached()) return nil;
@@ -183,12 +208,19 @@ static NSHTTPURLResponse *replayFor(NSURLSessionTask *task, NSURLResponse *respo
 // one whose reply is rewritten when it finishes.
 static BOOL holds(NSURLSessionTask *task, NSData *data) {
     if (objc_getAssociatedObject(task, &kPassKey)) return NO;
-    switch (classify(SGURLSessionTaskURL(task))) {
+    SGNet decision = classify(SGURLSessionTaskURL(task));
+    switch (decision) {
         case SGNetBlock:
+            objc_setAssociatedObject(task, &kDecisionKey, @(decision), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             return YES;
+        case SGNetObserve:
         case SGNetPatch: {
             NSMutableData *buffer = objc_getAssociatedObject(task, &kBufferKey);
             if (!buffer) objc_setAssociatedObject(task, &kBufferKey, (buffer = [NSMutableData data]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (decision == SGNetObserve)
+                objc_setAssociatedObject(task, &kObserveKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (!objc_getAssociatedObject(task, &kDecisionKey))
+                objc_setAssociatedObject(task, &kDecisionKey, @(decision), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             [buffer appendData:data];
             return YES;
         }
@@ -201,17 +233,41 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
     NSURL *url = SGURLSessionTaskURL(task);
     NSString *path = url.path.lowercaseString ?: @"";
     NSMutableData *buffer = objc_getAssociatedObject(task, &kBufferKey);
+    NSNumber *decided = objc_getAssociatedObject(task, &kDecisionKey);
+    BOOL observedOnly = objc_getAssociatedObject(task, &kObserveKey) != nil;
     objc_setAssociatedObject(task, &kBufferKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(task, &kObserveKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(task, &kDecisionKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // A bootstrap or customize held before the session was known is delivered untouched after this
+    // look, so the first authenticated response can arm the fallback without ever being rewritten.
+    SGPremiumObserveResponse(url, buffer, error);
+    if (isExplicitLogout(path)) {
+        // The next account must not receive the previous account's cached premium customize.
+        @synchronized (cacheLock) { cachedCustomize = nil; }
+        SGLog(@"premium: cleared the cached customize after an explicit logout");
+    }
     if (objc_getAssociatedObject(task, &kServedKey)) {
         finish(nil);
         return;
     }
+    if (observedOnly) {
+        deliver(delegate, session, task, buffer ?: [NSData data]);
+        finish(nil);
+        return;
+    }
     SGAdBlockSawOne(@"Requests");
-    switch (classify(url)) {
+    // Use the decision made when the first bytes were held. Observing an authenticated bootstrap can
+    // flip the live session flag; that must not turn the same still-untouched body into a rewrite.
+    SGNet decision = decided ? (SGNet)decided.integerValue : classify(url);
+    switch (decision) {
         case SGNetBlock:
             SGAdBlockCountOne(@"Requests");
             SGLog(@"answered %@ empty", path);
             deliver(delegate, session, task, blockedReply(path));
+            finish(nil);
+            return;
+        case SGNetObserve:
+            deliver(delegate, session, task, buffer ?: [NSData data]);
             finish(nil);
             return;
         case SGNetPatch:
@@ -268,7 +324,7 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
 %hook SPTCoreURLSessionDataDelegate
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))handler {
     NSURL *url = SGURLSessionTaskURL(task);
-    if (!eeveeOwnsResponses() && ads && isAd(url, url.path.lowercaseString ?: @"")) {
+    if (!SGPremiumEeveeOwns() && ads && isAd(url, url.path.lowercaseString ?: @"")) {
         objc_setAssociatedObject(task, &kCoreAdKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         response = [[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/2.0" headerFields:@{}];
     }
@@ -299,7 +355,8 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
     NSURL *url = SGURLSessionTaskURL(self);
     NSString *host = url.host.lowercaseString ?: @"", *path = url.path.lowercaseString ?: @"";
     BOOL spotify = has(host, @"spotify") || has(host, @"spclient");
-    if (!eeveeOwnsResponses() && spotify && elapsed() > 30
+    if (!SGPremiumEeveeOwns() && SGPremiumFallbackActive() && SGPremiumSessionAuthenticated()
+        && spotify && elapsed() > 30
         && (has(path, @"deletetoken") || has(path, @"signup/public") || has(path, @"pses/screenconfig")
             || isCustomize(path) || has(host, @"apresolve"))) {
         SGAdBlockSawOne(@"Requests");
@@ -318,7 +375,7 @@ static void complete(id<NSURLSessionDataDelegate> delegate, NSURLSession *sessio
 // rewrite, and the account stays free until the server changes the config (device 2026-09-21). So the two
 // go out without the question, and the server always answers in full.
 static NSURLRequest *unconditional(NSURLRequest *request) {
-    if (eeveeOwnsResponses()) return nil;
+    if (SGPremiumEeveeOwns() || !SGPremiumFallbackActive() || !SGPremiumSessionAuthenticated()) return nil;
     NSString *host = request.URL.host.lowercaseString ?: @"", *path = request.URL.path.lowercaseString ?: @"";
     if (!(has(host, @"spotify") || has(host, @"spclient")) || !(isBootstrap(path) || isCustomize(path))) return nil;
     if (![request valueForHTTPHeaderField:@"If-None-Match"] && ![request valueForHTTPHeaderField:@"If-Modified-Since"]) return nil;
@@ -352,6 +409,11 @@ static NSURLRequest *unconditional(NSURLRequest *request) {
     ads = SGFlag(SGKeyHideAds, YES);
     premium = SGFlag(SGKeyFakePremium, YES);
     if (!ads && !premium) return;
+    BOOL eeveeOwns = SGPremiumEeveeOwns();
+    SGLog(@"premium: routing %@ (Eevee owns %@, PwEevee fallback %@, signed in %@)",
+          SGPremiumRoutingStatus(), eeveeOwns ? @"yes" : @"no",
+          SGPremiumFallbackActive() ? @"yes" : @"no",
+          eeveeOwns ? @"n/a" : SGPremiumSessionAuthenticated() ? @"yes" : @"no");
     started = NSDate.date;
     cacheLock = [NSObject new];
     %init;

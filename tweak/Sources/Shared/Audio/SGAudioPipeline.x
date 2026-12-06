@@ -15,6 +15,7 @@ static _Atomic(AudioUnit) sourceUnit, outputUnit;
 static atomic_uint sourceBus, maximumFrames = 1024;
 static Float64 sourceTime; // sole render consumer
 static UInt32 sourceChannels;
+static bool sourceInterleaved;
 static struct { AudioUnit unit; AURenderCallbackStruct callback; } sourceCallbacks[8]; // protected by gate
 static OSStatus (*originalSet)(AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement, const void *, UInt32);
 static OSStatus (*originalStart)(AudioUnit);
@@ -57,6 +58,11 @@ bool SGAudioPipelineAvailable(void) { return atomic_load(&available); }
 bool SGAudioPipelineTapped(void) { return atomic_load(&sourceUnit) != NULL; }
 UInt32 SGAudioPipelineMaximumFrames(void) { return atomic_load(&maximumFrames); }
 void SGAudioPipelineSetPullProcessor(SGAudioPullProcessor processor) { atomic_store(&pullProcessor, processor); }
+// Sing's engine is 44.1 kHz, but the graph can run at 48 kHz (many iPhones and most Bluetooth/AirPlay
+// routes). Let the source processor attach at either rate; the Sing processor resamples around its
+// fixed-rate model instead of making the player unusable.
+static bool sourceRateSupported(Float64 rate) { return rate == 44100 || rate == 48000; }
+
 bool SGAudioPipelineSetSourceProcessor(SGAudioSourceProcessor processor, void *context) {
     if (inRender) return false;
     beginChange();
@@ -65,7 +71,9 @@ bool SGAudioPipelineSetSourceProcessor(SGAudioSourceProcessor processor, void *c
         AudioStreamBasicDescription format = {0};
         UInt32 size = sizeof format;
         bool supported = source && AudioUnitGetProperty(source, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output,
-            atomic_load(&sourceBus), &format, &size) == noErr && format.mSampleRate == 44100 && format.mChannelsPerFrame == 2;
+            atomic_load(&sourceBus), &format, &size) == noErr && sourceRateSupported(format.mSampleRate) && format.mChannelsPerFrame == 2
+            && format.mBitsPerChannel == 32 && (format.mFormatFlags & kAudioFormatFlagIsFloat)
+            && format.mBytesPerFrame == sizeof(float) * ((format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) ? 1 : 2);
         if (!supported) { endChange(); return false; }
     }
     replaceSourceProcessor(processor, context);
@@ -136,19 +144,48 @@ OSStatus SGAudioPipelinePullOriginalAvailable(UInt32 frames, AudioBufferList *da
     if (!pulling || !source || !data) return kAudioUnitErr_NoConnection;
     if (!frames) return noErr;
     if (sounding) *sounding = 0;
-    if (data->mNumberBuffers != sourceChannels || frames > UINT32_MAX / sizeof(float)) return kAudio_ParamError;
-    UInt32 chunk = atomic_load_explicit(&maximumFrames, memory_order_relaxed);
-    for (UInt32 b = 0; b < data->mNumberBuffers; b++) {
+    UInt32 channels = sourceChannels;
+    if (!channels || frames > UINT32_MAX / (channels * sizeof(float))) return kAudio_ParamError;
+    BOOL callerInterleaved;
+    UInt32 callerChannels;
+    if (data->mNumberBuffers == 1) {
+        callerChannels = data->mBuffers[0].mNumberChannels;
+        // A mono source is ambiguous in a one-buffer list; keep its layout rather than rejecting it.
+        callerInterleaved = callerChannels > 1 || sourceInterleaved;
+    } else {
+        callerChannels = data->mNumberBuffers;
+        callerInterleaved = NO;
+    }
+    if (callerChannels != channels) return kAudio_ParamError;
+    if (callerInterleaved) {
+        if (data->mNumberBuffers != 1 || data->mBuffers[0].mNumberChannels != channels || !data->mBuffers[0].mData ||
+            data->mBuffers[0].mDataByteSize < frames * channels * sizeof(float)) return kAudio_ParamError;
+    } else for (UInt32 b = 0; b < data->mNumberBuffers; b++)
         if (!data->mBuffers[b].mData || data->mBuffers[b].mNumberChannels != 1 ||
             data->mBuffers[b].mDataByteSize < frames * sizeof(float)) return kAudio_ParamError;
-        if (sounding) memset(data->mBuffers[b].mData, 0, frames * sizeof(float));
-    }
+    if (sounding) for (UInt32 b = 0; b < data->mNumberBuffers; b++)
+        memset(data->mBuffers[b].mData, 0, frames * (callerInterleaved ? channels : 1) * sizeof(float));
+    UInt32 chunk = atomic_load_explicit(&maximumFrames, memory_order_relaxed);
+    BOOL direct = sourceInterleaved == callerInterleaved;
+    float scratch[2 * 1024];
     for (UInt32 done = 0; done < frames;) {
-        UInt32 count = MIN(chunk, frames - done);
+        // A layout change is converted through a small render-thread scratch buffer.
+        UInt32 count = direct ? MIN(chunk, frames - done) : MIN(MIN(chunk, 1024), frames - done);
         struct { AudioBufferList list; AudioBuffer more; } part;
-        part.list.mNumberBuffers = data->mNumberBuffers;
-        for (UInt32 b = 0; b < data->mNumberBuffers; b++)
-            part.list.mBuffers[b] = (AudioBuffer){1, count * sizeof(float), (float *)data->mBuffers[b].mData + done};
+        if (direct) {
+            part.list.mNumberBuffers = data->mNumberBuffers;
+            for (UInt32 b = 0; b < data->mNumberBuffers; b++)
+                part.list.mBuffers[b] = (AudioBuffer){callerInterleaved ? channels : 1,
+                    count * (callerInterleaved ? channels : 1) * sizeof(float),
+                    (float *)data->mBuffers[b].mData + done * (callerInterleaved ? channels : 1)};
+        } else if (sourceInterleaved) {
+            part.list.mNumberBuffers = 1;
+            part.list.mBuffers[0] = (AudioBuffer){channels, count * channels * sizeof(float), scratch};
+        } else {
+            part.list.mNumberBuffers = channels;
+            for (UInt32 c = 0; c < channels; c++)
+                part.list.mBuffers[c] = (AudioBuffer){1, count * sizeof(float), scratch + c * 1024};
+        }
         AudioTimeStamp time = outputTime ? *outputTime : (AudioTimeStamp){0};
         time.mSampleTime = sourceTime;
         time.mFlags |= kAudioTimeStampSampleTimeValid;
@@ -157,8 +194,15 @@ OSStatus SGAudioPipelinePullOriginalAvailable(UInt32 frames, AudioBufferList *da
         sourceTime += count;
         if (status != noErr) return status;
         if (flags & kAudioUnitRenderAction_OutputIsSilence) {
-            for (UInt32 b = 0; b < data->mNumberBuffers; b++) memset(part.list.mBuffers[b].mData, 0, count * sizeof(float));
+            for (UInt32 b = 0; b < data->mNumberBuffers; b++)
+                memset((float *)data->mBuffers[b].mData + done * (callerInterleaved ? channels : 1),
+                       0, count * (callerInterleaved ? channels : 1) * sizeof(float));
             if (sounding) { *sounding = done; return noErr; }
+        } else if (!direct) {
+            for (UInt32 n = 0; n < count; n++) for (UInt32 c = 0; c < channels; c++) {
+                if (callerInterleaved) ((float *)data->mBuffers[0].mData)[(done + n) * channels + c] = scratch[c * 1024 + n];
+                else ((float *)data->mBuffers[c].mData)[done + n] = scratch[n * channels + c];
+            }
         }
         done += count;
     }
@@ -211,12 +255,14 @@ static void refreshSource(AudioUnit unit) {
     OSStatus a = AudioUnitGetProperty(source, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, bus, &input, &size);
     size = sizeof output;
     OSStatus b = AudioUnitGetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &output, &size);
+    BOOL interleaved = input.mFormatID == kAudioFormatLinearPCM && !(input.mFormatFlags & kAudioFormatFlagIsNonInterleaved);
+    UInt32 lanes = interleaved ? input.mChannelsPerFrame : 1;
     BOOL supported = a == noErr && b == noErr && input.mFormatID == kAudioFormatLinearPCM &&
         input.mFormatID == output.mFormatID && input.mSampleRate > 0 && input.mSampleRate == output.mSampleRate &&
         input.mFormatFlags == output.mFormatFlags && input.mBitsPerChannel == 32 && output.mBitsPerChannel == 32 &&
-        (input.mFormatFlags & kAudioFormatFlagIsFloat) && (input.mFormatFlags & kAudioFormatFlagIsNonInterleaved) &&
+        (input.mFormatFlags & kAudioFormatFlagIsFloat) &&
         input.mChannelsPerFrame >= 1 && input.mChannelsPerFrame <= 2 && input.mChannelsPerFrame == output.mChannelsPerFrame &&
-        input.mBytesPerFrame == sizeof(float) && output.mBytesPerFrame == sizeof(float);
+        input.mBytesPerFrame == sizeof(float) * lanes && output.mBytesPerFrame == sizeof(float) * lanes;
     if (!supported) {
         replaceSourceProcessor(NULL, NULL);
         atomic_store(&sourceUnit, NULL);
@@ -227,7 +273,8 @@ static void refreshSource(AudioUnit unit) {
         return;
     }
     sourceChannels = input.mChannelsPerFrame;
-    if (input.mSampleRate != 44100 || input.mChannelsPerFrame != 2) replaceSourceProcessor(NULL, NULL);
+    sourceInterleaved = interleaved;
+    if (!sourceRateSupported(input.mSampleRate) || input.mChannelsPerFrame != 2) replaceSourceProcessor(NULL, NULL);
     UInt32 limit = 1024;
     size = sizeof limit;
     if (AudioUnitGetProperty(source, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &limit, &size) != noErr || !limit)
@@ -295,9 +342,10 @@ static OSStatus setPropertyWhileStopped(AudioUnit unit, AudioUnitPropertyID prop
     UInt32 formatSize = sizeof format;
     OSStatus read = AudioUnitGetProperty(connection->sourceAudioUnit, kAudioUnitProperty_StreamFormat,
         kAudioUnitScope_Output, connection->sourceOutputNumber, &format, &formatSize);
+    UInt32 lanes = (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) ? 1 : format.mChannelsPerFrame;
     if (!originalDispose || read != noErr || format.mFormatID != kAudioFormatLinearPCM || format.mSampleRate <= 0 ||
-        !(format.mFormatFlags & kAudioFormatFlagIsFloat) || !(format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) ||
-        format.mBitsPerChannel != 32 || format.mBytesPerFrame != sizeof(float) || format.mChannelsPerFrame < 1 || format.mChannelsPerFrame > 2) {
+        !(format.mFormatFlags & kAudioFormatFlagIsFloat) ||
+        format.mBitsPerChannel != 32 || format.mBytesPerFrame != sizeof(float) * lanes || format.mChannelsPerFrame < 1 || format.mChannelsPerFrame > 2) {
         atomic_store(&sourceUnit, NULL);
         AURenderCallbackStruct none = {0};
         originalSet(unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &none, sizeof none);
@@ -305,6 +353,7 @@ static OSStatus setPropertyWhileStopped(AudioUnit unit, AudioUnitPropertyID prop
     }
     sourceTime = 0;
     sourceChannels = format.mChannelsPerFrame;
+    sourceInterleaved = !(format.mFormatFlags & kAudioFormatFlagIsNonInterleaved);
     UInt32 limit = 1024, limitSize = sizeof limit;
     if (AudioUnitGetProperty(connection->sourceAudioUnit, kAudioUnitProperty_MaximumFramesPerSlice,
             kAudioUnitScope_Global, 0, &limit, &limitSize) != noErr || !limit) limit = 1024;

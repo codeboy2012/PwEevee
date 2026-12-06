@@ -11,6 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
+| 3.6.0 | `v3.6.0` | 6 December 2026 | EeveeSpotify settings inside PwEevee, Downloads repair, the 3.6 redesign and the #14–#16 fixes |
 | 3.5.9 | `v3.5.9` | planned | The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones reliability work |
 | 3.5.8.7-alpha | `v3.5.8.7-alpha` | 30 November 2026 | The in-app update feed: channels, release notes with install buttons, and team alerts |
 | 3.5.8-alpha | `v3.5.8-alpha` | 29 November 2026 | Japanese and Turkish for the mod's own screens, a package with none of another build's pieces |
@@ -31,6 +32,51 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
+## 3.6.0 — 6 December 2026
+
+A stable release on Spotify 9.2.4, made from the verified 3.5.9-rc.4 payload. Device testing remains as recorded below.
+
+### Issue fixes
+
+* **#14 — Spotify DJ.** DJ mode now gets the redesigned header, play/skip controls, duration, lyrics, footer
+  and cover handling, with the DJ button kept and Share and the shared-by chip hidden. The `dj` and
+  `djduplicate` player-harness scenarios pass, including the stock duplicate-art shapes.
+* **#15 — Connect in the footer.** Connect's device name is hidden and its control is clipped to the same
+  slot as the other footer glyphs, while a real sibling tap target stays usable. The `look` harness scenario
+  passes the separate-slot, hit-test and re-created-label checks.
+* **#16 — Sing on a 48 kHz route.** Sing now accepts Spotify's local 44.1 or 48 kHz stereo float output and
+  resamples a 48 kHz route around its 44.1 kHz model instead of reporting a 44.1 kHz requirement. The audio
+  code builds, but the real Sing flow still needs a device check on a 48 kHz route.
+
+### What changed
+
+* **EeveeSpotify settings, owned by PwEevee.** The Other mods and Experimental surfaces are gone. One
+  EeveeSpotify page reads and writes its switches where it keeps them: look, true shuffle, clean links,
+  local playlist downloads, offline lyrics, lyrics provider, debug logging, telemetry, rating prompts,
+  remote configuration, and a door to its encoded groups. AMOLED stays with PwEevee's Appearance page.
+* **Local playlist downloads are no longer forced off.** PwEevee had been resetting
+  `localPlaylistDownloadEnabled` at launch. The switch now stays where the person puts it.
+* **Downloads can repair itself.** The page reports the companion's version and can load
+  `Frameworks/SpotifyAudioProbe.dylib` explicitly when a signer kept the file but dropped its load command.
+  The repair row is on the unavailable page too, which is where it is actually needed, and a successful
+  reload replaces that page with the live track actions instead of leaving the person on a dead end.
+* **One design system, drawn into the screens.** The settings pages and the redesigned Spotify screens share
+  the warm ink, amber and lavender palette, rounded type and the new PwEevee hero. Home's cards carry a warm
+  gradient backing and amber hairline, Library rows are soft cards, the docked player and the minimized tab
+  bar's round buttons are warm glass, and the Home header scrim carries the same tint. The player and top-bar
+  controls share the lavender-amber wash and a stroked rounded border that follows the capsule on iOS 26 as
+  well as earlier versions. This is a structural pass, not a colour swap: the card and row backings, gradient
+  films and border paths are new views and layers.
+* **The EeveeSpotify row tells the truth.** Its version reads the bundle's Info.plist when present and falls
+  back to the `PwEeveeComponents` manifest in the app's Info.plist, which is the version this package injected.
+  The hero and about footer read the host Spotify version and the injected EeveeSpotify version from the
+  build rather than repeating either in copy.
+* **Every PwEevee component reports 3.6.0.** `spotifyglass`, the Downloads engine, the App Group shim, the
+  Turkish translation, the Live Activity and the Safari opener all carry the 3.6.0 stamp in
+  `PwEeveeVersion`; EeveeSpotify keeps its upstream 7.5.1 version.
+* **Chroma removed from the package.** Its icon group and artwork are gone, leaving 47 alternate icons in
+  Official, PwEevee, Eevee and Seasonal, plus the open Community group.
+
 ## 3.5.9 (in progress)
 
 The 3.5 line's first stable release, on Spotify 9.2.4. It carries everything from 3.5.8.7-alpha, the
@@ -38,6 +84,9 @@ Downloads port and the launch, Wrapped and Headphones work below, with the mod u
 channel instead of an alpha one. The final candidate IPA is attached to the
 [v3.5.9-rc.4 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.4); the stable release
 is gated on a clean launch on a device.
+
+3.6.0 is built from this payload and supersedes this section as the next release; the RC4 notes below remain
+the detailed record of the 3.5.9 candidate.
 
 ### Player footer and DJ fixes (RC4)
 

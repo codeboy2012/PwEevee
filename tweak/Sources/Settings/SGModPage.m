@@ -6,7 +6,7 @@
 
 NSString *const SGRestartNote = @"Changes apply after you restart Spotify.";
 
-// A row whose value an alert decides is drawn before the answer is in (Other mods › Allow duplicate mods),
+// A row whose value an alert decides is drawn before the answer is in (EeveeSpotify › Allow duplicate mods),
 // so the page is asked to draw its rows again once it is: the switch on screen must not disagree with
 // what is stored.
 NSNotificationName const SGModPageRedrawNotification = @"SGModPageRedrawNotification";
@@ -443,6 +443,20 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     [bar setProgress:(float)MIN(1, progress) animated:animated];
 }
 
+// A request in flight is a spinner, not a frozen label. The row rebuilds its normal accessory through
+// reloadData when the request ends, so a reused cell never keeps the spinner for another row.
+static void showBusy(UITableViewCell *cell, SGModRow *row) {
+    if (!row.busy || !row.busy()) return;
+    UIActivityIndicatorView *spinner = (UIActivityIndicatorView *)cell.accessoryView;
+    if (![spinner isKindOfClass:UIActivityIndicatorView.class]) {
+        spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+        spinner.color = SGGrey();
+        spinner.hidesWhenStopped = YES;
+    }
+    cell.accessoryView = spinner;
+    [spinner startAnimating];
+}
+
 #pragma mark - the page
 
 @implementation SGModPage {
@@ -450,7 +464,7 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     NSArray<NSArray<SGModRow *> *> *_shown;   // each section's rows that show now (SGModRow.visible)
     UIView *_intro;
     UIView *_footer;
-    UIView *_header;     // the mode notice over the intro, sized by hand
+    UIView *_header;     // the mode notice, hero and intro, sized by hand
     UIView *_modeCard;
     NSTimer *_ticker;
     BOOL _live;
@@ -551,17 +565,31 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     return _modeCard = card;
 }
 
+- (void)setHeroView:(UIView *)hero {
+    if (_heroView == hero) return;
+    _heroView = hero;
+    _header = nil;
+    [self.tableView reloadData];
+    [self setNeedsStatusBarAppearanceUpdate];
+}
+
 - (void)layoutHeader {
     UITableView *table = self.tableView;
     UIView *card = [self modeCard];
     NSMutableArray<UIView *> *parts = [NSMutableArray array];
     if (card) [parts addObject:card];
     if (_intro) [parts addObject:_intro];
-    if (!parts.count) return;
+    if (!parts.count && !_heroView) return;
     CGFloat width = table.bounds.size.width;
     CGFloat inset = table.layoutMargins.left;
     if (!_header) _header = [UIView new];
-    CGFloat y = 24;
+    CGFloat y = 16;
+    if (_heroView) {
+        CGSize heroSize = [_heroView sizeThatFits:CGSizeMake(width - 2 * inset, CGFLOAT_MAX)];
+        _heroView.frame = CGRectMake(inset, y, width - 2 * inset, MAX(88, heroSize.height));
+        if (_heroView.superview != _header) [_header addSubview:_heroView];
+        y += _heroView.frame.size.height + 14;
+    }
     for (UIView *part in parts) {
         BOOL isCard = part == card;
         UILabel *label = part.subviews.firstObject;
@@ -614,10 +642,15 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
 // Rows that come and go on their own (a download finishing brings its Remove row) follow here too.
 - (void)readValues {
     [self showRowsThen:nil];
+    BOOL busyChanged = NO;
     for (UITableViewCell *cell in self.tableView.visibleCells) {
         NSIndexPath *path = [self.tableView indexPathForCell:cell];
         if (!path) continue;   // on its way out
         SGModRow *row = [self rowAt:path];
+        if (row.busy) {
+            BOOL shown = [cell.accessoryView isKindOfClass:UIActivityIndicatorView.class];
+            if (shown != row.busy()) busyChanged = YES;
+        }
         if (row.progress) showProgress(cell, row, YES);
         UILabel *label = (UILabel *)cell.accessoryView;
         if (!row.value || row.page || ![label isKindOfClass:UILabel.class]) continue;
@@ -625,11 +658,42 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
         [label sizeToFit];
         [cell setNeedsLayout];
     }
+    // Rebuilding is what swaps the spinner for the ordinary value/chevron once a request ends.
+    if (busyChanged) [self.tableView reloadData];
 }
 
 - (void)refreshVisibility {
     _shown = [self rowsToShow];
     [self.tableView reloadData];
+}
+
+- (void)replaceSections:(NSArray<SGModSection *> *)sections {
+    _sections = [sections copy];
+    _shown = [self rowsToShow];
+    _live = NO;
+    NSMutableSet<NSNotificationName> *refreshOn = [NSMutableSet set];
+    for (SGModSection *section in sections) for (SGModRow *row in section.rows) {
+        _live |= row.value && !row.page;
+        if (row.refreshOn) [refreshOn addObject:row.refreshOn];
+    }
+    _refreshOn = refreshOn;
+    if (!_live) {
+        [_ticker invalidate];
+        _ticker = nil;
+    }
+    [self.tableView reloadData];
+}
+
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)table trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)path {
+    SGModRow *row = [self rowAt:path];
+    if (!row.destructiveAction) return nil;
+    UIContextualAction *action = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:@"Discard"
+        handler:^(UIContextualAction *contextualAction, UIView *sourceView, void (^completion)(BOOL)) {
+            row.destructiveAction();
+            completion(YES);
+        }];
+    action.image = [UIImage systemImageNamed:@"trash"];
+    return [UISwipeActionsConfiguration configurationWithActions:@[action]];
 }
 
 - (SGModRow *)rowAt:(NSIndexPath *)path {
@@ -674,12 +738,13 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     // A row waiting on a switch that is off is dimmed and cannot be used until it is on; a locked one is
     // PwEevee's to set, whoever else has a switch for it.
     BOOL waiting = row.locked || (row.waitsOn && !SGFlag(row.waitsOn, NO));
+    BOOL blocked = waiting || (row.enabled && !row.enabled());
     if (row.number) {
         SGModSliderCell *cell = [table dequeueReusableCellWithIdentifier:@"slider"] ?: [[SGModSliderCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"slider"];
         cell.backgroundColor = SGCardBackground();
         [cell showRow:row];
-        cell.userInteractionEnabled = !waiting;
-        cell.alpha = waiting ? 0.4 : 1.0;
+        cell.userInteractionEnabled = !blocked;
+        cell.alpha = blocked ? 0.4 : 1.0;
         return cell;
     }
     UITableViewCell *cell = SGDequeueCell(table, @"row");
@@ -731,7 +796,8 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
     } else if (row.action) {
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     }
-    if (waiting) {
+    showBusy(cell, row);
+    if (blocked) {
         cell.userInteractionEnabled = NO;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         cell.alpha = 0.4;
@@ -741,6 +807,10 @@ static void showProgress(UITableViewCell *cell, SGModRow *row, BOOL animated) {
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     SGModRow *row = [self rowAt:path];
+    if (row.enabled && !row.enabled()) {
+        [table deselectRowAtIndexPath:path animated:YES];
+        return;
+    }
     if (flagRowLocked(row)) {
         [table deselectRowAtIndexPath:path animated:YES];
         [self explainLock];

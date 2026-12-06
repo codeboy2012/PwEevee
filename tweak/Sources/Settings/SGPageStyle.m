@@ -1,12 +1,21 @@
 #import "SGPageStyle.h"
+#import "Core/SGPalette.h"
+#import <QuartzCore/QuartzCore.h>
 #import "Core/SGCore.h"
 #import "Core/SGLanguage.h"
 
 static UIFont *sg_titleFont, *sg_subtitleFont;
 
-UIColor *SGGrey(void) { return [UIColor colorWithWhite:0xB3 / 255.0 alpha:1]; }
-UIFont *SGTitleFont(void) { return sg_titleFont ?: [UIFont systemFontOfSize:13 weight:UIFontWeightBold]; }
-UIFont *SGSubtitleFont(void) { return sg_subtitleFont ?: [UIFont systemFontOfSize:11]; }
+static UIFont *roundedFont(CGFloat size, UIFontWeight weight) {
+    UIFont *base = [UIFont systemFontOfSize:size weight:weight];
+    UIFontDescriptor *descriptor = base.fontDescriptor;
+    UIFontDescriptor *rounded = [descriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
+    return rounded ? [UIFont fontWithDescriptor:rounded size:size] : base;
+}
+
+UIColor *SGGrey(void) { return [UIColor colorWithRed:0xB8/255.0 green:0xB2/255.0 blue:0xC8/255.0 alpha:1]; }
+UIFont *SGTitleFont(void) { return sg_titleFont ?: (SGRedesignedUI() ? roundedFont(15, UIFontWeightSemibold) : [UIFont systemFontOfSize:13 weight:UIFontWeightBold]); }
+UIFont *SGSubtitleFont(void) { return sg_subtitleFont ?: (SGRedesignedUI() ? roundedFont(12, UIFontWeightRegular) : [UIFont systemFontOfSize:11]); }
 
 UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weight, CGFloat box) {
     UIImage *image = [UIImage systemImageNamed:name withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:size weight:weight]];
@@ -77,7 +86,12 @@ static BOOL lookBlack(void) {
     return SGRedesignedUI() || SGFlag(kAmoledKey, NO);
 }
 
-UIColor *SGGreen(void) { return lookAccent() ?: [UIColor colorWithRed:0x1E / 255.0 green:0xD7 / 255.0 blue:0x60 / 255.0 alpha:1]; }
+UIColor *SGGreen(void) {
+    if (lookAccent()) return lookAccent();
+    return SGRedesignedUI()
+        ? SGPaletteWarmAmber()
+        : [UIColor colorWithRed:0x1E/255.0 green:0xD7/255.0 blue:0x60/255.0 alpha:1];
+}
 UIColor *SGAccentMark(void) { return SGGreen(); }
 UIColor *SGOnAccent(void) {
     CGFloat r, g, b, a;
@@ -85,26 +99,34 @@ UIColor *SGOnAccent(void) {
     CGFloat luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     return luma > 0.6 ? UIColor.blackColor : UIColor.whiteColor;
 }
-UIColor *SGRed(void) { return [UIColor colorWithRed:0xF1 / 255.0 green:0x5E / 255.0 blue:0x6B / 255.0 alpha:1]; }
-UIColor *SGPageBackground(void) { return lookBlack() ? UIColor.blackColor : [UIColor colorWithWhite:0x12 / 255.0 alpha:1]; }
-// Spotify's own elevated grey on its dark grey; iOS's own card grey on the AMOLED black.
-UIColor *SGCardBackground(void) { return [UIColor colorWithWhite:(lookBlack() ? 0x1C : 0x2A) / 255.0 alpha:1]; }
+UIColor *SGRed(void) { return [UIColor colorWithRed:0xFF / 255.0 green:0x6B / 255.0 blue:0x7A / 255.0 alpha:1]; }
+UIColor *SGPageBackground(void) {
+    if (SGRedesignedUI()) return SGPaletteInk();
+    return lookBlack() ? UIColor.blackColor : [UIColor colorWithWhite:0x12 / 255.0 alpha:1];
+}
+UIColor *SGCardBackground(void) {
+    if (SGRedesignedUI()) return [UIColor colorWithRed:0x15/255.0 green:0x18/255.0 blue:0x22/255.0 alpha:1];
+    return [UIColor colorWithWhite:(lookBlack() ? 0x1C : 0x2A) / 255.0 alpha:1];
+}
 
 UIImage *SGTileImage(NSString *symbol) {
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightMedium];
     UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
     CGRect box = CGRectMake(0, 0, 28, 28);
     UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:box.size] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [[UIColor colorWithWhite:1 alpha:0.12] setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:7] fill];
+        // Only the accent circle: the retired plate behind it was a dark lavender rounded square that
+        // read as another surface on the settings background. The circle and the light glyph are the
+        // whole tile now; the back chevron is drawn separately and keeps its orange.
+        [SGGreen() setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:box] fill];
         CGSize size = glyph.size;
         [glyph drawInRect:CGRectMake((box.size.width - size.width) / 2, (box.size.height - size.height) / 2, size.width, size.height)];
     }];
     return [tile imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
-const CGFloat SGSectionHeaderHeight = 38;
-const CGFloat SGSectionGap = 20;
+const CGFloat SGSectionHeaderHeight = 42;
+const CGFloat SGSectionGap = 24;
 
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName) {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
@@ -123,6 +145,7 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
     }
     cell.contentConfiguration = content;
     cell.backgroundColor = SGCardBackground();
+    cell.tintColor = SGGreen();
     cell.accessoryView = nil;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
 }
@@ -130,9 +153,11 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
 UIView *SGSectionHeader(UITableView *table, NSString *title) {
     UILabel *label = [UILabel new];
     label.text = title.uppercaseString;
-    label.font = SGSubtitleFont();
-    label.textColor = SGGrey();
-    label.frame = CGRectMake(16, 20, table.bounds.size.width - 32, 14);
+    UIFontDescriptor *subtitleDescriptor = SGSubtitleFont().fontDescriptor;
+    UIFontDescriptor *roundedSubtitle = [subtitleDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded] ?: subtitleDescriptor;
+    label.font = [UIFont fontWithDescriptor:roundedSubtitle size:11];
+    label.textColor = SGRedesignedUI() ? [SGPaletteWarmAmber() colorWithAlphaComponent:0.9] : SGGrey();
+    label.frame = CGRectMake(20, 22, table.bounds.size.width - 40, 14);
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionHeaderHeight)];
     [header addSubview:label];
@@ -181,6 +206,7 @@ static CGFloat brightness(UIColor *color) {
 
 // Spotify's list labels carry its typeface: 13pt titles and 11pt grey subtitles.
 void SGAdoptFonts(UIView *list, UIView *row) {
+    if (SGRedesignedUI()) return;
     if (sg_titleFont && sg_subtitleFont) return;
     SGForEachView(list, ^(UIView *v) {
         if (![v isKindOfClass:UILabel.class] || SGIsInside(v, row)) return;

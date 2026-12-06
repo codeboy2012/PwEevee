@@ -22,9 +22,10 @@ APP_SOURCES = ["main.m", "AppDelegate.m", "SourcesDemo.m", "stubs.m", "SettingsS
 # builds them as they ship; add a page's files here (and a row in AppDelegate.m) to bring that page in.
 TWEAK_SOURCES = [
     "Core/SGLog.m", "Core/SGPrefs.m", "Core/SGViewTree.m", "Core/SGFlagForce.m", "Core/SGUIMode.m",
+    "Core/SGBuildStamp.m", "Core/SGPalette.m", "Redesigned/Kit/SGRTokens.m",
     "Settings/SGPage.m", "Settings/SGPageStyle.m", "Settings/SGSourcesPage.m",
     "App/ModSettings.m", "Settings/SGModPage.m", "Settings/SGMarquee.m",
-    "Settings/SGOrderPage.m", "Shared/Navigation/Wrapped.m",
+    "Settings/SGOrderPage.m", "Shared/Navigation/Wrapped.m", "Shared/Compatibility/Mods.m",
     "Shared/AudioEffects/AudioEffectsSettings.m", "Shared/AudioEffects/AudioEffectsPage.m",
     "Shared/AudioEffects/SGDSPCurveView.m", "Shared/AudioEffects/AudioEffectsLibraryPage.m",
     "Shared/AudioEffects/SGDSPFilters.m",
@@ -63,8 +64,9 @@ if not version:
 # The tweak is built with -DSG_VERSION="...", and Xcode strips the quotes out of a preprocessor definition, so the
 # version reaches the sources through a prefix header instead: same macro, still a string literal.
 (ROOT / "PwEeveeSim" / "SGVersion.h").write_text(
-    "// Written by make-xcodeproj.py: the tweak's own -DSG_VERSION, kept a string literal.\n"
-    "#define SG_VERSION \"%s\"\n" % version)
+    "// Written by make-xcodeproj.py: the tweak's own -DSG_VERSION and -DSG_CODENAME, kept string literals.\n"
+    "#define SG_VERSION \"%s\"\n"
+    "#define SG_CODENAME \"Patchs_and_Fixs\"\n" % version)
 
 refs, builds, sources, app_children, tweak_children = [], [], [], [], []
 for name in APP_SOURCES:

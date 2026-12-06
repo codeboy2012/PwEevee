@@ -243,6 +243,25 @@ static void workerStatus(void *context, int32_t status) {
     } else [self publish:SGSingPreparing explanation:nil];
     [self startTimer];
 }
+// Issue #16: a 48 kHz route used to be reported as a 44.1 kHz requirement. The engine still runs at
+// 44.1 kHz, but SGSingAudio now resamples both sides, so 44.1 and 48 kHz routes both work; only a graph
+// that is not 32-bit float stereo, or an unsupported rate, still needs explaining.
+static NSString *localAudioProblem(void) {
+    AudioStreamBasicDescription format = {0};
+    if (!SGAudioPipelineSourceFormat(&format)) {
+        return @"Spotify's local audio output is not connected. Start the song on this iPhone's speaker or wired headphones (Sing cannot capture Bluetooth or AirPlay output) and tap Sing again.";
+    }
+    if (!SGSingSourceFormatSupported(format)) {
+        NSString *problem = (format.mSampleRate == 44100 || format.mSampleRate == 48000)
+            ? @"The source is not 32-bit float stereo. "
+            : [NSString stringWithFormat:@"Sing cannot use %.0f Hz output. ", format.mSampleRate];
+        return [NSString stringWithFormat:@"Sing supports Spotify's local 44.1 or 48 kHz stereo output. %@This output is sending %.0f Hz, %u-channel, %u-bit audio (format %u, flags 0x%x). Use the iPhone speaker or wired headphones and tap Sing again.",
+                problem, format.mSampleRate, (unsigned)format.mChannelsPerFrame, (unsigned)format.mBitsPerChannel,
+                (unsigned)format.mFormatID, (unsigned)format.mFormatFlags];
+    }
+    return @"Spotify's local audio output changed before Sing could attach. Start the song again on this iPhone and tap Sing.";
+}
+
 - (void)attachSession:(SGSingSession *)session {
     // Capture while the model loads. The timeline emits original audio until it has a full
     // vocal reserve, so compilation/warm-up and read-ahead no longer happen sequentially.
@@ -266,7 +285,7 @@ static void workerStatus(void *context, int32_t status) {
         }
         if (now < session.attachDeadline) { [self publish:SGSingPreparing explanation:nil]; return; }
         _blockedTrack = session.track; [self stop:YES unload:NO];
-        [self publish:SGSingFailed explanation:@"Sing needs a supported Spotify audio source with local 44.1 kHz stereo playback. Start a song on this iPhone and try again."];
+        [self publish:SGSingFailed explanation:[NSString stringWithFormat:@"Sing needs a supported Spotify audio source with local stereo playback. %@", localAudioProblem()]];
     }
 }
 - (void)workerStatus:(int32_t)status session:(SGSingSession *)session {

@@ -12,6 +12,7 @@ itself.
 Exit status 3 means this is not the Spotify the edits were verified against; the caller builds without Downloads.
 """
 import argparse
+import os
 import hashlib
 import json
 import plistlib
@@ -34,7 +35,7 @@ SOURCE_FILES = [
     "ProbeStubs.c", "ProbeStubs.m", "Diagnostics.m", "Localization.m", "OfflineFlags.m", "WireProto.m",
     "OfflineConfig.m", "TrackJournal.m", "NativeErrorLog.m", "PlayerTrace.m", "NativeOffline.m",
     "TrackDownload.m", "AudioProbeUI.m", "AlbumMetadata.m", "SupportLog.m", "DownloadCompatibility.m",
-    "OfflineDevices.m", "DiagnosticTrace.m", "TracePlatform.m", "NativeKeyTrace.m", "PwEeveeBridge.m",
+    "OfflineDevices.m", "DiagnosticTrace.m", "TracePlatform.m", "NativeKeyTrace.m", "PwEeveeBridge.m", "BuildStamp.m",
 ]
 
 
@@ -42,12 +43,44 @@ def run(*command):
     subprocess.run([str(part) for part in command], check=True)
 
 
+def compile_companion(out_dylib):
+    """Build the companion from the checked-in 9.2.4 profile headers.
+
+    The full pipeline writes those headers after validating and patching an unpatched IPA. A base that
+    already carries the verified edits (the RC4 payload this tree was built from) can still receive a fresh
+    companion without replaying the byte patches; --dylib-only does exactly that.
+    """
+    sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
+    out_dylib.parent.mkdir(parents=True, exist_ok=True)
+    run("xcrun", "--sdk", "iphoneos", "clang", "-dynamiclib", "-arch", "arm64", "-target", "arm64-apple-ios15.0",
+        "-isysroot", sdk, "-fobjc-arc", "-std=gnu11", "-O2", "-fvisibility=hidden",
+        "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-nullability-completeness",
+        "-Werror=implicit-function-declaration", "-I" + str(ROOT / "src"), "-DSAP_ENABLE_WAV_CAPTURE=0",
+        f'-DPWEEVEE_VERSION="{os.environ.get("PWEEVEE_VERSION", "3.6.0")}"',
+        f'-DPWEEVEE_CODENAME="{os.environ.get("PWEEVEE_CODENAME", "Patchs_and_Fixs")}"',
+        *(ROOT / "src" / name for name in SOURCE_FILES),
+        "-framework", "AudioToolbox", "-framework", "Foundation", "-framework", "UIKit",
+        "-framework", "AVFAudio", "-framework", "CoreGraphics", "-framework", "AVFoundation",
+        "-framework", "CoreMedia", "-framework", "Network",
+        "-Wl,-install_name,@rpath/SpotifyAudioProbe.dylib", "-o", out_dylib)
+    if shutil.which("codesign"):
+        run("codesign", "--force", "--sign", "-", "--timestamp=none", out_dylib)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("ipa", type=Path)
-    parser.add_argument("--out-ipa", type=Path, required=True)
+    parser.add_argument("ipa", type=Path, nargs="?")
+    parser.add_argument("--out-ipa", type=Path)
     parser.add_argument("--out-dylib", type=Path, required=True)
+    parser.add_argument("--dylib-only", action="store_true", help="build the companion only; the IPA already has the verified patches")
     args = parser.parse_args()
+    if args.dylib_only:
+        compile_companion(args.out_dylib)
+        print(json.dumps({"output": str(args.out_dylib), "dylib_only": True,
+                          "build": "3.6.0 Patchs and Fixs", "profile": "9.2.4 checked-in headers"}, indent=2))
+        return 0
+    if not args.ipa or not args.out_ipa:
+        parser.error("ipa and --out-ipa are required unless --dylib-only is used")
     source = args.ipa.resolve()
     if not source.is_file():
         parser.error("Input IPA not found")
@@ -89,19 +122,7 @@ def main():
     key["implementation"] = "verified direct mode-0 instruction at the native key request call site"
     key["configuration_source"] = "verified_direct_instruction"
 
-    sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
-    args.out_dylib.parent.mkdir(parents=True, exist_ok=True)
-    run("xcrun", "--sdk", "iphoneos", "clang", "-dynamiclib", "-arch", "arm64", "-target", "arm64-apple-ios15.0",
-        "-isysroot", sdk, "-fobjc-arc", "-std=gnu11", "-O2", "-fvisibility=hidden",
-        "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-nullability-completeness",
-        "-Werror=implicit-function-declaration", "-I" + str(ROOT / "src"), "-DSAP_ENABLE_WAV_CAPTURE=0",
-        *(ROOT / "src" / name for name in SOURCE_FILES),
-        "-framework", "AudioToolbox", "-framework", "Foundation", "-framework", "UIKit",
-        "-framework", "AVFAudio", "-framework", "CoreGraphics", "-framework", "AVFoundation",
-        "-framework", "CoreMedia", "-framework", "Network",
-        "-Wl,-install_name,@rpath/SpotifyAudioProbe.dylib", "-o", args.out_dylib)
-    if shutil.which("codesign"):
-        run("codesign", "--force", "--sign", "-", "--timestamp=none", args.out_dylib)
+    compile_companion(args.out_dylib)
 
     args.out_ipa.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(source) as original, ZipFile(args.out_ipa, "w", allowZip64=True) as result:

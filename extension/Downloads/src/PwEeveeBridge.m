@@ -7,6 +7,7 @@
 #import "Diagnostics.h"
 #import "TrackDownload.h"
 #import "TrackJournal.h"
+#import "BuildStamp.h"
 
 __attribute__((visibility("default")))
 @interface SAPPwEeveeBridge : NSObject
@@ -32,7 +33,8 @@ __attribute__((visibility("default")))
 @end
 
 @implementation SAPPwEeveeBridge
-+ (NSInteger)interfaceVersion { return 1; }
++ (NSInteger)interfaceVersion { return 2; }
++ (NSString *)engineVersion { return SAPBuildVersion(); }
 + (NSDictionary *)snapshot { return [SAPSettingsActions snapshot]; }
 + (NSString *)downloadSummary { return SAPTrackDownloadSummary(); }
 + (BOOL)downloadActive { return SAPTrackDownloadActive(); }

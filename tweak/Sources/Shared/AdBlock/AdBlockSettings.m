@@ -3,7 +3,7 @@
 #import "AdBlock.h"
 #import "Shared/Privacy/Privacy.h"
 
-NSString *const SGFakePremiumWarning = @"This is the part of EeveeSpotify Spotify's takedown went after, and it has not been tested here. It can end in a forced logout or worse for the account. A Premium account gains nothing from it.";
+NSString *const SGFakePremiumWarning = @"EeveeSpotify's own premium patching is used first whenever it is enabled. This PwEevee fallback runs only when EeveeSpotify is missing or its patching is disabled, waits for a confirmed signed-in account before changing any response, and can still end in a forced logout. A Premium account gains nothing from it.";
 
 static UIViewController *adFlagsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Ad and upsell flags" intro:SGRestartNote sections:@[
@@ -48,9 +48,12 @@ UIViewController *SGAdsSettingsPage(void) {
     })];
     [counts addObject:SGActionRow(@"Reset the counters", nil, ^{ SGResetAdBlock(); })];
 
-    SGModRow *fakePremium = SGOptionRow(@"Spoof Premium", nil, SGKeyFakePremium);
+    SGModRow *fakePremium = SGOptionRow(@"Spoof Premium (fallback)",
+        @"EeveeSpotify patches first; this runs only if EeveeSpotify is missing or disabled", SGKeyFakePremium);
     fakePremium.defaultOn = YES;
     fakePremium.warning = SGFakePremiumWarning;
+    SGModRow *routing = SGStatRow(@"Premium patching", ^NSString *{ return SGPremiumRoutingStatus(); });
+    routing.symbol = @"arrow.triangle.branch";
 
     // The redesign's Search keeps only its category cards, so the video carousel switch is the native look's.
     NSMutableArray<SGModRow *> *ads = [NSMutableArray arrayWithObjects:
@@ -62,8 +65,9 @@ UIViewController *SGAdsSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
         SGNotedSection(@"Ads", ads, @"Audio ads between songs need Spoof Premium."),
         SGNotedSection(@"Premium", @[
+            SGWithSymbol(routing, @"checkmark.shield"),
             SGWithSymbol(fakePremium, @"crown"),
-        ], @"Enabled by default. For free accounts only; Spoof Premium is unstable and may force a logout."),
+        ], @"EeveeSpotify is primary while its patching is on. PwEevee's fallback stays on by default for builds without EeveeSpotify, and only rewrites after Spotify has a confirmed account; before that, login, bootstrap and customize pass through untouched."),
         SGPrivacySection(),
         SGNotedSection(@"Ads blocked so far", counts,
                        @"\"3 of 214\" is 3 stopped of 214 checked. 0 of 0 means Spotify never asked, so that part does nothing on this version."),

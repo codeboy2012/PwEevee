@@ -8,15 +8,16 @@ The current stable release is the newest non-prerelease on [GitHub Releases](htt
 
 ## Where the project is now
 
-The repository builds the 3.5 line today, targeting Spotify 9.2.4. A **3.5.9** release candidate is built and
-verified locally; its release details live in the README and the release notes rather than here. What the 3.5
-build has:
+The repository builds **3.6.0 Patchs and Fixs** today, targeting Spotify 9.2.4. It is a finished, untested
+stable draft made from the verified 3.5.9-rc.4 payload; its release details live in the README and
+[`RELEASE-3.6.0.md`](RELEASE-3.6.0.md) rather than here. What 3.6.0 has:
 
 - **One mod in charge.** EeveeSpotify ships inside the IPA and PwEevee's settings own the switches both mods
-  share, greying out EeveeSpotify's copies. Chroma is no longer bundled or loaded; its icons remain as a group.
-- **An app icon system.** 78 alternate icons in five groups — Official, PwEevee, Chroma, Eevee and Seasonal —
-  search over the list, a live preview of the icon in use, and a picture per app appearance. Community takes
-  contributions as a folder per icon.
+  share on the EeveeSpotify page, greying out EeveeSpotify's copies. Chroma is not bundled or loaded, and its
+  icon group is gone from the picker.
+- **An app icon system.** 47 alternate icons in four populated groups — Official, PwEevee, Eevee and
+  Seasonal — search over the list, a live preview of the icon in use, and a picture per app appearance.
+  Community takes contributions as a folder per icon.
 - **Maintenance.** Regular Spotify Mode stops the mod applying anything while keeping every setting, and the
   resets are split by scope: preferences only, cached files, or everything PwEevee wrote.
 - **Diagnostics and settings.** Device logs, settings export and import, the signing expiry this copy carries,

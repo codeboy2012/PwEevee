@@ -344,10 +344,14 @@ static void watchHold(UIView *tilt) {
 
 // DJ mode's content layer is a different cell class around the same CoverArtTiltView. Its layout can
 // put a cover back just as the normal cell can, so the lyrics' cover hiding is reapplied from it too.
+// The cell does not implement layoutSubviews; observe its view instead.
 %hook _TtC19Endless_DJMusicImpl19DJMContentLayerCell
-- (void)layoutSubviews {
-    %orig;
-    if (sg_lyricsCoverHidden) SGRPlayerSetLyricsCoverHidden(YES);
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = %orig;
+    if (self) SGRObserveLayout((UIView *)self, ^(UIView *cell) {
+        if (sg_lyricsCoverHidden) SGRPlayerSetLyricsCoverHidden(YES);
+    });
+    return self;
 }
 %end
 

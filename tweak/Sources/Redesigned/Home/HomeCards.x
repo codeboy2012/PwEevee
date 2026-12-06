@@ -24,10 +24,10 @@ static void roundCorners(UIView *view, CGFloat radius) {
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
 }
 
-static char kBackingKey;
+static char kBackingKey, kBackingWashKey;
 
 // Top picks' cards sit on a translucent glass card as a whole: the cover at its top, Spotify's text below.
-static const CGFloat kCardRadius = 26;
+#define kCardRadius SGRRadiusCard
 
 static void backing(UIView *card, BOOL large) {
     UIView *back = objc_getAssociatedObject(card, &kBackingKey);
@@ -36,15 +36,21 @@ static void backing(UIView *card, BOOL large) {
         back = [UIView new];
         back.userInteractionEnabled = NO;
         back.accessibilityElementsHidden = YES;
-        back.backgroundColor = [UIColor colorWithWhite:1 alpha:0.14];
+        back.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10];
         back.layer.cornerCurve = kCACornerCurveContinuous;
         back.layer.borderWidth = 1;
-        back.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.14].CGColor;
+        back.layer.borderColor = SGRWarmBorder().CGColor;
+        CAGradientLayer *wash = SGRWarmWashLayer();
+        wash.cornerRadius = kCardRadius;
+        [back.layer insertSublayer:wash atIndex:0];
+        objc_setAssociatedObject(back, &kBackingWashKey, wash, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(card, &kBackingKey, back, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (back.superview != card) [card insertSubview:back atIndex:0];
     back.hidden = NO;
     if (!CGRectEqualToRect(back.frame, card.bounds)) back.frame = card.bounds;
+    CAGradientLayer *wash = objc_getAssociatedObject(back, &kBackingWashKey);
+    if (!CGRectEqualToRect(wash.frame, back.bounds)) wash.frame = back.bounds;
     if (back.layer.cornerRadius != kCardRadius) back.layer.cornerRadius = kCardRadius;
 }
 

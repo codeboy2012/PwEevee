@@ -69,15 +69,18 @@ BOOL SGUpdateOffers(NSString *candidate, NSString *current) {
 }
 
 BOOL SGUpdateChannelIncludes(NSInteger selected, NSInteger releaseChannel) {
-    return selected >= 0 && selected <= 2 && releaseChannel >= 0 && releaseChannel <= selected;
+    return selected == 0 ? releaseChannel == 0
+                         : selected == 1 && releaseChannel >= 0 && releaseChannel <= 3;
 }
 
 NSString *SGUpdateNewestVersion(NSDictionary<NSString *, NSString *> *versions, NSInteger channel) {
     static NSArray<NSString *> *keys;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ keys = @[@"stable", @"nightly", @"alpha"]; });
+    dispatch_once(&once, ^{ keys = @[@"stable", @"nightly", @"alpha", @"rc"]; });
+    if (channel != 0 && channel != 1) return nil;
     NSString *best = nil;
-    for (NSInteger i = 0; i <= channel && i < (NSInteger)keys.count; i++) {
+    NSInteger count = channel == 0 ? 1 : (NSInteger)keys.count;
+    for (NSInteger i = 0; i < count; i++) {
         NSString *version = versions[keys[i]];
         if (![version isKindOfClass:NSString.class] || !version.length) continue;
         if (!best || SGVersionIsNewer(version, best)) best = version;
@@ -92,8 +95,8 @@ BOOL SGUpdateAlertApplies(NSDictionary *alert, NSString *version, NSInteger chan
     if (wanted.length) {
         NSInteger wantedChannel = -1;
         if ([wanted isEqualToString:@"stable"]) wantedChannel = 0;
-        else if ([wanted isEqualToString:@"nightly"]) wantedChannel = 1;
-        else if ([wanted isEqualToString:@"alpha"]) wantedChannel = 2;
+        else if ([wanted isEqualToString:@"beta"] || [wanted isEqualToString:@"nightly"]
+                 || [wanted isEqualToString:@"alpha"] || [wanted isEqualToString:@"rc"]) wantedChannel = 1;
         if (wantedChannel < 0 || !SGUpdateChannelIncludes(channel, wantedChannel)) return NO;
     }
     return YES;

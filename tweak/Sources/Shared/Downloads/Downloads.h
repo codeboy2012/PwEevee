@@ -25,5 +25,8 @@ BOOL SGDownloadsActive(void);
 NSString *SGDownloadsSummary(void);
 NSString *SGDownloadsRowSummary(void);
 NSString *SGDownloadsUnavailableReason(void);
+// Loads the bundled engine if the executable did not already load it.
+BOOL SGDownloadsReloadEngine(void);
+NSString *SGDownloadsEngineVersion(void);
 
 UIViewController *SGDownloadsSettingsPage(void);

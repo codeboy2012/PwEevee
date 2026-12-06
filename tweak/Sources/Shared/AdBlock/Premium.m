@@ -1,6 +1,157 @@
 #import "Core/SGCore.h"
+#import "Shared/Compatibility/Mods.h"
 #import "AdBlock.h"
 #import "Protobuf.h"
+#import "Shared/Player/PlayerState.h"
+#include <stdatomic.h>
+
+#pragma mark - ownership
+
+// EeveeSpotify owns the shared response path whenever its code is in the app and its own patching
+// is not off. patchType is 0 (unset) until its settings store it, 1 is explicitly disabled, and 2
+// is requests. A stale or absent key is treated as requests, matching EeveeSpotify's own default.
+// Reading it every time rather than once also means an EeveeSpotify payload that loads after this
+// tweak cannot be raced onto the same bootstrap by a cached NO.
+static _Atomic int loggedOwner = -1;
+
+BOOL SGPremiumEeveeOwns(void) {
+    static NSTimeInterval firstCall;
+    if (!firstCall) firstCall = NSProcessInfo.processInfo.systemUptime;
+    BOOL owns = NO;
+    if (!SGEeveeEnvFlag(@"EEVEE_DISABLE_ALL") && SGEeveeSpotifyInBuild()) {
+        id type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
+        BOOL enabled = type == nil || ([type respondsToSelector:@selector(integerValue)] && [type integerValue] == 2);
+        // A bundled dylib that never injected must not keep the fallback off forever. Give the image
+        // a short launch grace period, then let PwEevee take over if EeveeSpotify still has no code
+        // loaded. An image that loads later flips ownership back on the next response.
+        BOOL loaded = SGEeveeSpotifyInjected();
+        BOOL grace = NSProcessInfo.processInfo.systemUptime - firstCall < 8;
+        owns = enabled && (loaded || grace);
+    }
+    BOOL fallback = !owns && SGFlag(SGKeyFakePremium, YES);
+    int state = owns ? 1 : fallback ? 2 : 0;
+    if (atomic_exchange(&loggedOwner, state) != state) {
+        id type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
+        SGLog(@"premium: %@ owns response patching (patchType %@)",
+              owns ? @"EeveeSpotify" : fallback ? @"PwEevee fallback" : @"neither", type ?: @"unset");
+    }
+    return owns;
+}
+
+// PwEevee is the fallback only when Eevee is absent or explicitly disabled and its own Spoof Premium
+// switch is on. When the fallback owns the path, ads are governed by SGKeyHideAds independently.
+BOOL SGPremiumFallbackActive(void) {
+    return !SGPremiumEeveeOwns() && SGFlag(SGKeyFakePremium, YES);
+}
+
+static _Atomic BOOL authenticated;
+static _Atomic BOOL afterLogout;
+
+static void setAuthenticated(BOOL value, NSString *why) {
+    atomic_store(&afterLogout, !value);
+    if (atomic_exchange(&authenticated, value) == value) return;
+    SGLog(@"premium: PwEevee fallback %@ (%@)", value ? @"will rewrite only after a confirmed account" : @"stopped rewriting: signed out", why ?: @"session change");
+}
+
+BOOL SGPremiumSessionAuthenticated(void) {
+    if (!SGPremiumFallbackActive()) return NO;
+    // Only an account-bearing bootstrap/customize or profile response arms the fallback. A cached
+    // player state can survive a sign-out and must never make PwEevee rewrite the next login.
+    return atomic_load(&authenticated);
+}
+
+NSString *SGPremiumRoutingStatus(void) {
+    if (SGPremiumEeveeOwns()) return @"EeveeSpotify primary";
+    if (!SGFlag(SGKeyFakePremium, YES)) return @"Both off";
+    return SGPremiumSessionAuthenticated() ? @"PwEevee fallback · signed in" : @"PwEevee fallback · waiting for sign-in";
+}
+
+// The bootstrap/customize account attributes: a username or display name is present only once an
+// account is really signed in. A logged-out config can carry products and eligibility flags, so
+// those alone are not enough to arm premium rewriting.
+static NSData *payloadAt(NSData *message, NSArray<NSNumber *> *path) {
+    NSData *current = message;
+    for (NSNumber *step in path) {
+        NSArray<SGPBField *> *fields = SGPBParse(current);
+        SGPBField *field = fields ? SGPBFirst(fields, step.unsignedIntValue) : nil;
+        if (field.wire != 2 || !field.payload) return nil;
+        current = field.payload;
+    }
+    return current;
+}
+
+static BOOL ucsHasAccount(NSData *ucs) {
+    NSArray<SGPBField *> *fields = SGPBParse(ucs);
+    SGPBField *attributes = fields ? SGPBFirst(fields, 3) : nil;
+    NSArray<SGPBField *> *entries = attributes.wire == 2 ? SGPBParse(attributes.payload) : nil;
+    for (SGPBField *entry in entries) {
+        if (entry.number != 1 || entry.wire != 2) continue;
+        NSArray<SGPBField *> *pair = SGPBParse(entry.payload);
+        NSString *key = SGPBText(SGPBFirst(pair, 1));
+        if (![key isEqualToString:@"username"] && ![key isEqualToString:@"canonicalUsername"]
+            && ![key isEqualToString:@"name"] && ![key isEqualToString:@"displayName"]) continue;
+        SGPBField *attribute = SGPBFirst(pair, 2);
+        NSArray<SGPBField *> *value = attribute.wire == 2 ? SGPBParse(attribute.payload) : nil;
+        NSString *text = SGPBText(SGPBFirst(value, 4));
+        if (text.length) return YES;
+    }
+    return NO;
+}
+
+static BOOL bootstrapHasAccount(NSData *body) {
+    NSData *ucs = payloadAt(body, @[@2, @1, @1, @1]);
+    return ucs ? ucsHasAccount(ucs) : NO;
+}
+
+static BOOL customizeHasAccount(NSData *body) {
+    NSData *ucs = payloadAt(body, @[@1]);
+    return ucs ? ucsHasAccount(ucs) : NO;
+}
+
+static BOOL pathContains(NSString *path, NSString *needle) {
+    return [path containsString:needle];
+}
+
+static BOOL pathIsLogout(NSString *path) {
+    return pathContains(path, @"logout") || pathContains(path, @"sign-out") || pathContains(path, @"signout")
+        || pathContains(path, @"session/purge") || pathContains(path, @"token/revoke")
+        || pathContains(path, @"auth/expire") || pathContains(path, @"deletetoken");
+}
+
+static BOOL pathIsAccountProbe(NSString *path) {
+    return [path hasSuffix:@"/me"] || [path hasSuffix:@"/me/"] || pathContains(path, @"/user/me")
+        || pathContains(path, @"/account/v1/me") || pathContains(path, @"/account/me")
+        || pathContains(path, @"/profile/v1/me") || pathContains(path, @"/profile/me");
+}
+
+void SGPremiumObserveResponse(NSURL *url, NSData *body, NSError *error) {
+    if (!url) return;
+    // Record account transitions even while EeveeSpotify owns the premium path: if it is later
+    // disabled or fails to inject, the fallback must know the real session rather than waiting for
+    // another login or trusting a cached player state.
+    if (!SGPremiumEeveeOwns() && !SGPremiumFallbackActive()) return;
+    NSString *path = url.path.lowercaseString ?: @"";
+    if (pathIsLogout(path)) {
+        if (!error) setAuthenticated(NO, @"logout response");
+        return;
+    }
+    if (error || !body.length) return;
+    if (pathContains(path, @"v1/bootstrap") && bootstrapHasAccount(body)) {
+        setAuthenticated(YES, @"authenticated bootstrap");
+        return;
+    }
+    if (pathContains(path, @"v1/customize") && customizeHasAccount(body)) {
+        setAuthenticated(YES, @"authenticated customize");
+        return;
+    }
+    if (pathIsAccountProbe(path)) {
+        id json = [NSJSONSerialization JSONObjectWithData:body options:0 error:NULL];
+        if ([json isKindOfClass:NSDictionary.class]
+            && ([json[@"username"] isKindOfClass:NSString.class] || [json[@"id"] isKindOfClass:NSString.class]
+                || [json[@"display_name"] isKindOfClass:NSString.class]))
+            setAuthenticated(YES, [NSString stringWithFormat:@"account response at %@", path]);
+    }
+}
 
 #pragma mark - account attributes
 
@@ -439,10 +590,19 @@ static NSData *patchUcs(NSData *ucs) {
     return SGPBSerialize(fields);
 }
 
+// A final ownership check at the rewrite boundary. AdNetwork.x already routes on this decision, but
+// keeping it here means no future caller can rewrite a config EeveeSpotify already owns, or arm the
+// fallback before a confirmed account.
+static BOOL fallbackMayRewrite(void) {
+    return SGPremiumFallbackActive() && SGPremiumSessionAuthenticated();
+}
+
 NSData *SGPatchCustomize(NSData *body) {
+    if (!fallbackMayRewrite()) return nil;
     return SGPBEdit(body, @[@1], ^NSData *(NSData *ucs) { return patchUcs(ucs); });
 }
 
 NSData *SGPatchBootstrap(NSData *body) {
+    if (!fallbackMayRewrite()) return nil;
     return SGPBEdit(body, @[@2, @1, @1, @1], ^NSData *(NSData *ucs) { return patchUcs(ucs); });
 }

@@ -61,6 +61,12 @@ void SGAutoEqLoadIndex(BOOL refresh, void (^done)(NSArray<SGAutoEqHeadphone *> *
 // Downloads the headphone's GraphicEQ (from GitHub and jsDelivr together) and applies it; `done` on the main
 // queue with nil or why not.
 void SGAutoEqApply(SGAutoEqHeadphone *headphone, void (^done)(NSString *error));
+// AutoEq's ParametricEQ file, as EeveeSpotify's own equalizer reads it: a list of {kind, frequency, gain, q}
+// filters, or nil when it cannot be read or a filter that is on is of a kind it does not know. Any thread.
+NSArray<NSDictionary<NSString *, id> *> *SGAutoEqParseParametric(NSString *text);
+// Downloads that file without applying it to PwEevee's engine; `done` on the main queue with the filters, or
+// why they could not be read.
+void SGAutoEqLoadParametric(SGAutoEqHeadphone *headphone, void (^done)(NSArray<NSDictionary<NSString *, id> *> *filters, NSString *error));
 // The second half of that: the file's text into the Graphic EQ, its switch and the master switch on. NO when
 // it is not GraphicEQ. When the output playing now is remembered (below), the pick becomes its correction.
 BOOL SGAutoEqApplyText(NSString *path, NSString *text);

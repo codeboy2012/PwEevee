@@ -1039,6 +1039,9 @@ static void watchInfo(UIViewController *unit) {
         static dispatch_once_t once;
         dispatch_once(&once, ^{ SGLog(@"redesign player: the title rides on %@ %@", NSStringFromClass(element.class), NSStringFromCGRect(element.frame)); });
     }
+    // DJ has no save control of its own. Placing a glyph from its information unit makes the normal
+    // player's save the anchor, which only leaves an ambiguous, covered glyph under the DJ screen.
+    if (![NSStringFromClass(unit.class) containsString:@"DJMInformation"]) SGRPlayerPlaceDeviceGlyph(unit);
     replace();
 }
 
@@ -1047,14 +1050,46 @@ static void watchDuration(UIViewController *unit) {
     replace();
 }
 
+// The information and DJ information units do not implement viewDidLayoutSubviews; their views are
+// observed instead, which also keeps the device glyph beside the save button after every relayout.
+static void observeInfo(UIViewController *unit) {
+    UIView *host = unit.viewIfLoaded;
+    if (!host) return;
+    __weak UIViewController *weakUnit = unit;
+    SGRObserveLayout(host, ^(UIView *view) {
+        UIViewController *strongUnit = weakUnit;
+        if (strongUnit && strongUnit.viewIfLoaded == view) watchInfo(strongUnit);
+    });
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weakUnit) watchInfo(weakUnit); });
+}
+
 %hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
+- (void)viewDidLoad {
+    %orig;
+    observeInfo((UIViewController *)self);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     watchInfo((UIViewController *)self);
 }
 %end
 
+static void observeDuration(UIViewController *unit) {
+    UIView *host = unit.viewIfLoaded;
+    if (!host) return;
+    __weak UIViewController *weakUnit = unit;
+    SGRObserveLayout(host, ^(UIView *view) {
+        UIViewController *strongUnit = weakUnit;
+        if (strongUnit && strongUnit.viewIfLoaded == view) watchDuration(strongUnit);
+    });
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weakUnit) watchDuration(weakUnit); });
+}
+
 %hook _TtC20NowPlaying_ModesImpl19DurationElementUnit
+- (void)viewDidLoad {
+    %orig;
+    observeDuration((UIViewController *)self);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     watchDuration((UIViewController *)self);
@@ -1062,16 +1097,21 @@ static void watchDuration(UIViewController *unit) {
 %end
 
 // DJ mode has information and duration units of its own, with the same labels and slider underneath.
-// Watch them as well, so the redesign's title row and progress measure and move in DJ playback.
+// Watch them through their loading methods and their views' layout, not viewDidLayoutSubviews (which
+// they never implement), so the redesign's title row and progress measure and move in DJ playback.
 %hook _TtC19Endless_DJMusicImpl32DJMInformationUnitViewController
-- (void)viewDidLayoutSubviews {
+- (void)viewDidLoad {
     %orig;
-    watchInfo((UIViewController *)self);
+    observeInfo((UIViewController *)self);
 }
 %end
 
 %hook _TtC19Endless_DJMusicImpl23DJMDurationElementsUnit
-- (void)viewDidLayoutSubviews {
+- (void)viewDidLoad {
+    %orig;
+    observeDuration((UIViewController *)self);
+}
+- (void)viewWillAppear:(BOOL)animated {
     %orig;
     watchDuration((UIViewController *)self);
 }

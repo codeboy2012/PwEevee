@@ -171,9 +171,13 @@ static NSString *colorName(UIImage *image) {
 
 static UIView *sg_mockPlay;
 static UIView *sg_mockConnect;
+static UIView *sg_mockSave;
 static UIView *sg_mockConnectGlyph;
+static UIButton *sg_mockEeveePill;
+static BOOL sg_checkedEeveePill;
 static UIButton *sg_mockConnectAction;
 static UILabel *sg_mockConnectLabel;
+static NSUInteger sg_wrapperTaps, sg_primaryTaps;
 static UIView *mockPlayButton(UIView *parent, CGRect frame) {
     _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView *play =
         [[_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView alloc] initWithFrame:frame];
@@ -210,6 +214,21 @@ static UIView *mockPlayButton(UIView *parent, CGRect frame) {
 @implementation _TtC19Endless_DJMusicImpl19DJMContentLayerCell @end
 @interface AIDJButton : UIView @end
 @implementation AIDJButton @end
+
+// The DJ controllers have no viewDidLayoutSubviews. Drive the lifecycle the tweak actually hooks:
+// the head appears, then its view lays out; the footer is moved into its parent after its view exists.
+static void driveDJHead(UIViewController *unit) {
+    [unit loadViewIfNeeded];
+    [unit viewWillAppear:NO];
+    [unit.view setNeedsLayout];
+    [unit.view layoutIfNeeded];
+}
+
+static void driveDJFooter(UIViewController *unit) {
+    [unit didMoveToParentViewController:nil];
+    [unit.view setNeedsLayout];
+    [unit.view layoutIfNeeded];
+}
 
 // The older player head that the DJ head can use. Its buttons are UIButton subclasses and carry their
 // icon themselves, unlike PlayButtonView > UIButton > disc.
@@ -263,6 +282,22 @@ static UIView *mockPlayButton(UIView *parent, CGRect frame) {
 
 @interface MockEncoreButton : UIControl @end
 @implementation MockEncoreButton @end
+
+// Some Spotify skip buttons draw their icon rather than holding a UIImageView. The redesign must hide
+// that too, not only Encore/UIImageView art (issue #14).
+@interface StockSkipView : UIView @end
+@implementation StockSkipView
+- (void)drawRect:(CGRect)rect { [UIColor.redColor setFill]; UIRectFill(rect); }
+@end
+
+@interface StockSkipArtView : UIView @end
+@implementation StockSkipArtView
+- (void)drawRect:(CGRect)rect {
+    [UIColor.whiteColor setFill];
+    UIRectFill(CGRectMake(8, 8, 8, 32));
+    UIRectFill(CGRectMake(16, 12, 24, 24));
+}
+@end
 
 static NSUInteger sg_connectTaps, sg_connectSiblingTaps;
 @interface MockConnectControl : UIControl @end
@@ -495,7 +530,7 @@ static void loadLyrics(void) {
             UIColor.whiteColor, @"now-playing-title-label");
     marquee(titleContainer, CGRectMake(0, 25.33, titleWidth, 18), @"Canon", 13,
             [UIColor colorWithWhite:1 alpha:0.7], @"now-playing-subtitle-label");
-    glyphButton(infoInner, CGRectMake(infoInner.bounds.size.width - 48, 0, 48, 48), @"star", @"Components.UI.AddToButton");
+    sg_mockSave = glyphButton(infoInner, CGRectMake(infoInner.bounds.size.width - 48, 0, 48, 48), @"star", @"Components.UI.AddToButton");
 
     UIView *durationView = box(bottom, UIView.class, CGRectMake(0, 64, W, 40), nil);
     UIView *track = box(durationView, UIView.class, CGRectMake(24, 8, W - 48, 6), nil);
@@ -548,6 +583,20 @@ static void loadLyrics(void) {
     sg_mockConnectLabel = connectLabel;
     glyphButton(footerRow, CGRectMake(279, 0, 44, 44), @"square.and.arrow.up", @"ShareButtonNowPlayingView");
     glyphButton(footerRow, CGRectMake(323, 6, 47, 32), @"list.bullet", @"QueueButtonNowPlaying");
+    // EeveeSpotify's custom lyrics view: a wide, labeled pill in the middle of the footer. It used to
+    // sit under Connect's centered glyph (issue #15); the redesign must move around it and keep its
+    // label, not hide it with Connect's device name.
+    sg_mockEeveePill = [UIButton buttonWithType:UIButtonTypeCustom];
+    sg_mockEeveePill.frame = CGRectMake(round((W - 127) / 2), 4, 127, 36);
+    sg_mockEeveePill.backgroundColor = [UIColor colorWithWhite:1 alpha:0.12];
+    sg_mockEeveePill.layer.cornerRadius = 18;
+    const char *eeveeTitle = getenv("HARNESS_EEVEE_TITLE");
+    [sg_mockEeveePill setTitle:eeveeTitle ? @(eeveeTitle) : @"Custom lyrics view" forState:UIControlStateNormal];
+    [sg_mockEeveePill setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    sg_mockEeveePill.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    sg_mockEeveePill.accessibilityIdentifier = @"EeveeCustomLyricsView";
+    if (getenv("HARNESS_EEVEE_SHARED")) [footerRow addSubview:sg_mockEeveePill];
+    else [footerView addSubview:sg_mockEeveePill];
 
     // The now playing bar, off screen: the Kit reads its 40pt cover (SPTNowPlayingBar > Encore.ImageView >
     // UIImageView, trees/clean/artist/01.txt).
@@ -598,6 +647,7 @@ static void loadLyrics(void) {
     });
     if ([scenario() isEqualToString:@"artwork"]) [self runArtworkChecks];
     else if ([scenario() isEqualToString:@"dj"]) [self runDJChecks];
+    else if ([scenario() isEqualToString:@"djduplicate"]) [self runDJDuplicateChecks];
     else if ([scenario() isEqualToString:@"look"]) [self runLook];
     else if ([scenario() isEqualToString:@"scroll"]) [self runScrollChecks];
     else if ([scenario() isEqualToString:@"auto"]) {
@@ -673,6 +723,19 @@ static void loadLyrics(void) {
 }
 
 - (void)connectActionTapped { sg_connectSiblingTaps++; }
+- (void)wrapperActionTapped { sg_wrapperTaps++; }
+- (void)primaryActionTapped { sg_primaryTaps++; }
+
+- (void)checkEeveePill {
+    if (sg_checkedEeveePill || !sg_mockEeveePill || !sg_mockConnectGlyph) return;
+    sg_checkedEeveePill = YES;
+    CGRect glyph = [sg_mockConnectGlyph convertRect:sg_mockConnectGlyph.bounds toView:self.window];
+    CGRect pill = [sg_mockEeveePill convertRect:sg_mockEeveePill.bounds toView:self.window];
+    BOOL labelKept = sg_mockEeveePill.titleLabel.alpha > 0.01 && !sg_mockEeveePill.titleLabel.hidden;
+    BOOL clear = !CGRectIntersectsRect(CGRectInset(glyph, -3, -3), pill);
+    NSLog(@"[harness] Eevee lyrics pill label kept: %@, Connect clear of it: %@ -- %@",
+          labelKept ? @"yes" : @"NO", clear ? @"yes" : @"NO", labelKept && clear ? @"PASS" : @"FAIL");
+}
 
 - (void)checkRecreatedConnectLabel {
     UIView *holder = sg_mockConnect.subviews.firstObject;
@@ -691,6 +754,44 @@ static void loadLyrics(void) {
     for (UIViewController *unit in _units) [unit viewDidLayoutSubviews];
     static BOOL checked;
     if (checked || !sg_mockConnectLabel) return;
+
+    // Issue #4: with a real save button in the title row, the device glyph must sit beside it and
+    // the footer Connect must move out of the way. This is the path the normal player harness has;
+    // the footer-only checks below cover the older layout where the save control is absent.
+    __block UIView *device = nil;
+    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:self.window];
+    while (queue.count && !device) {
+        UIView *v = queue.firstObject;
+        [queue removeObjectAtIndex:0];
+        if ([v isKindOfClass:NSClassFromString(@"SGRGlyphButton")] && [v.accessibilityLabel isEqualToString:@"Devices"]) device = v;
+        [queue addObjectsFromArray:v.subviews];
+    }
+    if (device && sg_mockSave) {
+        // The footer refresh is queued on the main queue; let the next layout pass observe it.
+        if (sg_mockConnect.alpha > 0.01) return;
+        checked = YES;
+        CGRect glyphFrame = [device convertRect:device.bounds toView:self.window];
+        CGRect saveFrame = [sg_mockSave convertRect:sg_mockSave.bounds toView:self.window];
+        BOOL besideSave = CGRectGetMaxX(glyphFrame) <= CGRectGetMinX(saveFrame) + 1
+            && fabs(CGRectGetMidY(glyphFrame) - CGRectGetMidY(saveFrame)) < 8;
+        BOOL footerHidden = sg_mockConnect.alpha < 0.01;
+        NSUInteger before = sg_connectTaps + sg_connectSiblingTaps;
+        [(UIControl *)device sendActionsForControlEvents:UIControlEventTouchUpInside];
+        BOOL opensDevices = sg_connectTaps + sg_connectSiblingTaps > before;
+        sg_mockSave.hidden = YES;
+        for (UIViewController *unit in _units) {
+            NSString *name = NSStringFromClass(unit.class);
+            if ([name containsString:@"InformationElementsUnit"] || [name containsString:@"FooterElementsUnit"])
+                [unit viewDidLayoutSubviews];
+        }
+        BOOL footerRestored = sg_mockConnect.alpha > 0.01;
+        NSLog(@"[harness] device glyph beside save: %@, footer Connect hidden: %@, opens devices: %@, restored without save: %@ -- %@",
+              besideSave ? @"yes" : @"NO", footerHidden ? @"yes" : @"NO", opensDevices ? @"yes" : @"NO",
+              footerRestored ? @"yes" : @"NO",
+              besideSave && footerHidden && opensDevices && footerRestored ? @"PASS" : @"FAIL");
+        return;
+    }
+
     checked = YES;
     BOOL labelHidden = sg_mockConnectLabel.alpha < 0.01;
     BOOL masked = [sg_mockConnect.layer.mask isKindOfClass:CAShapeLayer.class];
@@ -704,6 +805,7 @@ static void loadLyrics(void) {
     BOOL hitAction = hit == sg_mockConnectAction || [hit isDescendantOfView:sg_mockConnectAction];
     if ([hit isKindOfClass:UIControl.class]) [((UIControl *)hit) sendActionsForControlEvents:UIControlEventTouchUpInside];
     BOOL actionHit = sg_connectSiblingTaps > 0;
+    [self checkEeveePill];
     NSLog(@"[harness] Connect name hidden: %@, holder clipped to its glyph: %@, action still fires: %@, hit reaches Connect: %@ (%@), sibling action hit: %@ -- %@",
           labelHidden ? @"yes" : @"NO", masked ? @"yes" : @"NO", tappable ? @"yes" : @"NO",
           hitConnect ? @"yes" : @"NO", NSStringFromClass(hit.class), hitAction ? @"yes" : @"NO",
@@ -829,7 +931,10 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
 - (void)runDJChecks {
     CGFloat W = self.window.bounds.size.width;
     UIView *head = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 120, W, 88), nil);
-    glyphButton(head, CGRectMake(W / 2 - 130, 20, 48, 48), @"backward.fill", @"SPTNowPlayingPreviousTrackButton");
+    UIView *previous = glyphButton(head, CGRectMake(W / 2 - 130, 20, 48, 48), @"backward.fill", @"SPTNowPlayingPreviousTrackButton");
+    UIImageView *previousStockArt = previous.subviews.firstObject;
+    StockSkipArtView *previousDrawnArt = [[StockSkipArtView alloc] initWithFrame:previous.bounds];
+    [previous addSubview:previousDrawnArt];
     _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView *play =
         [[_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView alloc] initWithFrame:CGRectMake(W / 2 - 24, 14, 48, 60)];
     play.accessibilityIdentifier = nil;   // DJ does not label it the normal way
@@ -838,10 +943,11 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
     [button addSubview:disc];
     [play addSubview:button];
     [head addSubview:play];
-    glyphButton(head, CGRectMake(W / 2 + 82, 20, 48, 48), @"forward.fill", @"SPTNowPlayingNextTrackButton");
+    UIView *next = glyphButton(head, CGRectMake(W / 2 + 82, 20, 48, 48), @"forward.fill", @"SPTNowPlayingNextTrackButton");
+    UIImageView *nextStockArt = next.subviews.firstObject;
     UIViewController *headUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
     headUnit.view = head;
-    [headUnit viewDidLayoutSubviews];
+    driveDJHead(headUnit);
 
     UIView *footer = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 260, W, 44), nil);
     UIStackView *row = [[UIStackView alloc] initWithFrame:CGRectMake(12, 0, W - 24, 44)];
@@ -865,7 +971,7 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
     [dj addSubview:djLabel];
     UIViewController *footerUnit = [_TtC19Endless_DJMusicImpl27DJMFooterUnitViewController new];
     footerUnit.view = footer;
-    [footerUnit viewDidLayoutSubviews];
+    driveDJFooter(footerUnit);
 
     // The other shape of the DJ head: Spotify's older head unit with SPTNowPlayingButton subclasses and
     // no PlayButtonView or normal identifiers. The class fallback must style these too.
@@ -873,6 +979,12 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
     SPTNowPlayingPreviousTrackButton *legacyPrevious = [[SPTNowPlayingPreviousTrackButton alloc] initWithFrame:CGRectMake(W / 2 - 130, 20, 48, 48)];
     SPTNowPlayingPlayButton *legacyPlay = [[SPTNowPlayingPlayButton alloc] initWithFrame:CGRectMake(W / 2 - 24, 14, 48, 60)];
     SPTNowPlayingNextTrackButton *legacyNext = [[SPTNowPlayingNextTrackButton alloc] initWithFrame:CGRectMake(W / 2 + 82, 20, 48, 48)];
+    UIImageView *legacyPreviousArt = [[UIImageView alloc] initWithFrame:legacyPrevious.bounds];
+    legacyPreviousArt.image = [UIImage systemImageNamed:@"backward.fill"];
+    [legacyPrevious addSubview:legacyPreviousArt];
+    UIImageView *legacyNextArt = [[UIImageView alloc] initWithFrame:legacyNext.bounds];
+    legacyNextArt.image = [UIImage systemImageNamed:@"forward.fill"];
+    [legacyNext addSubview:legacyNextArt];
     UIImageView *legacyIcon = [[UIImageView alloc] initWithFrame:legacyPlay.bounds];
     legacyIcon.image = [UIImage systemImageNamed:@"play.circle.fill"];
     [legacyPlay addSubview:legacyIcon];
@@ -882,10 +994,12 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
     [legacyHead addSubview:legacyNext];
     UIViewController *legacyUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
     legacyUnit.view = legacyHead;
-    [legacyUnit viewDidLayoutSubviews];
+    driveDJHead(legacyUnit);
     BOOL legacyPlayStyled = findClass(legacyPlay, SGRGlyphView.class) != nil;
     BOOL legacyPreviousStyled = findClass(legacyPrevious, SGRGlyphView.class) != nil;
     BOOL legacyNextStyled = findClass(legacyNext, SGRGlyphView.class) != nil;
+    BOOL oldSkipArtHidden = previousStockArt.alpha < 0.01 && nextStockArt.alpha < 0.01
+                            && previousDrawnArt.alpha < 0.01 && legacyPreviousArt.alpha < 0.01 && legacyNextArt.alpha < 0.01;
     BOOL legacyIconHidden = legacyIcon.alpha < 0.01;
     [legacyPlay applyIcon];
     BOOL legacyIconRehidden = legacyIcon.alpha < 0.01;
@@ -898,12 +1012,126 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
     BOOL djLabelKept = djLabel.alpha > 0.01 && !djLabel.hidden;
     BOOL lyricsAdded = findClass(footer, SGRGlyphButton.class) != nil;
     BOOL ok = playStyled && nameHidden && connectMasked && shareHidden && djVisible && djLabelKept && lyricsAdded
-              && legacyPlayStyled && legacyPreviousStyled && legacyNextStyled && legacyIconHidden && legacyIconRehidden;
-    NSLog(@"[harness] DJ checks: play styled %@, Connect name hidden %@, Connect masked %@, Share hidden %@, DJ button visible/label kept %@/%@, lyrics added %@, legacy play/prev/next %@/%@/%@, legacy icon hidden/rehidden %@/%@ -- %@",
+              && oldSkipArtHidden && legacyPlayStyled && legacyPreviousStyled && legacyNextStyled && legacyIconHidden && legacyIconRehidden;
+    NSLog(@"[harness] DJ checks: play styled %@, Connect name hidden %@, Connect masked %@, Share hidden %@, DJ button visible/label kept %@/%@, lyrics added %@, old skip art hidden %@, legacy play/prev/next %@/%@/%@, legacy icon hidden/rehidden %@/%@ -- %@",
           playStyled ? @"yes" : @"NO", nameHidden ? @"yes" : @"NO", connectMasked ? @"yes" : @"NO",
           shareHidden ? @"yes" : @"NO",           djVisible ? @"yes" : @"NO", djLabelKept ? @"yes" : @"NO", lyricsAdded ? @"yes" : @"NO",
-          legacyPlayStyled ? @"yes" : @"NO", legacyPreviousStyled ? @"yes" : @"NO", legacyNextStyled ? @"yes" : @"NO",
+          oldSkipArtHidden ? @"yes" : @"NO", legacyPlayStyled ? @"yes" : @"NO", legacyPreviousStyled ? @"yes" : @"NO", legacyNextStyled ? @"yes" : @"NO",
           legacyIconHidden ? @"yes" : @"NO", legacyIconRehidden ? @"yes" : @"NO", ok ? @"PASS" : @"FAIL");
+}
+
+// Issue #14's duplicate shape: a stock skip view drawing the bar-and-triangle and a real styled
+// button for the same role. Both match the role, so the hook must style both, keep the usable control
+// and hide the stock view rather than leaving two controls on top of each other.
+- (void)runDJDuplicateChecks {
+    CGFloat W = self.window.bounds.size.width;
+    UIView *head = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 120, W, 88), nil);
+
+    UIView *stockPrevious = box(head, StockSkipView.class, CGRectMake(W / 2 - 130, 20, 48, 48), @"SPTNowPlayingPreviousTrackButton");
+    StockSkipArtView *stockPreviousArt = [[StockSkipArtView alloc] initWithFrame:stockPrevious.bounds];
+    [stockPrevious addSubview:stockPreviousArt];
+    UIView *styledPrevious = box(head, MockEncoreButton.class, stockPrevious.frame, @"SPTNowPlayingPreviousTrackButton");
+
+    UIView *stockNext = box(head, StockSkipView.class, CGRectMake(W / 2 + 82, 20, 48, 48), @"SPTNowPlayingNextTrackButton");
+    StockSkipArtView *stockNextArt = [[StockSkipArtView alloc] initWithFrame:stockNext.bounds];
+    [stockNext addSubview:stockNextArt];
+    UIView *styledNext = box(head, MockEncoreButton.class, stockNext.frame, @"SPTNowPlayingNextTrackButton");
+
+    UIViewController *headUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    headUnit.view = head;
+    driveDJHead(headUnit);
+    driveDJHead(headUnit);   // the primary choice changes once both carry a glyph
+
+    // A stock skip view can contain the styled button instead of sitting beside it. The path down to
+    // the button must survive the parent's stock-art cleanup.
+    UIView *nestedHead = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 220, W, 88), nil);
+    UIView *nestedStock = box(nestedHead, StockSkipView.class, CGRectMake(W / 2 - 130, 20, 48, 48), @"SPTNowPlayingPreviousTrackButton");
+    StockSkipArtView *nestedStockArt = [[StockSkipArtView alloc] initWithFrame:nestedStock.bounds];
+    [nestedStock addSubview:nestedStockArt];
+    UIView *nestedStyled = box(nestedStock, MockEncoreButton.class, nestedStock.bounds, @"SPTNowPlayingPreviousTrackButton");
+    UIViewController *nestedUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    nestedUnit.view = nestedHead;
+    driveDJHead(nestedUnit);
+    driveDJHead(nestedUnit);
+
+    // A hidden stock control must not beat a visible styled wrapper just because it is a control.
+    UIView *hiddenHead = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 320, W, 88), nil);
+    MockEncoreButton *hiddenControl = (MockEncoreButton *)box(hiddenHead, MockEncoreButton.class, CGRectMake(W / 2 - 130, 20, 48, 48), @"SPTNowPlayingNextTrackButton");
+    hiddenControl.hidden = YES;
+    UIView *visibleWrapper = box(hiddenHead, UIView.class, CGRectMake(W / 2 + 82, 20, 48, 48), @"SPTNowPlayingNextTrackButton");
+    StockSkipArtView *visibleWrapperArt = [[StockSkipArtView alloc] initWithFrame:visibleWrapper.bounds];
+    [visibleWrapper addSubview:visibleWrapperArt];
+    UIViewController *hiddenUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    hiddenUnit.view = hiddenHead;
+    driveDJHead(hiddenUnit);
+
+    // The role marker can be on a wrapper and the tappable button inside it can be unlabelled. The
+    // wrapper's own drawn art and layer must go, while the button and its new glyph stay.
+    UIView *wrappedHead = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 420, W, 88), nil);
+    UIView *wrappedStock = box(wrappedHead, StockSkipView.class, CGRectMake(W / 2 - 130, 20, 48, 48), @"SPTNowPlayingPreviousTrackButton");
+    StockSkipArtView *wrappedArt = [[StockSkipArtView alloc] initWithFrame:wrappedStock.bounds];
+    [wrappedStock addSubview:wrappedArt];
+    CALayer *wrappedLayer = [CALayer layer];
+    wrappedLayer.frame = wrappedStock.bounds;
+    wrappedLayer.backgroundColor = UIColor.redColor.CGColor;
+    [wrappedStock.layer addSublayer:wrappedLayer];
+    UIView *wrappedButton = [[MockEncoreButton alloc] initWithFrame:wrappedStock.bounds];
+    [wrappedStock addSubview:wrappedButton];
+    UIViewController *wrappedUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    wrappedUnit.view = wrappedHead;
+    driveDJHead(wrappedUnit);
+    driveDJHead(wrappedUnit);
+
+    // The role marker can sit on a UIControl wrapper around the actual button. The wrapper must not
+    // win and have its only tappable child hidden.
+    UIView *controlHead = box(self.window.rootViewController.view, UIView.class, CGRectMake(0, 520, W, 88), nil);
+    UIView *controlWrapper = box(controlHead, MockEncoreButton.class, CGRectMake(W / 2 + 82, 20, 48, 48), @"SPTNowPlayingNextTrackButton");
+    StockSkipArtView *controlWrapperArt = [[StockSkipArtView alloc] initWithFrame:controlWrapper.bounds];
+    [controlWrapper addSubview:controlWrapperArt];
+    UIView *controlWrapperButton = box(controlWrapper, MockEncoreButton.class, controlWrapper.bounds, nil);
+    [(UIControl *)controlWrapper addTarget:self action:@selector(wrapperActionTapped) forControlEvents:UIControlEventTouchUpInside];
+    [(UIControl *)controlWrapperButton addTarget:self action:@selector(primaryActionTapped) forControlEvents:UIControlEventTouchUpInside];
+    UIViewController *controlUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    controlUnit.view = controlHead;
+    driveDJHead(controlUnit);
+    [(UIControl *)controlWrapper sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+    // The DJ head can lay out before it is attached. De-duplication must not wait for a window.
+    UIView *offscreenHead = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 88)];
+    UIView *offscreenStock = box(offscreenHead, StockSkipView.class, CGRectMake(W / 2 - 130, 20, 48, 48), @"SPTNowPlayingPreviousTrackButton");
+    UIView *offscreenStyled = box(offscreenHead, MockEncoreButton.class, offscreenStock.frame, @"SPTNowPlayingPreviousTrackButton");
+    UIViewController *offscreenUnit = [_TtC19Endless_DJMusicImpl25DJMHeadUnitViewController new];
+    offscreenUnit.view = offscreenHead;
+    driveDJHead(offscreenUnit);
+
+    BOOL stockPreviousHidden = stockPrevious.alpha < 0.01;
+    BOOL stockNextHidden = stockNext.alpha < 0.01;
+    BOOL styledPreviousGlyph = findClass(styledPrevious, SGRGlyphView.class) != nil && styledPrevious.alpha > 0.01;
+    BOOL styledNextGlyph = findClass(styledNext, SGRGlyphView.class) != nil && styledNext.alpha > 0.01;
+    BOOL nestedStockHidden = nestedStockArt.alpha < 0.01;
+    BOOL nestedStyledKept = findClass(nestedStyled, SGRGlyphView.class) != nil && nestedStyled.alpha > 0.01;
+    BOOL hiddenControlGone = hiddenControl.alpha < 0.01;
+    BOOL visibleWrapperStyled = findClass(visibleWrapper, SGRGlyphView.class) != nil && visibleWrapper.alpha > 0.01;
+    BOOL visibleWrapperArtHidden = visibleWrapperArt.alpha < 0.01;
+    BOOL wrappedStockHidden = wrappedArt.alpha < 0.01 && wrappedLayer.hidden;
+    BOOL wrappedButtonStyled = findClass(wrappedButton, SGRGlyphView.class) != nil && wrappedButton.alpha > 0.01;
+    BOOL controlWrapperHidden = controlWrapperArt.alpha < 0.01;
+    BOOL controlWrapperButtonStyled = findClass(controlWrapperButton, SGRGlyphView.class) != nil && controlWrapperButton.alpha > 0.01;
+    BOOL controlWrapperActionSuppressed = sg_wrapperTaps == 0 && sg_primaryTaps == 0;
+    BOOL offscreenStockHidden = offscreenStock.alpha < 0.01;
+    BOOL offscreenStyledGlyph = findClass(offscreenStyled, SGRGlyphView.class) != nil && offscreenStyled.alpha > 0.01;
+    BOOL ok = stockPreviousHidden && stockNextHidden && styledPreviousGlyph && styledNextGlyph
+              && nestedStockHidden && nestedStyledKept && hiddenControlGone && visibleWrapperStyled && visibleWrapperArtHidden
+              && wrappedStockHidden && wrappedButtonStyled && controlWrapperHidden && controlWrapperButtonStyled
+              && controlWrapperActionSuppressed && offscreenStockHidden && offscreenStyledGlyph;
+    NSLog(@"[harness] DJ duplicate checks: stock prev/next hidden %@/%@, styled prev/next glyphs %@/%@, nested stock art hidden/styled kept %@/%@, hidden control gone %@, visible wrapper styled/art hidden %@/%@, wrapper stock art hidden/button styled %@/%@, control wrapper art hidden/button styled/action suppressed %@/%@/%@, offscreen stock hidden/styled glyph %@/%@ -- %@",
+          stockPreviousHidden ? @"yes" : @"NO", stockNextHidden ? @"yes" : @"NO",
+          styledPreviousGlyph ? @"yes" : @"NO", styledNextGlyph ? @"yes" : @"NO",
+          nestedStockHidden ? @"yes" : @"NO", nestedStyledKept ? @"yes" : @"NO",
+          hiddenControlGone ? @"yes" : @"NO", visibleWrapperStyled ? @"yes" : @"NO",
+          visibleWrapperArtHidden ? @"yes" : @"NO", wrappedStockHidden ? @"yes" : @"NO", wrappedButtonStyled ? @"yes" : @"NO", controlWrapperHidden ? @"yes" : @"NO",
+          controlWrapperButtonStyled ? @"yes" : @"NO", controlWrapperActionSuppressed ? @"yes" : @"NO", offscreenStockHidden ? @"yes" : @"NO", offscreenStyledGlyph ? @"yes" : @"NO",
+          ok ? @"PASS" : @"FAIL");
 }
 
 // One track, then another album's at 8 s, its picture on the screens 0.4 s later.

@@ -68,6 +68,11 @@ void SGRPlayerLyricsChanged(void);
 #define SGRKeyPlayerKaraokeButton @"spotifyglass.redesign.player.karaokeButton"
 #define SGRKeyPlayerTranslateButton @"spotifyglass.redesign.player.translateButton"
 
+// The device picker, as a glyph beside the title row's save button instead of a footer control
+// (issue #17): the footer's Connect button is put away while this is up. Safe to call on every
+// information-unit layout; a unit without a save button leaves it hidden.
+void SGRPlayerPlaceDeviceGlyph(UIViewController *unit);
+
 // The system volume slider below the player controls.
 #define SGRKeyPlayerVolume @"spotifyglass.redesign.player.volume"
 #define SGRKeyHidePlayerVolume @"spotifyglass.redesign.player.hideVolume"

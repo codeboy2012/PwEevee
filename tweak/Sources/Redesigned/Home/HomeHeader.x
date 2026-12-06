@@ -123,8 +123,9 @@ static UIVisualEffectView *barIn(UIView *wrapper) {
         sg_barMask.locations = @[@0, @0.45, @1];
         sg_bar.layer.mask = sg_barMask;
         sg_barTint = [CAGradientLayer layer];
-        sg_barTint.colors = @[(id)[UIColor colorWithWhite:0 alpha:0.92].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.55].CGColor,
-                              (id)[UIColor colorWithWhite:0 alpha:0].CGColor];
+        sg_barTint.colors = @[(id)[SGRNeutralField() colorWithAlphaComponent:0.94].CGColor,
+                              (id)[SGRWarmAmber() colorWithAlphaComponent:0.20].CGColor,
+                              (id)[UIColor clearColor].CGColor];
         sg_barTint.locations = @[@0, @0.5, @1];
         [sg_bar.contentView.layer addSublayer:sg_barTint];
     }

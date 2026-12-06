@@ -31,13 +31,26 @@ void SGSetInt(NSString *key, NSInteger value) {
 NSString *const SGFlagOverridePrefix = @"spotifyglass.flag.";
 
 id SGFlagOverride(NSString *key) {
-    return [NSUserDefaults.standardUserDefaults objectForKey:[SGFlagOverridePrefix stringByAppendingString:key]];
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    id value = [store objectForKey:[SGFlagOverridePrefix stringByAppendingString:key]];
+    if (value) return value;
+    // EeveeSpotify's own flag browser uses eeveeFlagOverrides. Read it here too, so an override written by
+    // either side is the one the other sees after the two settings surfaces were merged.
+    NSDictionary *eevee = [store dictionaryForKey:@"eeveeFlagOverrides"];
+    return [eevee isKindOfClass:NSDictionary.class] ? eevee[key] : nil;
 }
 
 void SGSetFlagOverride(NSString *key, id value) {
-    key = [SGFlagOverridePrefix stringByAppendingString:key];
-    if (value) [NSUserDefaults.standardUserDefaults setObject:value forKey:key];
-    else [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    NSString *own = [SGFlagOverridePrefix stringByAppendingString:key];
+    if (value) [store setObject:value forKey:own];
+    else [store removeObjectForKey:own];
+    // Keep EeveeSpotify's dictionary in step as well: its hooks force the same Spotify flag for its own paths.
+    NSMutableDictionary *eevee = [[store dictionaryForKey:@"eeveeFlagOverrides"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (value) eevee[key] = value;
+    else [eevee removeObjectForKey:key];
+    if (eevee.count) [store setObject:eevee forKey:@"eeveeFlagOverrides"];
+    else [store removeObjectForKey:@"eeveeFlagOverrides"];
 }
 
 void SGMigrateKey(NSString *from, NSString *to) {

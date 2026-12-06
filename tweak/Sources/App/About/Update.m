@@ -15,6 +15,10 @@ static NSString *const kFeed = @"spotifyglass.update.feed";
 static NSString *const kFeedBuild = @"spotifyglass.update.feedBuild";
 static NSString *const kFeedError = @"spotifyglass.update.feedError";
 static NSString *const kLastAlert = @"spotifyglass.update.lastAlert";
+static NSString *const kLastCheck = @"spotifyglass.update.lastCheck";
+static NSArray<NSString *> *updateKeys(void) {
+    return @[@"stable", @"nightly", @"alpha", @"rc"];
+}
 
 static BOOL sg_running;
 
@@ -60,19 +64,20 @@ static NSArray<NSDictionary *> *buttonsFrom(id value, NSUInteger limit) {
 #pragma mark - versions
 
 NSArray<NSString *> *SGUpdateChannelChoices(void) {
-    return @[@"Stable", @"Nightly", @"Alpha"];
+    return @[@"Stable", @"Beta"];
 }
 
+// Beta is the one prerelease lane now: every alpha, nightly and RC lands there, together with stable.
 NSInteger SGUpdateDefaultChannelIndex(void) {
     NSString *version = @(SG_VERSION).lowercaseString;
-    if ([version containsString:@"nightly"]) return 1;
-    if ([version containsString:@"alpha"] || [version containsString:@"beta"] || [version containsString:@"dev"]) return 2;
+    for (NSString *word in @[@"alpha", @"beta", @"nightly", @"rc", @"dev"])
+        if ([version containsString:word]) return 1;
     return 0;
 }
 
 static NSInteger selectedChannelIndex(void) {
     NSInteger index = SGInt(SGUpdateChannelKey, SGUpdateDefaultChannelIndex());
-    return MAX(0, MIN(2, index));
+    return MAX(0, MIN(1, index));
 }
 
 static BOOL alertApplies(NSDictionary *alert) {
@@ -94,7 +99,7 @@ static NSDictionary *feedFrom(NSData *data) {
     if (![json isKindOfClass:NSDictionary.class]) return nil;
 
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
-    for (NSString *key in @[@"stable", @"nightly", @"alpha"]) {
+    for (NSString *key in updateKeys()) {
         NSString *version = clipped(json[key], 40);
         if (version.length) out[key] = version;
     }
@@ -137,7 +142,7 @@ static NSDictionary *releaseEntry(NSString **versionOut) {
     NSDictionary *stored = feed();
     NSDictionary *releases = [stored[@"releases"] isKindOfClass:NSDictionary.class] ? stored[@"releases"] : nil;
     NSMutableDictionary<NSString *, NSString *> *versions = [NSMutableDictionary dictionary];
-    for (NSString *key in @[@"stable", @"nightly", @"alpha"]) {
+    for (NSString *key in updateKeys()) {
         id entry = releases[key];
         // The channel field is canonical; a release entry is only its metadata.
         NSString *version = clipped(stored[key], 40);
@@ -149,7 +154,7 @@ static NSDictionary *releaseEntry(NSString **versionOut) {
     if (versionOut) *versionOut = bestVersion;
     if (!bestVersion.length) return nil;
     NSString *plain = SGVersionWithoutTag(bestVersion).lowercaseString;
-    for (NSString *key in @[@"stable", @"nightly", @"alpha"]) {
+    for (NSString *key in updateKeys()) {
         NSString *version = versions[key];
         if (!version.length || ![SGVersionWithoutTag(version).lowercaseString isEqualToString:plain]) continue;
         id entry = releases[key];
@@ -178,6 +183,27 @@ SGUpdateRelease *SGUpdateNewestRelease(void) {
 NSString *SGUpdateVersion(void) {
     NSString *version = SGUpdateNewestRelease().version;
     return SGUpdateOffers(version, @(SG_VERSION)) ? version : nil;
+}
+
+BOOL SGUpdateIsChecking(void) {
+    return sg_running;
+}
+
+// What the row beside the check says: the request in flight, the last time GitHub answered, or the
+// reason the last answer was unusable. A relative time keeps the row honest without a second timer.
+NSString *SGUpdateLastCheckText(void) {
+    if (sg_running) return @"Asking GitHub…";
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    NSString *error = SGUpdateFeedErrorText();
+    NSDate *last = [store objectForKey:kLastCheck];
+    if (![last isKindOfClass:NSDate.class]) return error.length ? @"GitHub error" : @"Not checked yet";
+    NSTimeInterval age = MAX(0, -last.timeIntervalSinceNow);
+    NSString *when;
+    if (age < 60) when = @"Checked just now";
+    else if (age < 3600) when = [NSString stringWithFormat:@"Checked %ldm ago", (long)(age / 60)];
+    else if (age < 86400) when = [NSString stringWithFormat:@"Checked %ldh ago", (long)(age / 3600)];
+    else when = [NSString stringWithFormat:@"Checked %ldd ago", (long)(age / 86400)];
+    return error.length ? [NSString stringWithFormat:@"GitHub error · %@", when] : when;
 }
 
 NSString *SGUpdateFeedErrorText(void) {
@@ -285,11 +311,15 @@ static void ask(NSString *url, void (^done)(NSDictionary *feed, NSInteger status
 void SGCheckForUpdate(void) {
     if (sg_running) return;
     sg_running = YES;
+    // The page may be open: swap the row to its spinner and "Asking GitHub…" before the request leaves.
+    [NSNotificationCenter.defaultCenter postNotificationName:SGModPageRedrawNotification object:nil];
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
 
-    ask(kFeedURL, ^(NSDictionary *parsed, NSInteger status, NSError *error) {
+    NSString *fresh = [kFeedURL stringByAppendingFormat:@"?t=%.0f", NSDate.date.timeIntervalSince1970];
+    ask(fresh, ^(NSDictionary *parsed, NSInteger status, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             sg_running = NO;
+            [store setObject:NSDate.date forKey:kLastCheck];
             if (!parsed) {
                 NSString *message;
                 if (status && status != 200) message = [NSString stringWithFormat:@"GitHub returned HTTP %ld", (long)status];
@@ -301,8 +331,9 @@ void SGCheckForUpdate(void) {
                 [store setObject:parsed forKey:kFeed];
                 [store setObject:@(SG_VERSION) forKey:kFeedBuild];
                 [store removeObjectForKey:kFeedError];
-                SGLog(@"update feed: stable %@, nightly %@, alpha %@",
-                      parsed[@"stable"] ?: @"none", parsed[@"nightly"] ?: @"none", parsed[@"alpha"] ?: @"none");
+                SGLog(@"update feed: stable %@, nightly %@, alpha %@, rc %@",
+                      parsed[@"stable"] ?: @"none", parsed[@"nightly"] ?: @"none",
+                      parsed[@"alpha"] ?: @"none", parsed[@"rc"] ?: @"none");
                 showPendingAlert();
             }
             [NSNotificationCenter.defaultCenter postNotificationName:SGUpdateCheckedNotification object:nil];
@@ -359,15 +390,17 @@ void SGOpenIssueEmail(void) {
 
 SGModRow *SGLatestReleaseRow(void) {
     SGModRow *row = SGStatActionRow(@"Latest release", @"Tap for the release notes", ^NSString *{
+        if (SGUpdateIsChecking()) return @"Asking GitHub…";
         SGUpdateRelease *release = SGUpdateNewestRelease();
-        if (SGUpdateFeedErrorText().length) return @"—";
-        if (!release.version.length) return @"Checking…";
+        if (SGUpdateFeedErrorText().length) return @"GitHub error";
+        if (!release.version.length) return @"Not checked yet";
         return SGUpdateVersion() ? [release.version stringByAppendingString:@" · new"] : release.version;
     }, ^{
         SGShowRelease(SGUpdateNewestRelease());
     });
     row.symbol = @"sparkles";
     row.refreshOn = SGUpdateCheckedNotification;   // the page reads the row again when a check lands
+    row.busy = ^BOOL { return SGUpdateIsChecking(); };
     return row;
 }
 

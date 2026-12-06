@@ -1062,7 +1062,6 @@
  "Sing could not keep up with playback. The original audio will continue.": "Sing çalmaya yetişemedi. Orijinal ses devam edecek.",
  "Sing is unavailable over AirPlay.": "Sing AirPlay üzerinden kullanılamaz.",
  "Sing is unavailable until it is downloaded again (%@).": "Sing yeniden indirilene kadar kullanılamaz (%@).",
- "Sing needs a supported Spotify audio source with local 44.1 kHz stereo playback. Start a song on this iPhone and try again.": "Sing, yerel 44,1 kHz stereo çalma destekleyen bir Spotify ses kaynağı gerektirir. Bu iPhone'da bir şarkı başlat ve tekrar dene.",
  "Sing needs its voice model, %@, before its microphone shows in the lyrics.": "Mikrofonunun şarkı sözlerinde görünmesi için Sing'in ses modeline (%@) ihtiyacı var.",
  "Sing separates a song's vocals on this iPhone with a voice model that needs iOS 18. This iPhone runs iOS %@.": "Sing, bir şarkının vokallerini bu iPhone'da iOS 18 gerektiren bir ses modeliyle ayırır. Bu iPhone iOS %@ kullanıyor.",
  "Sing stopped": "Sing durdu",

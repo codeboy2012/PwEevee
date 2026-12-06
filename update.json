@@ -1,27 +1,28 @@
 {
-  "stable": "3.1.6.1",
-  "nightly": "2.1.0-pre",
-  "alpha": "3.5.8.7-alpha",
-  "version": "3.5.9",
+  "version": "3.6.0",
   "buildSpotify": "9.2.4",
+  "stable": "3.6.0",
+  "nightly": "2.1.0-pre",
+  "rc": "3.5.9-rc.4",
+  "alpha": "3.5.8.7-alpha",
   "releases": {
     "stable": {
-      "version": "3.1.6.1",
-      "tag": "v3.1.6.1",
-      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.1.6.1",
-      "notes": "This release introduces an expanded app icon system, additional customization options, and improvements to the build and packaging pipeline.\n\nAdded 10 custom alternate app icons, each with its own name and preview.\nAdded support for custom alternate app icons on iOS 17 and newer.\nUpdated the primary app icon.\nImproved icon registration for iPhone and iPad.",
+      "version": "3.6.0",
+      "tag": "v3.6.0",
+      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0",
+      "notes": "Stable release · finished, untested · published 6 December 2026\n\nPwEevee 3.6.0 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. This is the release for the\nfinished 3.6.0 tree. It has not been installed, launched or played on a physical device.",
       "install": [
         {
           "title": "Install with SideStore",
-          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.1.6.1%2FPwEevee-3.1.6.1.ipa"
+          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.0%2FPwEevee-3.6.0.ipa"
         },
         {
           "title": "Install with LiveContainer",
-          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.1.6.1%2FPwEevee-3.1.6.1.ipa"
+          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.0%2FPwEevee-3.6.0.ipa"
         },
         {
           "title": "Install with AltStore",
-          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.1.6.1%2FPwEevee-3.1.6.1.ipa"
+          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.0%2FPwEevee-3.6.0.ipa"
         },
         {
           "title": "Sideloadly (desktop)",
@@ -32,7 +33,8 @@
           "url": "https://esign-ios.app/"
         }
       ],
-      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.1.6.1/PwEevee-3.1.6.1.ipa"
+      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa",
+      "size": 224475533
     },
     "nightly": {
       "version": "2.1.0-pre",
@@ -69,6 +71,36 @@
         }
       ],
       "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.8.7-alpha/PwEevee-3.5.8.7-alpha.ipa"
+    },
+    "rc": {
+      "version": "3.5.9-rc.4",
+      "size": 274501408,
+      "tag": "v3.5.9-rc.4",
+      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.4",
+      "notes": "Release candidate 4 for 3.5.9 on Spotify 9.2.4. RC builds are published to the Beta channel.",
+      "install": [
+        {
+          "title": "Install with SideStore",
+          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.9-rc.4%2FPwEevee-3.5.9-rc.4.ipa"
+        },
+        {
+          "title": "Install with LiveContainer",
+          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.9-rc.4%2FPwEevee-3.5.9-rc.4.ipa"
+        },
+        {
+          "title": "Install with AltStore",
+          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.5.9-rc.4%2FPwEevee-3.5.9-rc.4.ipa"
+        },
+        {
+          "title": "Sideloadly (desktop)",
+          "url": "https://sideloadly.io/"
+        },
+        {
+          "title": "eSign (download)",
+          "url": "https://esign-ios.app/"
+        }
+      ],
+      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.5.9-rc.4/PwEevee-3.5.9-rc.4.ipa"
     }
   },
   "alerts": [

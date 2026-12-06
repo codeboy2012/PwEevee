@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write a published release into update.json, the feed the app reads.
 
-A release gives its channel (alpha, nightly or stable) a version, the release page, the IPA's download
+A release gives its channel (stable, rc, alpha or nightly) a version, the release page, the IPA's download
 URL when the release carries one, a short plain-text "what's new", and the on-device install buttons
 that the release can hand to SideStore, LiveContainer and AltStore. The alerts array belongs to the
 team and is never touched here.
@@ -20,7 +20,7 @@ import re
 import urllib.parse
 import urllib.request
 
-from release_common import channel_of, refuse_rc, version_key, version_of
+from release_common import channel_of, version_key, version_of
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FEED = ROOT / "update.json"
@@ -122,7 +122,6 @@ def main():
 
     tag = release.get("tag_name") or args.tag
     version = version_of(tag)
-    refuse_rc(tag)
     channel = channel_of(version)
     feed = json.loads(FEED.read_text(encoding="utf-8"))
 
@@ -142,7 +141,7 @@ def main():
         feed["version"] = version
     feed.setdefault("releases", {})[channel] = entry
     feed.setdefault("alerts", [])
-    ordered = {key: feed[key] for key in ("version", "buildSpotify", "stable", "nightly", "alpha",
+    ordered = {key: feed[key] for key in ("version", "buildSpotify", "stable", "nightly", "rc", "alpha",
                                           "releases", "alerts")
                if key in feed}
     text = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"

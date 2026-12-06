@@ -18,6 +18,18 @@ BOOL SGEeveeSpotifyInBuild(void) { return sgEeveeLoaded || sgEeveeBundled; }
 BOOL SGEeveeSpotifyPresent(void) { return sgEeveeLoaded || sgEeveeBundled; }
 BOOL SGEeveeEnvFlag(NSString *name) { return NO; }
 
+// The network task harness predates the Eevee-first premium routing. Keep the same ownership
+// contract here so the response-path checks below still exercise AdNetwork.x as a whole.
+BOOL SGPremiumEeveeOwns(void) {
+    if (!(sgEeveeLoaded || sgEeveeBundled)) return NO;
+    id type = [NSUserDefaults.standardUserDefaults objectForKey:@"patchType"];
+    return type == nil || [type integerValue] == 2;
+}
+BOOL SGPremiumFallbackActive(void) { return !SGPremiumEeveeOwns() && SGFlag(@"SGFakePremium", YES); }
+BOOL SGPremiumSessionAuthenticated(void) { return YES; }
+void SGPremiumObserveResponse(NSURL *url, NSData *body, NSError *error) {}
+NSString *SGPremiumRoutingStatus(void) { return SGPremiumEeveeOwns() ? @"EeveeSpotify primary" : @"PwEevee fallback · signed in"; }
+
 @interface SGRequestTask : NSURLSessionTask
 @property(nonatomic) NSURLRequest *current;
 @property(nonatomic) NSURLRequest *original;
@@ -138,8 +150,20 @@ int main(void) {
         sgEeveeLoaded = YES;
         require(eeveeOwnsResponses(), @"EeveeSpotify ownership survives the image registering later");
         SGRequestTask *ownedCustomize = requestTask(@"https://spclient.wg.spotify.com/v1/customize");
-        require(!holds(ownedCustomize, [@"body" dataUsingEncoding:NSUTF8StringEncoding]),
-                @"An Eevee-owned response is not buffered by PwEevee");
+        require(holds(ownedCustomize, [@"body" dataUsingEncoding:NSUTF8StringEncoding]),
+                @"An Eevee-owned customize is buffered only for account observation");
+        // Account and logout probes stay observed while Eevee owns premium, so the fallback has a
+        // real session to use if Eevee is later disabled. Config bodies stay untouched.
+        require(classify([NSURL URLWithString:@"https://spclient.wg.spotify.com/account/v1/me"]) == SGNetObserve,
+                @"Account responses are observed under Eevee ownership");
+        require(classify([NSURL URLWithString:@"https://spclient.wg.spotify.com/v1/logout"]) == SGNetObserve,
+                @"Logout responses are observed under Eevee ownership");
+        require(classify([NSURL URLWithString:@"https://spclient.wg.spotify.com/v1/bootstrap"]) == SGNetObserve,
+                @"Eevee-owned bootstrap is observed but delivered untouched");
+        require(classify([NSURL URLWithString:@"https://spclient.wg.spotify.com/v1/customize"]) == SGNetObserve,
+                @"Eevee-owned customize is observed but delivered untouched");
+        require(classify([NSURL URLWithString:@"https://spclient.wg.spotify.com/ads/v2/config"]) == SGNetPass,
+                @"EeveeSpotify remains the owner of ad blocking while it owns premium");
         puts("PASS: unsupported and aggregate task passthrough; media resume; login/refetch rules; ad blocking; config rewrite and 304 replay; Eevee ownership race");
     }
     return 0;

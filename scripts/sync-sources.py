@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Rebuild the channel sources in one canonical shape from GitHub releases.
 
-The release flag is the channel rule: a GitHub release marked **prerelease** belongs in Beta;
-every other published release belongs in Stable. Beta is the new source for release candidates,
-alphas and pre builds. Stable, Alpha and Nightly keep the channel identities they already had:
-the old Alpha and Nightly source URLs still work, but they are legacy links and are not moved
-forward by this script.
+The version suffix is the channel rule, because GitHub's prerelease flag is optional: an RC, alpha or
+pre build belongs in Beta; every stable release belongs in Stable. Beta is the source for release candidates,
+alphas and pre builds.
 
 The script keeps each source's history, adds or refreshes the newest release in Stable and Beta,
 normalises every source to the same keys, app metadata and `<CHANNEL> —` version labels, and can
@@ -28,17 +26,15 @@ import re
 import sys
 import urllib.request
 
-from release_common import version_key, version_of
+from release_common import audience_of, version_key, version_of
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPOSITORY = "codeboy2012/PwEevee"
 SOURCES = {
     "stable": ROOT / "source-stable.json",
     "beta": ROOT / "source-beta.json",
-    "alpha": ROOT / "source-alpha.json",
-    "nightly": ROOT / "source-nightly.json",
 }
-LABELS = {"stable": "STABLE", "beta": "BETA", "alpha": "ALPHA", "nightly": "NIGHTLY"}
+LABELS = {"stable": "STABLE", "beta": "BETA"}
 META = {
     "stable": {
         "name": "PwEevee Stable",
@@ -52,18 +48,6 @@ META = {
         "subtitle": "PwEevee's prereleases",
         "appSubtitle": "Beta builds only",
     },
-    "alpha": {
-        "name": "PwEevee Alpha",
-        "identifier": "com.codeboy2012.source.alpha",
-        "subtitle": "Legacy alpha releases",
-        "appSubtitle": "Alpha builds only",
-    },
-    "nightly": {
-        "name": "PwEevee Nightly",
-        "identifier": "com.codeboy2012.source.nightly",
-        "subtitle": "Legacy nightly release",
-        "appSubtitle": "Nightly build only",
-    },
 }
 SOURCE_KEYS = ["name", "identifier", "subtitle", "description", "iconURL", "headerURL",
                "tintColor", "featuredApps", "apps", "news"]
@@ -74,17 +58,13 @@ VERSION_KEYS = ["version", "date", "downloadURL", "size", "minOSVersion", "local
 NEWS_KEYS = ["title", "identifier", "caption", "date", "tintColor", "notify", "url", "imageURL"]
 CHANNEL_BLURB = {
     "stable": "PwEevee's finished releases, and only those.",
-    "beta": ("PwEevee's prereleases, and only those. Every GitHub prerelease mod build lands here, "
-             "including release candidates; the one historical nightly base stays in Nightly."),
-    "alpha": ("The old Alpha source, kept for existing links. New prereleases are in PwEevee "
-              "Beta, while this link remains available for the alpha releases it already lists."),
-    "nightly": ("The old Nightly source, kept for existing links. It holds the one historical "
-                "nightly; new prereleases are in PwEevee Beta."),
+    "beta": "PwEevee's prereleases, and only those. Every alpha and RC mod build lands here, "
+            "including release candidates.",
 }
 SOURCE_TAIL = (
     "\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so "
-    "installing one replaces whatever PwEevee or Spotify was there before. The old Alpha and "
-    "Nightly links still work as legacy sources. Source, GPL-3.0 licence and issues: "
+    "installing one replaces whatever PwEevee or Spotify was there before. "
+    "Source, GPL-3.0 licence and issues: "
     "github.com/codeboy2012/PwEevee."
 )
 
@@ -274,17 +254,6 @@ def load_source(path):
         raise SystemExit(f"cannot read {path.name}: {error}")
 
 
-def beta_from_alpha(alpha):
-    data = json.loads(json.dumps(alpha))
-    data["identifier"] = META["beta"]["identifier"]
-    data["name"] = META["beta"]["name"]
-    app = data["apps"][0]
-    top = app["versions"][0]
-    data["description"] = source_description("beta", top["version"])
-    app["localizedDescription"] = app_description("beta", app["versions"])
-    return normalize_source(data, "beta")
-
-
 def merge_release(data, release, channel, allow_older=False, require_named=False):
     """Put this release in a channel, refreshing an existing entry or adding a new one."""
     entry = entry_for(release, channel, require_named=require_named)
@@ -351,7 +320,7 @@ def drop_duplicate_assets(data, canonical_versions):
 
 def latest_by_channel(releases, channel):
     wanted = [release for release in releases
-              if bool(release.get("prerelease")) == (channel == "beta")
+              if audience_of(version_of(release.get("tag_name", ""))) == channel
               and (release.get("tag_name") or "")]
     if not wanted:
         return None
@@ -366,60 +335,34 @@ def sync(releases, check=False, write=True, tag=None):
         target = next((release for release in releases if release.get("tag_name") == tag), None)
         if target is None:
             raise SystemExit(f"{tag} is not in the GitHub release list")
-    missing_beta = not SOURCES["beta"].exists()
     for channel in ("stable", "beta"):
-        if channel == "beta" and missing_beta:
-            data = beta_from_alpha(load_source(SOURCES["alpha"]))
-            changed = True
-        else:
-            data = normalize_source(load_source(SOURCES[channel]), channel)
+        data = normalize_source(load_source(SOURCES[channel]), channel)
         latest = latest_by_channel(releases, channel)
         if latest is not None and not merge_release(data, latest, channel, require_named=True):
             raise SystemExit(f"the newest {channel} release {latest.get('tag_name')!r} has no usable PwEevee IPA")
-        if target is not None and bool(target.get("prerelease")) == (channel == "beta"):
+        if target is not None and audience_of(version_of(target.get("tag_name", ""))) == channel:
             if not merge_release(data, target, channel, allow_older=True, require_named=True):
                 raise SystemExit(f"{tag} has no usable PwEevee IPA for {channel}")
         if channel == "beta":
             # Beta is not just the newest entry: every historical prerelease mod build belongs here.
             canonical = set()
             for release in releases:
-                if release.get("prerelease") and not release.get("draft"):
+                if audience_of(version_of(release.get("tag_name", ""))) == "beta" and not release.get("draft"):
                     canonical.add(version_of(release.get("tag_name", "")))
                     merge_release(data, release, channel, allow_older=True, require_named=True)
             drop_duplicate_assets(data, canonical)
         data = normalize_source(data, channel)
         text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         if check:
-            if missing_beta and channel == "beta":
-                print(f"{SOURCES[channel].name} does not exist yet", file=sys.stderr)
-            elif SOURCES[channel].read_text(encoding="utf-8") != text:
+            if SOURCES[channel].read_text(encoding="utf-8") != text:
                 print(f"{SOURCES[channel].name} is not in the current {channel} source shape", file=sys.stderr)
                 changed = True
         else:
-            if missing_beta and channel == "beta":
-                if write:
-                    write_source(SOURCES[channel], data)
-                changed = True
-            elif SOURCES[channel].read_text(encoding="utf-8") != text:
+            if SOURCES[channel].read_text(encoding="utf-8") != text:
                 if write:
                     write_source(SOURCES[channel], data)
                 changed = True
             print(f"{channel}: {data['apps'][0]['version']} · {SOURCES[channel].name}")
-
-    # The old links are legacy channels, but they still get the same shape.
-    for channel in ("alpha", "nightly"):
-        data = normalize_source(load_source(SOURCES[channel]), channel)
-        text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-        if check:
-            if SOURCES[channel].read_text(encoding="utf-8") != text:
-                print(f"{SOURCES[channel].name} is not in the canonical source shape", file=sys.stderr)
-                changed = True
-        else:
-            if SOURCES[channel].read_text(encoding="utf-8") != text:
-                if write:
-                    write_source(SOURCES[channel], data)
-                changed = True
-            print(f"{channel}: {data['apps'][0]['version']} · {SOURCES[channel].name} (legacy)")
     return changed
 
 

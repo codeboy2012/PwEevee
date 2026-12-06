@@ -16,7 +16,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from release_common import channel_of, is_rc, refuse_rc
+from release_common import audience_of, channel_of, is_rc
 
 VERSION = "3.5.9"
 SIZE = 274463379
@@ -36,7 +36,7 @@ class ReleaseFlowTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temp.name)
         for name in ("README.md", "CHANGELOG.md", "update.json", "source-stable.json",
-                     "source-beta.json", "source-alpha.json", "source-nightly.json"):
+                     "source-beta.json"):
             shutil.copy(ROOT / name, self.root / name)
         (self.root / "landing").mkdir()
         shutil.copy(ROOT / "landing" / "index.html", self.root / "landing" / "index.html")
@@ -47,35 +47,59 @@ class ReleaseFlowTest(unittest.TestCase):
         self.docs.CHANGELOG = self.root / "CHANGELOG.md"
         self.docs.LANDING = self.root / "landing" / "index.html"
         self.docs.VERSION_FILE = self.root / "update.json"
-        self.docs.SOURCES = (self.root / "source-stable.json", self.root / "source-beta.json",
-                             self.root / "source-alpha.json", self.root / "source-nightly.json")
+        self.docs.SOURCES = (self.root / "source-stable.json", self.root / "source-beta.json")
 
         self.source = load("release_source", ROOT / "scripts" / "update-source.py")
         self.source.SOURCES = {
             "stable": self.root / "source-stable.json",
-            "alpha": self.root / "source-alpha.json",
-            "nightly": self.root / "source-nightly.json",
+            "beta": self.root / "source-beta.json",
         }
         self.source.fetch_release = lambda tag: {
             "tag_name": tag,
             "html_url": f"https://github.com/codeboy2012/PwEevee/releases/tag/{tag}",
             "published_at": "2026-12-08T12:00:00Z",
             "body": "The first stable build of the 3.5 line.\n\nEverything from the alphas is here.",
-            "assets": [{"name": f"PwEevee-{VERSION}.ipa", "size": SIZE, "browser_download_url": DOWNLOAD}],
+            "assets": [{"name": f"PwEevee-{tag.removeprefix('v')}.ipa", "size": SIZE,
+                        "browser_download_url": f"https://github.com/codeboy2012/PwEevee/releases/download/{tag}/PwEevee-{tag.removeprefix('v')}.ipa"}],
         }
 
     def tearDown(self):
         self.temp.cleanup()
 
-    def publish_source(self):
+    def make_draft(self):
+        """Turn the committed published docs back into the pre-publication draft they started as."""
+        readme = self.docs.README.read_text(encoding="utf-8")
+        local = ("> **This tree is 3.6.0, codename _Patchs and Fixs_.** It is a finished, untested "
+                 "stable draft.\n>\n> Draft release notes: [RELEASE-3.6.0.md]"
+                 "(https://github.com/codeboy2012/PwEevee/blob/main/RELEASE-3.6.0.md).")
+        readme, count = self.docs.README_STATUS.subn(local, readme, count=1)
+        self.assertEqual(count, 1)
+        self.docs.README.write_text(readme, encoding="utf-8")
+
+        changelog = self.docs.CHANGELOG.read_text(encoding="utf-8")
+        changelog = changelog.replace("## 3.6.0 — 6 December 2026",
+                                      "## 3.6.0 — Patchs and Fixs (finished, untested)", 1)
+        changelog = changelog.replace(
+            "| 3.6.0 | `v3.6.0` | 6 December 2026 |",
+            "| 3.6.0 | `v3.6.0` | draft — finished, untested |", 1)
+        changelog = changelog.replace(
+            "A stable release on Spotify 9.2.4, made from the verified 3.5.9-rc.4 payload. "
+            "Device testing remains as recorded below.",
+            "A finished stable draft on Spotify 9.2.4, made from the verified 3.5.9-rc.4 payload. "
+            "It is not published and has\nnot been run on a device; the release notes for the draft "
+            "are in [RELEASE-3.6.0.md](RELEASE-3.6.0.md).", 1)
+        changelog = changelog.replace("### Issue fixes\n", "### Issue fixes in this draft\n", 1)
+        self.docs.CHANGELOG.write_text(changelog, encoding="utf-8")
+
+    def publish_source(self, tag=TAG):
         old_argv = sys.argv
         try:
-            sys.argv = ["update-source.py", "--tag", TAG]
+            sys.argv = ["update-source.py", "--tag", tag]
             self.source.main()
         finally:
             sys.argv = old_argv
 
-    def test_beta_release_ends_green_without_relabelling_alpha(self):
+    def test_beta_release_ends_green(self):
         beta = json.loads((self.root / "source-beta.json").read_text(encoding="utf-8"))
         app = beta["apps"][0]
         entry = {
@@ -105,10 +129,6 @@ class ReleaseFlowTest(unittest.TestCase):
 
         self.assertEqual(self.docs.update("v3.6.0-beta", "2026-12-15T12:00:00Z", False), 0)
         self.assertEqual(self.docs.check(), 0)
-        page = self.docs.LANDING.read_text(encoding="utf-8")
-        alpha = page.split('<article class="channel channel--alpha">', 1)[1].split("</article>", 1)[0]
-        self.assertIn("on Spotify 9.1.90", alpha)
-        self.assertIn("3.5.8.7-alpha", alpha)
 
     def test_beta_only_source_update_refreshes_the_beta_card(self):
         beta = json.loads((self.root / "source-beta.json").read_text(encoding="utf-8"))
@@ -140,53 +160,82 @@ class ReleaseFlowTest(unittest.TestCase):
 
         page = self.docs.LANDING.read_text(encoding="utf-8")
         beta_card = page.split('<article class="channel channel--beta">', 1)[1].split("</article>", 1)[0]
-        alpha = page.split('<article class="channel channel--alpha">', 1)[1].split("</article>", 1)[0]
         self.assertIn(version, beta_card)
         self.assertIn(f"releases/tag/v{version}", beta_card)
-        self.assertIn("on Spotify 9.1.90", alpha)
-        self.assertIn("3.5.8.7-alpha", alpha)
 
-    def test_in_progress_docs_are_green(self):
+    def test_published_docs_are_green(self):
         self.assertEqual(self.docs.check(), 0)
 
-    def test_a_prerelease_updates_beta_and_leaves_the_legacy_alpha_card_alone(self):
+    def test_finished_untested_draft_can_be_published(self):
+        # 3.6.0 is a finished but untested draft: the release writer must accept that heading and
+        # turn the local README note into a published note without saying "the 3.6.0".
+        self.make_draft()
+        report = self.docs.Report(False)
+        self.docs.rewrite(self.docs.CHANGELOG,
+                          self.docs.changelog_rules("3.6.0", "v3.6.0", "8 December 2026"), report)
+        changelog = self.docs.CHANGELOG.read_text(encoding="utf-8")
+        self.assertIn("## 3.6.0 — 8 December 2026", changelog)
+        self.assertNotIn("(finished, untested)", changelog.split("## 3.5.9", 1)[0])
+
+        self.docs.rewrite(self.docs.README,
+                          self.docs.readme_rules("v3.6.0", "8 December 2026"), report)
+        readme = self.docs.README.read_text(encoding="utf-8")
+        self.assertIn("This tree is 3.6.0, published as", readme)
+        self.assertNotIn("This tree is the 3.6.0", readme)
+        self.assertNotIn("finished, untested", readme)
+        self.assertNotIn("has not been published", readme)
+        self.assertNotIn("draft release notes", readme)
+        self.assertNotIn("Issue fixes in this draft", changelog)
+        self.assertNotIn("finished stable draft", changelog)
+        self.assertNotIn("| draft — finished, untested |", changelog)
+
+    def test_finished_untested_draft_needs_its_at_a_glance_row(self):
+        self.make_draft()
+        changelog = self.docs.CHANGELOG.read_text(encoding="utf-8")
+        row = next(line for line in changelog.splitlines()
+                   if line.startswith("| 3.6.0 |") and "draft — finished, untested" in line)
+        self.docs.CHANGELOG.write_text(changelog.replace(row + "\n", ""), encoding="utf-8")
+        self.assertNotEqual(self.docs.check(), 0)
+
+    def test_a_prerelease_updates_beta(self):
         rules = self.docs.landing_rules("3.6.0-beta", "v3.6.0-beta", "9 December 2026", "9.2.4", "3.1.6.1")
         self.docs.rewrite(self.docs.LANDING, rules, self.docs.Report(False))
         page = self.docs.LANDING.read_text(encoding="utf-8")
-        alpha = page.split('<article class="channel channel--alpha">', 1)[1].split("</article>", 1)[0]
         beta = page.split('<article class="channel channel--beta">', 1)[1].split("</article>", 1)[0]
-        self.assertIn("on Spotify 9.1.90", alpha)
-        self.assertIn("3.5.8.7-alpha", alpha)
         self.assertIn("3.6.0-beta", beta)
 
     def test_in_progress_docs_cannot_name_a_stale_current_build(self):
         page = self.docs.LANDING.read_text(encoding="utf-8")
-        self.docs.LANDING.write_text(page.replace("<b>3.5.8.7-alpha</b>", "<b>3.5.7-alpha</b>"),
+        self.docs.LANDING.write_text(page.replace("<b>3.6.0</b>", "<b>3.0.0</b>"),
                                      encoding="utf-8")
         self.assertNotEqual(self.docs.check(), 0)
 
-    def test_release_candidates_never_reach_a_channel(self):
+    def test_release_candidates_publish_to_beta(self):
         self.assertEqual(channel_of("3.5.9-rc.1"), "rc")
+        self.assertEqual(audience_of("3.5.9-rc.1"), "beta")
         self.assertTrue(is_rc("3.5.9-RC2"))
         self.assertFalse(is_rc("3.5.9"))
-        for tag in ("v3.5.9-rc.1", "v3.5.9-RC2"):
-            with self.assertRaises(SystemExit):
-                refuse_rc(tag)
-
+        self.assertEqual(audience_of("3.5.9"), "stable")
         old_argv = sys.argv
         try:
-            sys.argv = ["update-source.py", "--tag", "v3.5.9-rc.1"]
-            with self.assertRaises(SystemExit):
-                self.source.main()
+            sys.argv = ["update-source.py", "--tag", "v3.5.9-rc.5"]
+            self.source.main()
         finally:
             sys.argv = old_argv
+        beta = json.loads((self.root / "source-beta.json").read_text())
+        self.assertEqual(beta["apps"][0]["versions"][0]["version"], "3.5.9-rc.5")
+        self.assertIn("BETA", beta["apps"][0]["versions"][0]["localizedDescription"])
         self.assertEqual(json.loads((self.root / "source-stable.json").read_text())["apps"][0]["versions"][0]
-                         ["version"], "3.1.6.1")
+                         ["version"], "3.6.0")
 
     def test_feed_writer_keeps_the_build_base(self):
         feed = load("release_feed", ROOT / "scripts" / "update-feed.py")
         feed.FEED = self.root / "update.json"
         feed.fetch_release = self.source.fetch_release
+        data = json.loads(feed.FEED.read_text(encoding="utf-8"))
+        data["stable"] = "3.1.6.1"
+        data["version"] = "3.5.9"
+        feed.FEED.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         old_argv = sys.argv
         try:
             sys.argv = ["update-feed.py", "--tag", TAG]
@@ -197,29 +246,57 @@ class ReleaseFlowTest(unittest.TestCase):
         self.assertEqual(written["buildSpotify"], "9.2.4")
         self.assertEqual(written["stable"], VERSION)
 
+    def test_feed_writer_records_release_candidates(self):
+        feed = load("release_feed_rc", ROOT / "scripts" / "update-feed.py")
+        feed.FEED = self.root / "update.json"
+        feed.fetch_release = self.source.fetch_release
+        data = json.loads(feed.FEED.read_text(encoding="utf-8"))
+        data["stable"] = "3.1.6.1"
+        data["version"] = "3.5.9"
+        feed.FEED.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        old_argv = sys.argv
+        try:
+            sys.argv = ["update-feed.py", "--tag", "v3.5.9-rc.5"]
+            feed.main()
+        finally:
+            sys.argv = old_argv
+        written = json.loads((self.root / "update.json").read_text(encoding="utf-8"))
+        self.assertEqual(written["rc"], "3.5.9-rc.5")
+        self.assertEqual(written["releases"]["rc"]["version"], "3.5.9-rc.5")
+        self.assertEqual(written["stable"], "3.1.6.1")
+
     def test_publish_flow_ends_green(self):
-        self.publish_source()
+        version = "3.6.0"
+        tag = "v" + version
+        download = f"https://github.com/codeboy2012/PwEevee/releases/download/{tag}/PwEevee-{version}.ipa"
+        self.make_draft()
+        feed = json.loads((self.root / "update.json").read_text(encoding="utf-8"))
+        feed["stable"] = "3.1.6.1"
+        feed["version"] = "3.5.9"
+        (self.root / "update.json").write_text(
+            json.dumps(feed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        self.publish_source(tag)
         # The docs writer runs before the feed writer, so it still sees 3.1.6.1 as the stable channel.
-        self.assertEqual(self.docs.update(TAG, "2026-12-08T12:00:00Z", False), 0)
+        self.assertEqual(self.docs.update(tag, "2026-12-08T12:00:00Z", False), 0)
         self.assertNotIn("is in progress", (self.root / "README.md").read_text(encoding="utf-8"))
         landing = (self.root / "landing" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<p class="eyebrow">3.5.9 &middot; Spotify 9.2.4</p>', landing)
+        self.assertIn('<p class="eyebrow">3.6.0 &middot; Spotify 9.2.4</p>', landing)
         self.assertIn("<dt>Spotify base</dt><dd><code>9.2.4</code></dd>", landing)
         self.assertIn("the previous stable was 3.1.6.1", landing)
-        self.assertIn("v3.5.9 is the newest build, published 8 December 2026;", landing)
+        self.assertIn("v3.6.0 is the newest build, published 8 December 2026;", landing)
         self.assertNotIn("every 3.5 build is an alpha", landing)
         self.assertNotIn("the alpha, its notes", landing)
 
         feed = json.loads((self.root / "update.json").read_text(encoding="utf-8"))
-        feed["stable"] = VERSION
-        feed["version"] = VERSION
+        feed["stable"] = version
+        feed["version"] = version
         feed["releases"]["stable"] = {
-            "version": VERSION,
-            "tag": TAG,
-            "page": f"https://github.com/codeboy2012/PwEevee/releases/tag/{TAG}",
-            "notes": "The first stable build of the 3.5 line.",
-            "install": [{"title": "Install", "url": DOWNLOAD}],
-            "download": DOWNLOAD,
+            "version": version,
+            "tag": tag,
+            "page": f"https://github.com/codeboy2012/PwEevee/releases/tag/{tag}",
+            "notes": "The finished, untested 3.6.0 build.",
+            "install": [{"title": "Install", "url": download}],
+            "download": download,
         }
         (self.root / "update.json").write_text(
             json.dumps(feed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

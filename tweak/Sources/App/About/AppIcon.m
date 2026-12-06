@@ -255,8 +255,8 @@ static NSString *previewNote(void) {
     _header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 52)];
     _header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [_header addSubview:_search];
-    _footer = SGNote(@"Official is Spotify's own, then the icons PwEevee, Chroma and EeveeSpotify made, the "
-                      "ones people published (Community), and the seasonal ones. Custom icon is your own picture, "
+    _footer = SGNote(@"Official is Spotify's own, then the icons PwEevee and EeveeSpotify made, the ones "
+                      "people published (Community), and the seasonal ones. Custom icon is your own picture, "
                       "cropped and turned in the editor. A new copy wears Winter until you pick another. iOS "
                       "confirms each change in an alert of its own. The name under the icon is set when the app is "
                       "signed: rename it in Feather, Sideloadly or whatever signs it.");
@@ -303,7 +303,7 @@ static NSString *previewNote(void) {
 }
 
 // A word in the field keeps the icons whose name, group or bundle carries it, so "winter" finds the
-// seasonal ones and "chroma" a whole group. An empty field shows every group, the empty ones included.
+// seasonal ones and "eevee" a whole group. An empty field shows every group, the empty ones included.
 - (void)refreshGroups {
     NSString *query = _search.text.lowercaseString;
     if (!query.length) {

@@ -41,7 +41,6 @@ UIViewController *SGAllFlagsPage(void) { return notInHarness(@"All flags"); }
 UIViewController *SGAppearanceSettingsPage(void) { return notInHarness(@"Appearance"); }
 UIViewController *SGAutoMixSettingsPage(void) { return notInHarness(@"AutoMix"); }
 UIViewController *SGDownloadsSettingsPage(void) { return notInHarness(@"Downloads"); }
-UIViewController *SGExperimentalPage(void) { return notInHarness(@"Experimental"); }
 UIViewController *SGHeadGesturesSettingsPage(void) { return notInHarness(@"AirPods gestures"); }
 UIViewController *SGHomeSettingsPage(void) { return notInHarness(@"Home & Library"); }
 UIViewController *SGLabsPage(void) { return notInHarness(@"Labs"); }
@@ -50,7 +49,6 @@ UIViewController *SGLiveActivitySettingsPage(void) { return notInHarness(@"Live 
 UIViewController *SGLockScreenSettingsPage(void) { return notInHarness(@"Lock Screen"); }
 UIViewController *SGLyricsSettingsPage(void) { return notInHarness(@"Lyrics"); }
 UIViewController *SGNavbarPage(void) { return notInHarness(@"Navbar"); }
-UIViewController *SGOtherModsPage(void) { return notInHarness(@"Other mods"); }
 UIViewController *SGPlayerSettingsPage(void) { return notInHarness(@"Player"); }
 UIViewController *SGRAlbumSettingsPage(void) { return notInHarness(@"Albums"); }
 UIViewController *SGRArtistSettingsPage(void) { return notInHarness(@"Artists"); }
@@ -75,9 +73,11 @@ NSString *SGUpdateVersion(void) { return nil; }
 SGUpdateRelease *SGUpdateNewestRelease(void) { return nil; }
 NSString *const SGUpdateChannelKey = @"simulator.updateChannel";
 NSString *const SGUpdateAlertsKey = @"simulator.updateAlerts";
-NSArray<NSString *> *SGUpdateChannelChoices(void) { return @[@"Stable", @"Nightly", @"Alpha"]; }
-NSInteger SGUpdateDefaultChannelIndex(void) { return 2; }
+NSArray<NSString *> *SGUpdateChannelChoices(void) { return @[@"Stable", @"Beta"]; }
+NSInteger SGUpdateDefaultChannelIndex(void) { return 1; }
 NSString *SGUpdateFeedErrorText(void) { return nil; }
+BOOL SGUpdateIsChecking(void) { return NO; }
+NSString *SGUpdateLastCheckText(void) { return @"Not checked yet"; }
 void SGStartUpdateChecks(void) {}
 
 // No Spotify dispatcher in the harness; the Wrapped row falls back to the system opener.
@@ -85,7 +85,10 @@ BOOL SGOpenSpotifyURI(NSURL *uri) { return NO; }
 BOOL SGOpenSpotifyURIInApp(NSURL *uri) { return NO; }
 
 // Nothing here can be in another app's process, and FLEX is not in this build.
-BOOL SGEeveeSpotifyPresent(void) { return NO; }
+BOOL SGEeveeSpotifyPresent(void) { return YES; }
+// No Appearance setting in the harness; SGRTokens then uses its amber accent.
+UIColor *SGRAccentColor(void) { return nil; }
+BOOL SGEeveeSpotifyInBuild(void) { return YES; }
 BOOL SGFlexPresent(void) { return NO; }
 void SGFlexApplyGate(void) {}
 void SGFlexOpen(void) {}
@@ -95,7 +98,6 @@ void SGCheckForUpdate(void) {}
 void SGCheckSigningOnce(void) {}
 void SGCheckSigningExpiryOnce(void) {}
 void SGDefaultIconOnce(void) {}
-void SGOtherModsYieldOnce(void) {}
 
 // No profile, so no expiry and no warning: the same answer the phone gives a TrollStore or Xcode install.
 NSInteger SGSigningDaysLeft(void) { return NSIntegerMax; }

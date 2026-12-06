@@ -34,6 +34,12 @@ come late, out of order, or not at all.
 - `dj` checks the Spotify DJ units (issue #14): the head's unlabelled PlayButtonView and the older
   SPTNowPlayingHeadUnitView buttons get the redesigned glyphs, and the footer keeps its DJ button while
   Share and Connect's name go and the lyrics glyph arrives.
+- `djduplicate` is issue #14's duplicate shape: stock skip views drawing the bar-and-triangle plus real
+  styled buttons for previous and next, including a stock parent containing the styled button, a hidden
+  stock control beside a visible wrapper, an unlabelled button under a labelled wrapper with drawn
+  art and a layer, and a head laid out before it is attached to the window. Both roles are found and
+  styled, duplicates are put away without taking the usable button with them, and the labelled
+  wrapper's art and layer go. It logs `DJ duplicate checks: ... PASS` or `FAIL`.
 - `artwork` is issue #58. Tracks change while the covers on screen lag behind (3.5 s late, past the
   Kit's last look), two skips come in a row with the older picture answering last, and one track plays
   offline. Each step checks by colour that the Kit and the field show that track's picture, and the log

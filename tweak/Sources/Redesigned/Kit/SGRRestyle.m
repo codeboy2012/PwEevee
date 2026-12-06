@@ -196,6 +196,18 @@ BOOL SGRObserveImage(UIImageView *view, void (^changed)(UIImageView *view)) {
 
 static BOOL sg_reportingLayout = NO;
 
+// Shared by both observation paths: an instance subclass for Objective-C views, and a method override on
+// the class for Swift views. Swift's runtime classes cannot be repointed with object_setClass, but a
+// layoutSubviews method added to the class is still called through objc_msgSend by UIKit.
+static void reportLaidOut(UIView *self) {
+    if (sg_reportingLayout) return;
+    void (^block)(UIView *) = objc_getAssociatedObject(self, &kLayoutObserverKey);
+    if (!block) return;
+    sg_reportingLayout = YES;
+    block(self);
+    sg_reportingLayout = NO;
+}
+
 BOOL SGRObserveLayout(UIView *view, void (^laidOut)(UIView *view)) {
     if (![view isKindOfClass:UIView.class]) return NO;
     objc_setAssociatedObject(view, &kLayoutObserverKey, laidOut, OBJC_ASSOCIATION_COPY_NONATOMIC);
@@ -203,24 +215,20 @@ BOOL SGRObserveLayout(UIView *view, void (^laidOut)(UIView *view)) {
         addOverride(subclass, original, @selector(layoutSubviews), ^(UIView *self) {
             struct objc_super parent = {self, original};
             ((void (*)(struct objc_super *, SEL))objc_msgSendSuper)(&parent, @selector(layoutSubviews));
-            if (sg_reportingLayout) return;
-            void (^block)(UIView *) = objc_getAssociatedObject(self, &kLayoutObserverKey);
-            if (!block) return;
-            sg_reportingLayout = YES;
-            block(self);
-            sg_reportingLayout = NO;
+            reportLaidOut(self);
         });
     });
-    if (!kept) {
-        static NSMutableSet<NSString *> *logged;
-        if (!logged) logged = [NSMutableSet set];
-        NSString *name = NSStringFromClass(object_getClass(view));
-        if (![logged containsObject:name]) {
-            [logged addObject:name];
-            SGLog(@"redesign kit: %@ cannot be watched for its layout", name);
-        }
-    }
-    return kept;
+    // Spotify's DJ units are Swift classes whose names begin with _Tt. They cannot be given an
+    // instance subclass, but they inherit layoutSubviews, so install it once on the class. The block
+    // is per instance, so normal player views that share the class are unaffected.
+    BOOL onClass = !kept && overrideOnClass(object_getClass(view), @selector(layoutSubviews), ^id(IMP replaced) {
+        return ^(UIView *self) {
+            ((void (*)(id, SEL))replaced)(self, @selector(layoutSubviews));
+            reportLaidOut(self);
+        };
+    });
+    logWatch(view, @selector(layoutSubviews), kept || onClass, onClass);
+    return kept || onClass;
 }
 
 // An identifier ending in * matches by prefix, for Spotify's ids that carry an entity after a dash.

@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="spoti-audio-") as directory:
                     str(here / "main.m"), str(src / "Shared/Sing/SGSingAudio.m"),
                     str(src / "Shared/Sing/SGSingStream.m"), str(src / "Shared/Sing/SGSingTimeline.m"),
                     str(src / "Shared/Sing/SGSingDSP.m"), str(src / "Shared/Audio/SGAudioRingBuffer.m"),
+                    str(src / "Core/SGLog.m"), str(here.parent / "sing/reverb_stub.c"),
                     "-framework", "Foundation", "-framework", "AudioToolbox",
                     "-o", str(output)], check=True)
     subprocess.run([str(output)], check=True)

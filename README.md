@@ -39,44 +39,21 @@ Join for free: https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a
 PwEevee is a free, open-source Spotify customization project. It puts EeveeSpotify inside one IPA, takes
 the settings both mods share into a single settings page, and adds its own work on top: a real audio-effects
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
-builds; it no longer is, but its icon artwork stays in the picker as its own group.
+builds; it is gone from this package, its picker group and its artwork included.
 
-> **This tree is the 3.5 line, published as
-> [v3.5.8.7-alpha](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha) on 30 November 2026.**
->
-> **3.5.9 is in progress.** The first stable build of the 3.5 line is built and checked locally on Spotify
-> 9.2.4. Its final candidate is attached to the [v3.5.9-rc.4 prerelease](https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.9-rc.4),
-> a prerelease that is in the Beta source but not in the update feed. It has not been run on a device: the stable
-> channel remains **3.1.6.1** until the final `v3.5.9` release
-> is promoted and a clean launch is confirmed. Issue #9 is still open for that reason.
->
-> **Launch fix, 3 December 2026:** the 3.5.8.7 release carries EeveeSpotify 7.5.0, whose response hook and
-> PwEevee's own both buffer the same bootstrap reply. The working diagnosis, from the reported log and the
-> two hooks' source, is that Eevee consumes the body PwEevee replays and Spotify is told the task completed
-> without it; the process then disappears about a minute later, consistent with a watchdog kill. The
-> `eeveeHasPatchedBootstrap` write could not prevent that and is gone. PwEevee now fixes one owner at launch:
-> while Eevee's request patching is on it leaves the whole Spotify response path (bootstrap, customize, feeds,
-> ad and logout probes) to Eevee, and keeps its own in-process ad filtering. The bundled copy is recognized
-> before its dylib registers, and a first-request NO is no longer cached, so the two hooks cannot both take
-> the first bootstrap. The normal 9.1.90 and 9.2.4 rebuilds carry this with EeveeSpotify 7.5.1; a 9.1.90
-> control keeps the release's 7.5.0. Neither has been run on a device, so issue #9 stays open until a clean
-> launch is confirmed. 3.5.7-alpha is superseded.
-> `update.json` names **3.5.8.7-alpha** on the alpha channel; that published build is on **Spotify 9.1.90**, and this tree now targets **Spotify 9.2.4**. Downloads is now included in both builds: its native entry points and guard trampolines are verified for 9.1.90 and 9.2.4, and the pipeline patches whichever of the two it is given. The mod's own screens can be drawn
-> in Japanese or Turkish, and the package holds nothing of the build it was produced from. Features can be missing or
-> change without notice, and bugs are expected. Stable releases are on
-> [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases); the v4 rebuild is planned in
-> [ROADMAP.md](ROADMAP.md).
+> **This tree is 3.6.0, published as
+> [v3.6.0](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0) on 6 December 2026.**
 
-## What the 3.5 build has
+## What 3.6.0 has
 
 - **Audio effects**, the largest piece: a presets page with the built-in presets, your own, and AutoEq's
   headphone corrections; Manual mode that puts every effect's own card and curve editor on the page; and the
   effects themselves — 15-band equaliser and parametric curves, crossfeed, balance, bass, stereo width,
   dynamics, tube saturation, reverb, convolution with impulse responses, and Liveprog (EEL2) programs —
   applied to the player's audio out.
-- **App icons**: 78 alternate icons in five groups — Official, PwEevee, Chroma, Eevee and Seasonal — with search, a live
-  preview of the icon in use, and a dark picture wherever an icon has a light panel. `icons/Community/` is
-  open for icons people publish; it accepts pull requests and has no icons yet.
+- **App icons**: 47 alternate icons in four populated groups — Official, PwEevee, Eevee and Seasonal — with
+  search, a live preview of the icon in use, and a dark picture wherever an icon has a light panel.
+  `icons/Community/` is open for icons people publish; it accepts pull requests and has no icons yet.
 - **Lyrics in the background**: the line being sung is drawn behind the player's cover, word by word, with the
   next line under it.
 - **Animated covers everywhere** (experimental, off by default): the playing track's Canvas or Apple Music clip
@@ -85,9 +62,10 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 - **Maintenance**: Regular Spotify Mode stops the mod applying anything while keeping every setting; the
   resets are split by scope; every settings page says so at the top while the mode is on.
 - **Settings export and import**, and **device logs** under Mod.
-- **Update channels and alerts**: `update.json` names the stable, nightly and alpha versions; PwEevee settings ›
-  Updates picks the channel whose releases are offered. Stable offers finished builds only, Nightly offers the nightly
-  and stable releases, and Alpha offers every release — alpha, nightly and stable. Each release entry carries a short
+- **Update channels and alerts**: `update.json` names stable, nightly, alpha and RC versions; PwEevee settings ›
+  Updates offers two channels. Stable offers finished builds only; Beta offers every prerelease — alpha, nightly
+  and RC — plus stable. The check asks GitHub each time and shows a spinner and the last answer, so it is clear
+  whether a new release was actually found. Each release entry carries a short
   what's new and buttons for the IPA, SideStore, LiveContainer, AltStore and the other installers, written
   automatically by the release workflow.
   Alerts, on by default, shows the team's notices as a popup with their own title, message and buttons. If GitHub
@@ -98,10 +76,13 @@ builds; it no longer is, but its icon artwork stays in the picker as its own gro
 - **Wrapped**: a banner at the top of the redesigned Home opens Spotify's own Wrapped story. Tapping it
   dismisses it for good; Wrapped always stays at Settings → PwEevee → Extras → Wrapped. The route is present
   in the 9.2.4 app.
-- **Other mods**: EeveeSpotify's own switches, read and written where it keeps them, with the ones PwEevee
-  owns greyed out unless duplicates are explicitly allowed.
-- **Experimental**: an honest page for Chroma 1.2.0-beta.3's free features, listing what has been ported
-  (Balance, the settings backup) and what each remaining one still needs — no switch that does nothing.
+- **EeveeSpotify**: its own switches, read and written where it keeps them, on one PwEevee page instead of
+  a separate Other mods surface or its own Settings tab. The page covers look, playback, offline lyrics,
+  the lyrics provider, debug logging, telemetry and rating prompts, and a door to EeveeSpotify's encoded
+  settings. The switches PwEevee owns stay with PwEevee.
+- **Downloads**: Spotify's download engine, with a visible version and a reload action for a signer that
+  keeps the dylib but drops its load command. EeveeSpotify's local playlist download is separate and is
+  exposed on the EeveeSpotify page.
 
 ## Screenshots
 
@@ -146,12 +127,10 @@ older version, so picking a channel means adding its source:
 | --- | --- |
 | Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json` |
 | Beta | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json` |
-| Alpha (legacy) | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-alpha.json` |
-| Nightly (legacy) | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-nightly.json` |
 
-Stable takes GitHub releases with the `prerelease` flag off; Beta takes releases with it on, including release
-candidates. The old Alpha and Nightly links still work for existing installs; new prereleases are also published
-in Beta. All four install as `com.spotify.client`, so switching channels replaces the app rather than stacking
+Stable takes releases whose version is stable; Beta takes RC, alpha and pre builds, including release candidates
+(the tag suffix is the rule, not GitHub's optional `prerelease` flag). Every prerelease is published in Beta.
+Both install as `com.spotify.client`, so switching channels replaces the app rather than stacking
 beside it. `scripts/sync-sources.py` writes every file in the same shape and keeps Stable and Beta current from
 the release metadata.
 
@@ -177,10 +156,9 @@ A build reports `update.json`'s `version` unless `VERSION` says otherwise; a rel
 `make release VERSION=3.5.9`. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the
 release asset is uploaded as `PwEevee-3.5.9.ipa`, which is the name the feed's download and install buttons use.
 `update.json`'s `buildSpotify` is the base the landing page names; keep it in step with the IPA.
-When the release is published, `scripts/sync-sources.py` puts it in Stable or Beta from the GitHub `prerelease`
-flag and gives every source the same shape; the Sync sources workflow runs it automatically. The old Alpha and
-Nightly files are frozen legacy links; `scripts/update-source.py --tag v3.5.9` can still rewrite one by hand,
-but the release workflows no longer use it.
+When the release is published, `scripts/sync-sources.py` puts it in Stable or Beta from its version suffix and gives
+every source the same shape; the Sync sources workflow runs it automatically. The old Alpha and
+Nightly source files were retired; only Stable and Beta are published now.
 
 `scripts/pipeline.sh <decrypted.ipa> [-o out.ipa]` does the work and takes `--no-flex`, `--no-safari`,
 `--no-downloads`, `--install`, `--name`, `--icon` and `--custom-icon`. There are also `make test-safari` for the
@@ -279,13 +257,13 @@ and GPL-3.0 for whatever you distribute. The licence grants no rights in the PwE
 build has to stand as its own product.
 
 [Commercial use, attribution and the licence](COMMERCIAL-USE.md) explains that in practice and lists the
-material here that belongs to others: Chroma's icons (chroma.pw / spoti.pw) stay under PolyForm Strict 1.0.0 and
+material here that belongs to others: the vendored licenses remain in place and
 may not be used commercially, and EeveeSpotify together with Vitrine-Pixie's Pixie Download Manager are GPL-3.0.
 Contributions come under the [CLA](CLA.md).
 
 ## Credits
 
-PwEevee builds on **EeveeSpotify**, keeps **Chroma**'s (formerly Spoti.pw) icons in its picker, and uses
+PwEevee builds on **EeveeSpotify** and uses
 Vitrine-Pixie's Pixie Download Manager for downloads. Each upstream keeps its own identity and licence;
 PwEevee does not claim their work as its own.
 

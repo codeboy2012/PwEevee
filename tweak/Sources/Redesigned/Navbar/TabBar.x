@@ -287,13 +287,25 @@ static const CGFloat kDockSize = 48, kDockGap = 8;
 @property (nonatomic, readonly) UIImageView *glyph;
 @end
 
-@implementation SGRDockButton
+@implementation SGRDockButton {
+    CAGradientLayer *_wash;
+    CAShapeLayer *_border;
+}
 - (instancetype)init {
     UIVisualEffect *effect = SGGlassEffect();
     if ([effect respondsToSelector:@selector(setInteractive:)]) ((void (*)(id, SEL, BOOL))objc_msgSend)(effect, @selector(setInteractive:), YES);
     if (!(self = [super initWithEffect:effect])) return nil;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     SGShapeGlass(self, kDockSize / 2, YES);
+    _wash = SGRWarmWashLayer();
+    SGRWarmWashSetColors(_wash, 0.20, 0.15);
+    _wash.cornerRadius = kDockSize / 2;
+    [self.contentView.layer insertSublayer:_wash atIndex:0];
+    _border = [CAShapeLayer layer];
+    _border.fillColor = UIColor.clearColor.CGColor;
+    _border.strokeColor = SGRWarmBorder().CGColor;
+    _border.lineWidth = 1.0 / MAX(1, UIScreen.mainScreen.scale);
+    [self.layer addSublayer:_border];
     _glyph = [UIImageView new];
     _glyph.contentMode = UIViewContentModeCenter;
     [self.contentView addSubview:_glyph];
@@ -304,6 +316,9 @@ static const CGFloat kDockSize = 48, kDockGap = 8;
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
+    if (!CGRectEqualToRect(_wash.frame, self.contentView.bounds)) _wash.frame = self.contentView.bounds;
+    _border.frame = self.bounds;
+    _border.path = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:self.bounds.size.height / 2].CGPath;
     _glyph.frame = self.bounds;
 }
 // A tap on a round button opens its tab and brings the bar back, as the Music app's does: the pill and the two

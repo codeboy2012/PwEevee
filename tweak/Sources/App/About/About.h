@@ -4,8 +4,8 @@
 
 extern NSString *const SGUpdateCheckedNotification;   // on the main thread, after a feed check ends either way
 
-// update.json's stable, nightly and alpha versions are picked by the channel in Mod Settings.
-extern NSString *const SGUpdateChannelKey;   // SGInt: 0 stable, 1 nightly, 2 alpha
+// update.json's stable, nightly, alpha and rc versions are picked by the channel in Mod Settings.
+extern NSString *const SGUpdateChannelKey;   // SGInt: 0 stable, 1 beta (alpha, nightly, rc and stable)
 extern NSString *const SGUpdateAlertsKey;    // switch: on until switched off
 
 @interface SGUpdateRelease : NSObject
@@ -24,6 +24,8 @@ NSArray<NSString *> *SGUpdateChannelChoices(void);
 NSInteger SGUpdateDefaultChannelIndex(void);    // the channel this build belongs to
 void SGCheckForUpdate(void);
 void SGStartUpdateChecks(void);                 // launch: fetch after the UI is up, for the alerts popup
+BOOL SGUpdateIsChecking(void);                  // YES while the GitHub feed request is in flight
+NSString *SGUpdateLastCheckText(void);          // "Asking GitHub…", a relative last-check time, or the error
 void SGShowRelease(SGUpdateRelease *release);   // notes + download/install buttons; the release page when nil
 UIViewController *SGContributorsPage(void); // Contributors.m: everyone GitHub lists for the repository
 
@@ -69,5 +71,4 @@ SGModSection *SGReportSection(void);
 UIViewController *SGAboutPage(void);   // the Mod page
 UIViewController *SGMaintenancePage(void);
 UIViewController *SGSettingsBackupPage(void);   // Maintenance.m: the mode switch and the resets
-UIViewController *SGExperimentalPage(void);     // Experimental.m: Chroma 1.2.0-beta.3's free features, ported
 UIViewController *SGDeviceLogsPage(void);

@@ -14,6 +14,11 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+
+#ifndef PWEEVEE_VERSION
+#define PWEEVEE_VERSION "0.0.0"
+#endif
+__attribute__((used)) static const char SGTurkishBuildVersion[] = PWEEVEE_VERSION;
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 #import <pthread.h>

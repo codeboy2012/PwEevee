@@ -1,7 +1,5 @@
-// The other mods that can share Spotify with PwEevee: their settings, and the ones PwEevee takes over.
-//
-// EeveeSpotify (com.eevee.spotify, a MobileSubstrate tweak) reads UserDefaults.standard, so its switches can
-// be read and written from here without its code.
+// EeveeSpotify is the one mod inside PwEevee. Its switches live in PwEevee's settings, written straight to
+// the defaults it reads; there is no second mod page and no duplicate setting mode.
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
@@ -19,18 +17,29 @@ BOOL SGEeveeSpotifyInBuild(void);
 // Whether the mod is in this Spotify process: its loaded code, its defaults or its installed bundle.
 BOOL SGEeveeSpotifyPresent(void);
 
-// Settings › Other mods: a page per mod.
-UIViewController *SGOtherModsPage(void);
+// EeveeSpotify's Settings tab, mirrored in PwEevee: Listening, Looks and Advanced pages write its own
+// UserDefaults keys, including its Codable groups; the original page stays available for resets and the
+// runtime flag browser.
+UIViewController *SGEeveeSettingsPage(void);
 
-// PwEevee is the main mod: the settings PwEevee also has are switched off in the other mod on every
-// launch and its page keeps them greyed out, unless duplicate mods are allowed. Runs at launch, after the
-// settings are loaded.
-void SGOtherModsYieldOnce(void);
+// The full searchable flag list, writing EeveeSpotify's own flag override dictionary.
 
-// Whether the person allowed the other mod to keep settings PwEevee also has. Off by default: the
-// switches for those are forced off and locked. Turning it on takes a second confirmation, and bug
-// reports filed with it on are closed as invalid.
-BOOL SGOtherModsDuplicatesAllowed(void);
+// The version of the EeveeSpotify payload this build carries, for copy that names it.
+NSString *SGEeveeSpotifyVersion(void);
 
-// Posted on the main thread when a switch here changes another mod's settings.
-extern NSNotificationName const SGOtherModsChangedNotification;
+// A string from the EeveeSpotify bundle this build ships, in the app's current language. Nil when the
+// bundle or key is absent.
+NSString *SGEeveeLocalizedString(NSString *key);
+
+// PwEevee owns the AMOLED setting, so EeveeSpotify's copy is kept off on every launch. The playlist
+// download and the privacy switches are EeveeSpotify's own and are left as the person sets them.
+void SGEeveeYieldOnce(void);
+
+// Posted after PwEevee changes an EeveeSpotify setting, so a visible page can redraw its rows.
+extern NSNotificationName const SGEeveeSettingsChangedNotification;
+
+// EeveeSpotify injects its own Settings row and gear button into Spotify's Settings page. PwEevee owns
+// its switches now, so those entry points are removed after each layout; PwEevee's row and every other
+// navigation item are left alone.
+void SGEeveeRemoveSettingsEntry(UIViewController *page);
+void SGEeveeRemoveSettingsRow(UIView *root);

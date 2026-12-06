@@ -17,6 +17,9 @@
 		D1A2758EB8E6F451A54C3A33 /* Core/SGViewTree.m in Sources */ = {isa = PBXBuildFile; fileRef = 30B2C5CA23C8212976073A44 /* Core/SGViewTree.m */; };
 		D7817EC22510B87897C1E18C /* Core/SGFlagForce.m in Sources */ = {isa = PBXBuildFile; fileRef = 8C27DA616A8B51E11A194E3B /* Core/SGFlagForce.m */; };
 		DD2069F4E6D58F9FB260A29D /* Core/SGUIMode.m in Sources */ = {isa = PBXBuildFile; fileRef = A64742F5703EC0FF2E6C1626 /* Core/SGUIMode.m */; };
+		0A34BB28D896D4D309CB2F77 /* Core/SGBuildStamp.m in Sources */ = {isa = PBXBuildFile; fileRef = 30BA4EB7598CF23431A5E0EE /* Core/SGBuildStamp.m */; };
+		BD29E0ACEE092889DBE831B5 /* Core/SGPalette.m in Sources */ = {isa = PBXBuildFile; fileRef = FE3BBA4B8C1B8E5B389A025A /* Core/SGPalette.m */; };
+		C9BC05C0BFCB1C4A85794A28 /* Redesigned/Kit/SGRTokens.m in Sources */ = {isa = PBXBuildFile; fileRef = B46E9FF5BA7B0D1A1C4456F0 /* Redesigned/Kit/SGRTokens.m */; };
 		DC96218F9F3531DD071AD752 /* Settings/SGPage.m in Sources */ = {isa = PBXBuildFile; fileRef = 72A87BF4D8A6C8E01C201439 /* Settings/SGPage.m */; };
 		D81AFEBAD6EC26018D4E4A52 /* Settings/SGPageStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = 95D03D3A2186B457FBC3243A /* Settings/SGPageStyle.m */; };
 		EAFCBFDEBDB8B36B83E4CBDD /* Settings/SGSourcesPage.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A3EA93DDE9AB37A34E65942 /* Settings/SGSourcesPage.m */; };
@@ -25,6 +28,7 @@
 		BCFA0D2B7DD8E336FB2CC4F7 /* Settings/SGMarquee.m in Sources */ = {isa = PBXBuildFile; fileRef = C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */; };
 		DEC3F53D3229C713BAF695C2 /* Settings/SGOrderPage.m in Sources */ = {isa = PBXBuildFile; fileRef = E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */; };
 		79DBD2B5D41AA3F383C20927 /* Shared/Navigation/Wrapped.m in Sources */ = {isa = PBXBuildFile; fileRef = F23A7537CA29FDB7E04DF672 /* Shared/Navigation/Wrapped.m */; };
+		F9949267D72D38D58A4E166C /* Shared/Compatibility/Mods.m in Sources */ = {isa = PBXBuildFile; fileRef = D3BB58019FEB739030604A32 /* Shared/Compatibility/Mods.m */; };
 		4191CD790BD0D14C0661B59B /* Shared/AudioEffects/AudioEffectsSettings.m in Sources */ = {isa = PBXBuildFile; fileRef = A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */; };
 		FD3EBAF9602175C68EF224DA /* Shared/AudioEffects/AudioEffectsPage.m in Sources */ = {isa = PBXBuildFile; fileRef = C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */; };
 		8919F0AD1271A42A2E768FDD /* Shared/AudioEffects/SGDSPCurveView.m in Sources */ = {isa = PBXBuildFile; fileRef = 26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */; };
@@ -49,6 +53,9 @@
 		30B2C5CA23C8212976073A44 /* Core/SGViewTree.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGViewTree.m; sourceTree = "<group>"; };
 		8C27DA616A8B51E11A194E3B /* Core/SGFlagForce.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGFlagForce.m; sourceTree = "<group>"; };
 		A64742F5703EC0FF2E6C1626 /* Core/SGUIMode.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGUIMode.m; sourceTree = "<group>"; };
+		30BA4EB7598CF23431A5E0EE /* Core/SGBuildStamp.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGBuildStamp.m; sourceTree = "<group>"; };
+		FE3BBA4B8C1B8E5B389A025A /* Core/SGPalette.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Core/SGPalette.m; sourceTree = "<group>"; };
+		B46E9FF5BA7B0D1A1C4456F0 /* Redesigned/Kit/SGRTokens.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Redesigned/Kit/SGRTokens.m; sourceTree = "<group>"; };
 		72A87BF4D8A6C8E01C201439 /* Settings/SGPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGPage.m; sourceTree = "<group>"; };
 		95D03D3A2186B457FBC3243A /* Settings/SGPageStyle.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGPageStyle.m; sourceTree = "<group>"; };
 		7A3EA93DDE9AB37A34E65942 /* Settings/SGSourcesPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGSourcesPage.m; sourceTree = "<group>"; };
@@ -57,6 +64,7 @@
 		C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGMarquee.m; sourceTree = "<group>"; };
 		E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Settings/SGOrderPage.m; sourceTree = "<group>"; };
 		F23A7537CA29FDB7E04DF672 /* Shared/Navigation/Wrapped.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/Navigation/Wrapped.m; sourceTree = "<group>"; };
+		D3BB58019FEB739030604A32 /* Shared/Compatibility/Mods.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/Compatibility/Mods.m; sourceTree = "<group>"; };
 		A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsSettings.m; sourceTree = "<group>"; };
 		C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/AudioEffectsPage.m; sourceTree = "<group>"; };
 		26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ../tweak/Sources/Shared/AudioEffects/SGDSPCurveView.m; sourceTree = "<group>"; };
@@ -118,6 +126,9 @@
 				30B2C5CA23C8212976073A44 /* Core/SGViewTree.m */,
 				8C27DA616A8B51E11A194E3B /* Core/SGFlagForce.m */,
 				A64742F5703EC0FF2E6C1626 /* Core/SGUIMode.m */,
+				30BA4EB7598CF23431A5E0EE /* Core/SGBuildStamp.m */,
+				FE3BBA4B8C1B8E5B389A025A /* Core/SGPalette.m */,
+				B46E9FF5BA7B0D1A1C4456F0 /* Redesigned/Kit/SGRTokens.m */,
 				72A87BF4D8A6C8E01C201439 /* Settings/SGPage.m */,
 				95D03D3A2186B457FBC3243A /* Settings/SGPageStyle.m */,
 				7A3EA93DDE9AB37A34E65942 /* Settings/SGSourcesPage.m */,
@@ -126,6 +137,7 @@
 				C75A37D98EB74A7B0DAD1F77 /* Settings/SGMarquee.m */,
 				E84B8B031735961E8DACB780 /* Settings/SGOrderPage.m */,
 				F23A7537CA29FDB7E04DF672 /* Shared/Navigation/Wrapped.m */,
+				D3BB58019FEB739030604A32 /* Shared/Compatibility/Mods.m */,
 				A660AE7E4EC11C65353C9C2C /* Shared/AudioEffects/AudioEffectsSettings.m */,
 				C07B02DE45BEC08D97F82C23 /* Shared/AudioEffects/AudioEffectsPage.m */,
 				26DC758F0BD10BE6A22A734F /* Shared/AudioEffects/SGDSPCurveView.m */,
@@ -233,6 +245,9 @@
 				D1A2758EB8E6F451A54C3A33 /* Core/SGViewTree.m in Sources */,
 				D7817EC22510B87897C1E18C /* Core/SGFlagForce.m in Sources */,
 				DD2069F4E6D58F9FB260A29D /* Core/SGUIMode.m in Sources */,
+				0A34BB28D896D4D309CB2F77 /* Core/SGBuildStamp.m in Sources */,
+				BD29E0ACEE092889DBE831B5 /* Core/SGPalette.m in Sources */,
+				C9BC05C0BFCB1C4A85794A28 /* Redesigned/Kit/SGRTokens.m in Sources */,
 				DC96218F9F3531DD071AD752 /* Settings/SGPage.m in Sources */,
 				D81AFEBAD6EC26018D4E4A52 /* Settings/SGPageStyle.m in Sources */,
 				EAFCBFDEBDB8B36B83E4CBDD /* Settings/SGSourcesPage.m in Sources */,
@@ -241,6 +256,7 @@
 				BCFA0D2B7DD8E336FB2CC4F7 /* Settings/SGMarquee.m in Sources */,
 				DEC3F53D3229C713BAF695C2 /* Settings/SGOrderPage.m in Sources */,
 				79DBD2B5D41AA3F383C20927 /* Shared/Navigation/Wrapped.m in Sources */,
+				F9949267D72D38D58A4E166C /* Shared/Compatibility/Mods.m in Sources */,
 				4191CD790BD0D14C0661B59B /* Shared/AudioEffects/AudioEffectsSettings.m in Sources */,
 				FD3EBAF9602175C68EF224DA /* Shared/AudioEffects/AudioEffectsPage.m in Sources */,
 				8919F0AD1271A42A2E768FDD /* Shared/AudioEffects/SGDSPCurveView.m in Sources */,

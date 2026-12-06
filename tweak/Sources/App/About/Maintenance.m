@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
+#import "Shared/Compatibility/EeveeSurfaces.h"
 #import "About.h"
 
 // Everything here changes PwEevee's own data: the settings it stores, the files it draws or downloads
@@ -174,7 +175,14 @@ UIViewController *SGMaintenancePage(void) {
 
     SGModRow *backup = SGPageRow(@"Settings backup", ^UIViewController *{ return SGSettingsBackupPage(); });
     backup.symbol = @"externaldrive.badge.timemachine";
-    SGModRow *chroma = SGStatRow(@"Chroma port", ^NSString *{ return @"1.2.0-beta.3 free features"; });
+    // EeveeSpotify's Full Reset was behind its own Settings tab. PwEevee's Maintenance page owns it now; it
+    // wipes Spotify's keychain entries, defaults, sandbox and App Group containers, then signs out.
+    SGModRow *eeveeReset = SGPageRow(@"EeveeSpotify Full Reset", ^UIViewController *{ return SGEeveeFullResetPage(); });
+    eeveeReset.symbol = @"exclamationmark.triangle";
+    eeveeReset.value = ^NSString *{ return @"Signs out and erases"; };
+    eeveeReset.color = SGRed();
+    SGModRow *build = SGStatRow(@"PwEevee build", ^NSString *{ return [NSString stringWithFormat:@"%@ · %@", SGBuildVersion(), SGBuildCodename()]; });
+    build.symbol = @"shippingbox";
 
     SGModRow *account = SGStatRow(@"Spotify account & session", ^NSString *{ return @"Spotify's own"; });
     SGModRow *downloads = SGStatRow(@"Spotify downloads", ^NSString *{ return @"Left in place"; });
@@ -189,17 +197,16 @@ UIViewController *SGMaintenancePage(void) {
                 @"before launch: the Pixie download engine, three text patches in Spotify's executable, and "
                 @"EeveeSpotify's premium/ad payload. Spotify's own saved login is likewise outside PwEevee's reach. A "
                 @"restart is what makes a mode change take effect; hooks are never removed while Spotify runs."),
-            SGNotedSection(@"Reset", @[reset, clear, full],
+            SGNotedSection(@"Reset", @[reset, clear, full, eeveeReset],
                 @"Each action has its own scope. None of them deletes Spotify playlists, account data, your own audio "
-                @"files or imported fonts, and none of them removes the PwEevee installation."),
+                @"files or imported fonts, and none of them removes the PwEevee installation. EeveeSpotify Full Reset "
+                @"is the exception: it erases Spotify's own keychain, defaults and containers and signs you out."),
             SGNotedSection(@"Backup", @[backup],
                 @"Export every PwEevee preference to one JSON file and read it back — audio presets included. Do this "
                 @"before a Full Data Reset: the reset cannot be undone."),
-            SGNotedSection(@"Ported from Chroma", @[chroma],
-                @"This build is a Chroma fork's own settings layer: the free features of Chroma 1.2.0-beta.3 are "
-                @"being brought over one by one (Balance in Audio effects, this backup). Everything Chroma keeps "
-                @"behind its Plus pass is skipped, and a setting this build already had is never replaced by one of "
-                @"Chroma's — it is left as it is."),
+            SGNotedSection(@"This build", @[build],
+                @"The version and codename every PwEevee component in this IPA reports. EeveeSpotify keeps its "
+                @"upstream version because PwEevee does not rewrite another project's identity."),
             SGNotedSection(@"Not reset here", @[account, downloads, fonts],
                 @"PwEevee cannot end Spotify's account session from inside the app: Spotify owns that login, and the "
                 @"mod does not touch its keychain items or account database. These resets clear PwEevee's local data "

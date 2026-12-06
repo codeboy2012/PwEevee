@@ -7,6 +7,7 @@
 #import "Settings/SGPageStyle.h"
 #import "Downloads.h"
 #import "DownloadsBridge.h"
+#import "Shared/Compatibility/Mods.h"
 
 static NSString *const kPixieURL = @"https://github.com/Glongq/Vitrine-Pixie";
 
@@ -85,7 +86,7 @@ static char kCardGlassKey;
         _title.text = @"Downloads";
         _detail.text = summary;
     }
-    UIColor *tint = !_available ? UIColor.systemGrayColor : _active ? UIColor.systemOrangeColor : UIColor.systemGreenColor;
+    UIColor *tint = !_available ? UIColor.systemGrayColor : _active ? [UIColor colorWithRed:0xFF/255.0 green:0xB2/255.0 blue:0x5C/255.0 alpha:1] : SGGreen();
     _icon.image = [UIImage systemImageNamed:!_available ? @"icloud.slash.fill" : _active ? @"arrow.down.circle.fill" : @"checkmark.circle.fill"
                           withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:26 weight:UIImageSymbolWeightSemibold]];
     _icon.tintColor = tint;
@@ -340,13 +341,69 @@ static void requestModeTapped(void) {
 
 static NSString *workingOr(NSString *(^value)(void)) { return busy ? @"Working…" : value(); }
 
+UIViewController *SGDownloadsSettingsPage(void);
+
+// The unavailable page has no track actions in it. When the engine comes back, replace that page in the
+// same stack with a freshly built one, so the repair ends with the buttons the person was trying to reach.
+static void showReloadedDownloadsPage(void) {
+    UIViewController *top = SGTopController();
+    UIViewController *page = SGDownloadsSettingsPage();
+    UINavigationController *nav = [top isKindOfClass:UINavigationController.class]
+        ? (UINavigationController *)top : top.navigationController;
+    if (nav && nav.viewControllers.count) {
+        NSMutableArray<UIViewController *> *stack = nav.viewControllers.mutableCopy;
+        [stack removeLastObject];
+        [stack addObject:page];
+        [nav setViewControllers:stack animated:NO];
+        return;
+    }
+    [top presentViewController:[[UINavigationController alloc] initWithRootViewController:page] animated:YES completion:nil];
+}
+
+static void reloadEngine(void) {
+    BOOL wasAvailable = SGDownloadsAvailable();
+    BOOL loaded = SGDownloadsReloadEngine();
+    if (loaded && !wasAvailable) {
+        showReloadedDownloadsPage();
+        changed();
+        return;
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:loaded ? @"Downloads engine reloaded" : @"Downloads engine not found"
+        message:loaded ? @"SpotifyAudioProbe is loaded and its download bridge answers."
+                       : SGDownloadsUnavailableReason()
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [SGTopController() presentViewController:alert animated:YES completion:nil];
+    changed();
+}
+
+// EeveeSpotify's local playlist download is a Files export, separate from Spotify's offline engine. It
+// used to sit in two EeveeSpotify pages; this row is its only entry point and it must survive a missing
+// Pixie engine, because it does not depend on that engine.
+static SGModRow *localPlaylistRow(void) {
+    SGModRow *local = SGSwitchRow(@"Local playlist downloads",
+        @"Save playlists into Files, separate from Spotify offline", @"localPlaylistDownloadEnabled");
+    local.symbol = @"arrow.down.doc";
+    local.changed = ^(BOOL on) {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGEeveeSettingsChangedNotification object:nil];
+    };
+    return local;
+}
+
 UIViewController *SGDownloadsSettingsPage(void) {
+    // A re-signed app can keep the engine beside the app without its load command surviving. Try the
+    // explicit load once before declaring the feature unavailable; the page's repair row can retry it.
+    if (!SGDownloadsAvailable()) SGDownloadsReloadEngine();
     if (!SGDownloadsAvailable()) {
         SGModRow *why = SGWarningRow(@"Downloads are unavailable in this build", @"Tap to see why", ^{
             say(@"Downloads", SGDownloadsUnavailableReason());
         });
+        // This is the page that needs the repair, so the repair belongs on it. It used to exist only after
+        // the engine had loaded, which is exactly when it was not needed.
+        SGModRow *reload = symbolRow(SGActionRow(@"Reload downloads engine", @"Tries the bundled engine again without leaving this page", ^{ reloadEngine(); }), @"arrow.clockwise.circle", nil);
         return [[SGDownloadsPage alloc] initWithTitle:@"Downloads" intro:nil sections:@[
-            SGSection(nil, @[why]),
+            SGSection(nil, @[why, reload]),
+            SGNotedSection(@"EeveeSpotify", @[localPlaylistRow()], @"This switch does not need the Pixie engine; it only saves playlist files and keeps working while downloads are unavailable."),
             SGSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"Glongq/Vitrine-Pixie, where the downloads come from", kPixieURL), @"link", nil)]),
         ] footer:nil];
     }
@@ -381,17 +438,22 @@ UIViewController *SGDownloadsSettingsPage(void) {
                                  @"iphone.badge.play", nil);
 
     SGModRow *log = symbolRow(SGPageRow(@"Download status", ^UIViewController * { return [SGDownloadsDetailsPage new]; }), @"chart.bar.fill", nil);
+    SGModRow *engine = symbolRow(SGStatRow(@"Engine", ^NSString * { return SGDownloadsEngineVersion() ?: @"3.6.0 · Patchs and Fixs"; }), @"bolt.horizontal.circle", nil);
+    SGModRow *reload = symbolRow(SGActionRow(@"Reload downloads engine", @"Repairs a signer that kept the dylib but dropped its load command", ^{ reloadEngine(); }), @"arrow.clockwise.circle", nil);
     SGModRow *diagnostics = SGWithSymbol(SGOptionRow(@"Diagnostics", @"Detailed passive events, off by default", SGKeyDownloadsDiagnostics), @"slider.horizontal.3");
     diagnostics.changed = ^(BOOL on) { [SGDownloadsCompanion() setDiagnosticsEnabled:on]; };
     SGModRow *send = symbolRow(SGActionRow(@"Send log", @"One package: report, events and download history", ^{ [SGDownloadsCompanion() sendLog]; }),
                                @"square.and.arrow.up", nil);
 
+    SGModRow *local = localPlaylistRow();
+
     NSArray<SGModSection *> *sections = @[
         SGNotedSection(@"Current track", @[download, status, album, check, cancel], @"Tracks are saved in Spotify for offline listening."),
         SGNotedSection(@"Download compatibility", @[mode, quotas, slots, enable],
                        @"5 licenses = up to 5 devices with offline music.\n\nOnly change settings in this menu if downloads are not working."),
-        SGSection(@"Status", @[log]),
+        SGNotedSection(@"Status", @[engine, log, reload], @"The engine is SpotifyAudioProbe.dylib, built for this exact Spotify binary. Reloading it does not touch Spotify downloads."),
         SGNotedSection(@"Diagnostics", @[diagnostics, send], @"Enable Diagnostics for detailed passive events."),
+        SGNotedSection(@"EeveeSpotify", @[local], @"EeveeSpotify saves these playlists as files in the app's Documents folder; they do not become Spotify offline downloads."),
         SGNotedSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"Glongq/Vitrine-Pixie, the engine behind this page", kPixieURL), @"link", nil)],
                        @"Spotify's own download buttons on playlists, albums and menus work too. Music stays in Spotify's offline storage."),
     ];

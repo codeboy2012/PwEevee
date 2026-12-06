@@ -39,14 +39,12 @@ class SyncSourcesTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temp.name)
-        for name in ("source-stable.json", "source-alpha.json", "source-nightly.json"):
+        for name in ("source-stable.json", "source-beta.json"):
             shutil.copy(ROOT / name, self.root / name)
         self.sync = load("sync_sources", ROOT / "scripts" / "sync-sources.py")
         self.sync.SOURCES = {
             "stable": self.root / "source-stable.json",
             "beta": self.root / "source-beta.json",
-            "alpha": self.root / "source-alpha.json",
-            "nightly": self.root / "source-nightly.json",
         }
         self.releases = [
             release("v3.1.6.1", False, "3.1.6.1", "2026-10-30", 144105749),
@@ -65,27 +63,27 @@ class SyncSourcesTest(unittest.TestCase):
         self.assertTrue(self.sync.sync(self.releases))
         beta = self.data("source-beta.json")
         stable = self.data("source-stable.json")
-        self.assertEqual(beta["apps"][0]["version"], "3.5.9-rc.3")
+        self.assertEqual(beta["apps"][0]["version"], "3.5.9-rc.4")
         self.assertEqual([item["version"] for item in beta["apps"][0]["versions"]][:3],
-                         ["3.5.9-rc.3", "3.5.9-rc.2", "3.5.9-rc.1"])
-        self.assertEqual(stable["apps"][0]["version"], "3.1.6.1")
+                         ["3.5.9-rc.4", "3.5.9-rc.3", "3.5.9-rc.2"])
+        self.assertEqual(stable["apps"][0]["version"], "3.6.0")
         self.assertEqual(beta["name"], "PwEevee Beta")
         self.assertTrue(beta["apps"][0]["versionDescription"].startswith("BETA — "))
         self.assertTrue(stable["apps"][0]["versionDescription"].startswith("STABLE — "))
 
-    def test_the_flag_decides_not_the_version_suffix(self):
-        # A prerelease flag is the rule, even when the tag does not look like one.
+    def test_the_version_suffix_decides_not_the_flag(self):
+        # GitHub's prerelease flag is optional and has been wrong in both directions; the tag is the rule.
         self.releases += [
             release("v9.9.9", True, "9.9.9", "2026-12-09", 111),
-            release("v9.9.10", False, "9.9.10", "2026-12-10", 222),
+            release("v9.9.10-rc.1", False, "9.9.10-rc.1", "2026-12-10", 222),
         ]
         self.sync.sync(self.releases)
-        self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "9.9.9")
-        self.assertEqual(self.data("source-stable.json")["apps"][0]["version"], "9.9.10")
+        self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "9.9.10-rc.1")
+        self.assertEqual(self.data("source-stable.json")["apps"][0]["version"], "9.9.9")
 
     def test_sources_share_one_format(self):
         self.sync.sync(self.releases)
-        for name in ("source-stable.json", "source-beta.json", "source-alpha.json", "source-nightly.json"):
+        for name in ("source-stable.json", "source-beta.json"):
             data = self.data(name)
             self.assertEqual(list(data), self.sync.SOURCE_KEYS, name)
             self.assertEqual(data["apps"][0]["name"], "PwEevee", name)
@@ -97,13 +95,17 @@ class SyncSourcesTest(unittest.TestCase):
         self.releases.append(release("v3.6.0", False, "3.6.0", "2026-12-09", 333))
         self.sync.sync(self.releases)
         self.assertEqual(self.data("source-stable.json")["apps"][0]["version"], "3.6.0")
-        self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "3.5.9-rc.3")
+        self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "3.5.9-rc.4")
 
     def test_check_reports_stale_missing_or_unformatted_sources_without_writing(self):
         self.assertTrue(self.sync.sync(self.releases, check=True, write=False))
-        self.assertFalse((self.root / "source-beta.json").exists())
         self.sync.sync(self.releases)
         self.assertFalse(self.sync.sync(self.releases, check=True, write=False))
+
+        (self.root / "source-beta.json").unlink()
+        with self.assertRaises(SystemExit):
+            self.sync.sync(self.releases, check=True, write=False)
+        shutil.copy(ROOT / "source-beta.json", self.root / "source-beta.json")
 
         # Check compares the serialized bytes, not just the parsed object: key order is part of the format.
         beta = json.loads((self.root / "source-beta.json").read_text(encoding="utf-8"))
@@ -128,17 +130,8 @@ class SyncSourcesTest(unittest.TestCase):
         old = release("v3.0.0", False, "3.0.0", "2026-10-01", 555)
         self.sync.sync(self.releases + [old], tag="v3.0.0")
         stable = self.data("source-stable.json")["apps"][0]
-        self.assertEqual(stable["version"], "3.1.6.1")
+        self.assertEqual(stable["version"], "3.6.0")
         self.assertIn("3.0.0", [item["version"] for item in stable["versions"]])
-
-    def test_a_prerelease_never_moves_the_legacy_links(self):
-        before = {name: (self.root / name).read_text(encoding="utf-8")
-                  for name in ("source-alpha.json", "source-nightly.json")}
-        self.releases.append(release("v3.6.0-beta", True, "3.6.0-beta", "2026-12-09", 444))
-        self.sync.sync(self.releases)
-        self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "3.6.0-beta")
-        for name, text in before.items():
-            self.assertEqual((self.root / name).read_text(encoding="utf-8"), text)
 
     def test_beta_backfill_has_one_entry_per_asset(self):
         self.sync.sync(self.releases)
@@ -146,15 +139,14 @@ class SyncSourcesTest(unittest.TestCase):
         self.assertEqual(len(urls), len(set(urls)))
 
     def test_editorial_source_prose_is_preserved(self):
-        for name in ("source-alpha.json", "source-beta.json"):
-            if name == "source-beta.json":
-                self.sync.sync(self.releases)
+        for name in ("source-beta.json",):
+            self.sync.sync(self.releases)
             data = self.data(name)
             data["description"] = "An editor wrote this description."
             data["apps"][0]["localizedDescription"] = "An editor wrote this app description."
             (self.root / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         self.sync.sync(self.releases)
-        for name in ("source-alpha.json", "source-beta.json"):
+        for name in ("source-beta.json",):
             self.assertEqual(self.data(name)["description"], "An editor wrote this description.")
             self.assertEqual(self.data(name)["apps"][0]["localizedDescription"],
                              "An editor wrote this app description.")

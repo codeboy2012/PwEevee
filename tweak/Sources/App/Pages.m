@@ -1,10 +1,12 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
+#import "About/About.h"
 #import "Pages.h"
 #import "Shared/AlphaIndex/AlphaIndex.h"
 #import "Shared/ArtistBlock/ArtistBlock.h"
 #import "Shared/Concerts/Concerts.h"
+#import "Shared/Compatibility/EeveeSurfaces.h"
 #import "Shared/Gestures/Gestures.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsMeanings/Meanings.h"
@@ -108,6 +110,19 @@ UIViewController *SGAppearanceSettingsPage(void) {
         [rows addObjectsFromArray:SGAppFontRows()];
     }
     [rows addObject:sidebarBadgeTextRow()];
+    // The icon picker used to sit in EeveeSpotify's own Settings tab. It belongs with the other looks.
+    SGModRow *appIcon = SGAppIconRow();
+    if (appIcon) [rows addObject:SGWithSymbol(appIcon, @"app")];
+    // EeveeSpotify's tab bar style is duplicated by PwEevee, but its order/hidden-tab editor and custom
+    // URI tabs are not: keep those two unique tools here, on PwEevee's Appearance page.
+    SGModRow *tabOrder = SGPageRow(@"Tab bar order", ^UIViewController *{ return SGEeveeTabBarOrderPage(); });
+    tabOrder.symbol = @"line.3.horizontal";
+    tabOrder.subtitle = @"Reorder or hide EeveeSpotify's tabs";
+    [rows addObject:tabOrder];
+    SGModRow *customTabs = SGPageRow(@"Custom tabs", ^UIViewController *{ return SGEeveeCustomTabsPage(); });
+    customTabs.symbol = @"plus.rectangle.on.rectangle";
+    customTabs.subtitle = @"Add your own URI tabs to EeveeSpotify's bar";
+    [rows addObject:customTabs];
     SGModSection *section = SGNotedSection(nil, rows, @"Some changes apply after you restart Spotify.");
     return [[SGModPage alloc] initWithTitle:@"Appearance" intro:nil sections:@[section] footer:nil];
 }

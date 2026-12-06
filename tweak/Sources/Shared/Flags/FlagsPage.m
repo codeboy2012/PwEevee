@@ -61,6 +61,10 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
     for (NSString *key in defaults) {
         if ([key hasPrefix:SGFlagOverridePrefix]) overrides[[key substringFromIndex:SGFlagOverridePrefix.length]] = defaults[key];
     }
+    // Values from EeveeSpotify's historical flag browser are effective overrides too; show them here so the
+    // merged page opens with the truth instead of an empty Auto state.
+    NSDictionary *eevee = [defaults[@"eeveeFlagOverrides"] isKindOfClass:NSDictionary.class] ? defaults[@"eeveeFlagOverrides"] : nil;
+    for (NSString *key in eevee) if (!overrides[key]) overrides[key] = eevee[key];
     NSArray<NSString *> *words = [_search.text.lowercaseString componentsSeparatedByString:@" "];
     NSMutableArray *forced = [NSMutableArray array], *rest = [NSMutableArray array];
     for (NSUInteger i = 0; i < SGFlagCount; i++) {

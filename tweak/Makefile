@@ -8,6 +8,7 @@ THEOS_PLATFORM_DEB_COMPRESSION_TYPE ?= gzip
 export THEOS_PLATFORM_DEB_COMPRESSION_TYPE
 
 SG_VERSION := $(or $(VERSION),$(shell python3 -c 'import json; d = json.load(open("../update.json")); print(d.get("version") or d["alpha"])' 2>/dev/null),0.0.0)
+SG_CODENAME := Patchs_and_Fixs
 PACKAGE_VERSION := $(SG_VERSION)
 
 include $(THEOS)/makefiles/common.mk
@@ -15,8 +16,8 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME := spotifyglass
 
 spotifyglass_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' | sort)
-spotifyglass_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\"
-spotifyglass_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers PhotosUI MediaPlayer CoreImage AudioToolbox AVFoundation CoreVideo ImageIO CoreHaptics Accelerate Network CoreML CoreMotion CoreText NaturalLanguage
+spotifyglass_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_CODENAME=\"$(SG_CODENAME)\"
+spotifyglass_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers PhotosUI MediaPlayer CoreImage AudioToolbox AVFoundation CoreVideo ImageIO CoreHaptics Accelerate Network CoreML CoreMotion CoreText NaturalLanguage Security
 
 spotifyglass_LOGOS_DEFAULT_GENERATOR := internal
 

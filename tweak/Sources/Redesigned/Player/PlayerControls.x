@@ -31,7 +31,7 @@ static const NSTimeInterval kSpinnerCheck = 0.6;
 // one sent before the player caught up, for this long; after it the player's word is final.
 static const NSTimeInterval kTapTrust = 1.2;
 
-static char kPreviousKey, kNextKey, kPlayKey, kGlyphKey, kTakeKey, kRemainingKey;
+static char kPlayKey, kGlyphKey, kSkipGlyphKey, kTakeKey, kRemainingKey;
 static __weak UIView *sg_playView;
 static __weak UIButton *sg_playButton;
 static CFTimeInterval sg_tappedUntil;
@@ -97,34 +97,199 @@ static void clearLegacyIcon(UIView *button) {
     }
 }
 
-static void skipGlyph(UIView *host, NSString *identifier, const void *findKey, NSString *symbol) {
-    UIView *button = SGRFindByIdentifier(host, identifier, findKey);
-    if (!button) button = viewOfClass(host, identifier);
-    if (!button) {
-        logMissing(identifier);
-        return;
+// DJ's older head unit can draw a skip button's icon itself, keep it in a sibling of the Encore icon
+// holder, or put it in the button's image view. Clearing only SPTNowPlayingButton's property or hiding
+// only SPTEncoreIconView left the stock triangles visible under the redesign's glyph (issue #14). A
+// skip button carries nothing but that icon, so hide every other subview and sublayer and clear its
+// own image, whatever class Spotify used, then put the glyph on the button itself.
+static void clearSkipImages(UIView *button) {
+    button.layer.contents = nil;
+    if ([button isKindOfClass:UIButton.class]) {
+        UIButton *b = (UIButton *)button;
+        [b setImage:nil forState:UIControlStateNormal];
+        [b setImage:nil forState:UIControlStateHighlighted];
+        [b setImage:nil forState:UIControlStateSelected];
+        [b setImage:nil forState:UIControlStateDisabled];
+        [b setBackgroundImage:nil forState:UIControlStateNormal];
+        [b setBackgroundImage:nil forState:UIControlStateHighlighted];
+        [b setBackgroundImage:nil forState:UIControlStateSelected];
+        [b setBackgroundImage:nil forState:UIControlStateDisabled];
     }
+}
+
+static BOOL layerOnPath(CALayer *layer, CALayer *keep) {
+    for (CALayer *l = keep; l; l = l.superlayer)
+        if (l == layer) return YES;
+    return NO;
+}
+
+static void hideSkipArt(UIView *button, UIView *keep) {
+    // A skip button carries nothing but its icon, whatever shape Spotify drew it in: an Encore icon
+    // view, a plain UIImageView, a custom drawRect view, or the button's own image/layer. Hide every
+    // other subview and sublayer, and clear the button's own image, so no stock bar-and-triangle can
+    // show through the redesign's glyph (issue #14).
+    for (UIView *sub in [button.subviews copy]) {
+        if (sub != keep && !sub.hidden) SGRPlayerVanish(sub);
+    }
+    for (CALayer *layer in [button.layer.sublayers copy]) {
+        if (layer != keep.layer) layer.hidden = YES;
+    }
+    clearSkipImages(button);
+}
+
+// A wrapper can draw its own stock art or hold art beside the usable button. Keep the button's
+// ancestor path and hide only the wrapper's other views and layers, so the button stays in its
+// original hierarchy and keeps its constraints and arranged-item behavior.
+static void isolateSkipWrapper(UIView *wrapper, UIView *keep) {
+    clearSkipImages(wrapper);
+    // A wrapper that is itself a control could fire a second action for the same tap. Remove its
+    // action only when the surviving child has its own targets; otherwise the wrapper may be the
+    // only working tap target.
+    if ([wrapper isKindOfClass:UIControl.class] && [keep isKindOfClass:UIControl.class]
+        && ((UIControl *)keep).allTargets.count > 0) {
+        [(UIControl *)wrapper removeTarget:nil action:NULL forControlEvents:UIControlEventAllEvents];
+        for (UIGestureRecognizer *gesture in wrapper.gestureRecognizers) gesture.enabled = NO;
+    }
+    for (UIView *sub in [wrapper.subviews copy]) {
+        if (sub == keep) continue;
+        if ([keep isDescendantOfView:sub]) { isolateSkipWrapper(sub, keep); continue; }
+        SGRPlayerVanish(sub);
+    }
+    BOOL hasPath = NO;
+    for (CALayer *layer in [wrapper.layer.sublayers copy])
+        if (layerOnPath(layer, keep.layer)) hasPath = YES;
+    if (hasPath)
+        for (CALayer *layer in [wrapper.layer.sublayers copy])
+            if (!layerOnPath(layer, keep.layer)) layer.hidden = YES;
+    wrapper.backgroundColor = UIColor.clearColor;
+    wrapper.layer.backgroundColor = UIColor.clearColor.CGColor;
+    wrapper.layer.contents = nil;
+}
+
+// One DJ head can hold both the stock skip view (a plain UIView that draws the bar-and-triangle)
+// and the control Spotify exposes as the button. Find every match for the role, keep one usable
+// control, and put the stock duplicates away (issue #14).
+static BOOL skipViewVisible(UIView *view) {
+    for (UIView *v = view; v; v = v.superview) {
+        if (v.hidden || v.alpha < 0.01) return NO;
+    }
+    return YES;
+}
+
+static NSArray<UIView *> *skipViews(UIView *host, NSString *identifier) {
+    Class cls = NSClassFromString(identifier);
+    NSMutableArray<UIView *> *matches = [NSMutableArray array];
+    SGForEachView(host, ^(UIView *view) {
+        BOOL named = [view.accessibilityIdentifier isEqualToString:identifier];
+        BOOL classed = cls && [view isKindOfClass:cls];
+        if ((named || classed) && ![matches containsObject:view]) [matches addObject:view];
+    });
+    return matches;
+}
+
+// A role marker often sits on a wrapper while the button that takes the tap is an unlabelled child.
+// Returning that child keeps hideSkipArt from hiding the only usable control.
+static UIView *tappableDescendant(UIView *root) {
+    __block UIView *found = nil;
+    SGForEachView(root, ^(UIView *v) {
+        if (!found && v != root && skipViewVisible(v) && [v isKindOfClass:UIControl.class]) found = v;
+    });
+    return found;
+}
+
+// One visible real control wins. A UIButton is strongest; otherwise a role wrapper may contain the
+// real control, so never hide a wrapper before checking its children. Only fall back to a drawing
+// view when no control exists at all.
+static UIView *primarySkipView(NSArray<UIView *> *matches) {
+    for (UIView *view in matches)
+        if (skipViewVisible(view) && [view isKindOfClass:UIButton.class]) return view;
+    // A role wrapper can contain the real control; never hide the wrapper before finding it.
+    for (UIView *view in matches) {
+        if (!skipViewVisible(view)) continue;
+        UIView *inner = tappableDescendant(view);
+        if (inner) return inner;
+    }
+    UIView *wrapper = nil, *drawing = nil;
+    for (UIView *view in matches) {
+        if (!skipViewVisible(view)) continue;
+        if ([view isKindOfClass:UIControl.class]) {
+            if (!wrapper) wrapper = view;
+        } else if (!drawing) drawing = view;
+    }
+    return wrapper ?: drawing ?: matches.firstObject;
+}
+
+static void styleSkipView(UIView *button, NSString *symbol) {
     BOOL legacy = [button isKindOfClass:NSClassFromString(@"SPTNowPlayingButton")];
-    UIView *content = legacy ? button : button.subviews.firstObject;
-    if (!content) content = button;
     SGRGlyphView *glyph = glyphFor(button, symbol, kSkipGlyphSize);
+    objc_setAssociatedObject(button, &kSkipGlyphKey, glyph, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (legacy) {
         // SPTNowPlayingButton draws its own icon property rather than the Encore icon view. Clear the
         // property and hide the icon-bearing children; the button itself stays the tap target.
         clearLegacyIcon(button);
-        for (UIView *sub in [button.subviews copy]) {
-            if (sub == glyph) continue;
-            NSString *name = NSStringFromClass(sub.class);
-            if ([sub isKindOfClass:UIImageView.class] || [name containsString:@"Icon"] || [name containsString:@"ImageView"]) SGRPlayerVanish(sub);
-        }
-    } else {
-        static Class icon;
-        if (!icon) icon = NSClassFromString(@"SPTEncoreIconView");
-        SGForEachView(content, ^(UIView *view) {
-            if (view != glyph && [view isKindOfClass:icon]) SGRPlayerVanish(view);
-        });
     }
-    keepOnTop(glyph, content);
+    hideSkipArt(button, glyph);
+    keepOnTop(glyph, button);
+}
+
+static BOOL skipGlyph(UIView *host, NSString *identifier, NSString *symbol) {
+    NSArray<UIView *> *matches = skipViews(host, identifier);
+    if (!matches.count) {
+        logMissing(identifier);
+        return NO;
+    }
+    UIView *primary = primarySkipView(matches);
+    // A matching wrapper can draw stock art itself or hold art beside the usable control. Keep the
+    // control in place and remove only the wrapper's other art; moving it would drop constraints and
+    // arranged-item behavior on a real Spotify tree.
+    NSMutableArray<UIView *> *wrappers = [NSMutableArray array];
+    for (UIView *view in matches)
+        if (view != primary && [primary isDescendantOfView:view]) [wrappers addObject:view];
+    for (UIView *wrapper in wrappers) isolateSkipWrapper(wrapper, primary);
+    styleSkipView(primary, symbol);
+    NSUInteger hidden = 0;
+    // Every other match is the same role in one head: a stock drawing view, a wrapper, or a second
+    // control. Wrappers on the primary's path were cleaned around it above.
+    for (UIView *view in matches) {
+        if (view == primary || [view isDescendantOfView:primary] || [wrappers containsObject:view]) continue;
+        SGRPlayerVanish(view);
+        hidden++;
+    }
+    static dispatch_once_t once;
+    static NSMutableSet<NSString *> *logged;
+    dispatch_once(&once, ^{ logged = [NSMutableSet set]; });
+    if (!host.window || [logged containsObject:identifier]) return YES;
+    [logged addObject:identifier];
+    SGLog(@"redesign player: %@ has %lu matching controls (primary %@); stock duplicate hidden %@",
+          identifier, (unsigned long)matches.count, NSStringFromClass(primary.class), hidden ? @"yes" : @"no");
+    return YES;
+}
+
+// The DJ head is a different unit and Spotify has shipped it without the normal skip identifiers.
+// Its skip buttons are still plain controls at the play button's height, so take the nearest control
+// on each side. This only runs when the identifiers found nothing, so normal playback is untouched.
+static void adjacentSkipGlyph(UIView *host, BOOL previous, NSString *symbol) {
+    UIView *play = sg_playView;
+    if (!play || play.window != host.window) return;
+    CGRect playFrame = [play convertRect:play.bounds toView:host];
+    CGFloat playY = CGRectGetMidY(playFrame);
+    __block UIView *best = nil;
+    __block CGFloat bestDistance = CGFLOAT_MAX;
+    SGForEachView(host, ^(UIView *view) {
+        if (![view isKindOfClass:UIControl.class] || !skipViewVisible(view)) return;
+        if (view == play || [view isDescendantOfView:play] || [play isDescendantOfView:view]) return;
+        CGRect frame = [view convertRect:view.bounds toView:host];
+        if (frame.size.width < 16 || frame.size.width > 200) return;
+        if (fabs(CGRectGetMidY(frame) - playY) > 44) return;
+        CGFloat dx = CGRectGetMidX(frame) - CGRectGetMidX(playFrame);
+        if (previous ? dx > -8 : dx < 8) return;
+        CGFloat distance = fabs(dx);
+        if (distance < bestDistance) { bestDistance = distance; best = view; }
+    });
+    if (!best) return;
+    styleSkipView(best, symbol);
+    SGLog(@"redesign player: DJ %@ fallback picked %@ at %.0fpt", previous ? @"previous" : @"next",
+          NSStringFromClass(best.class), bestDistance);
 }
 
 #pragma mark - play
@@ -303,6 +468,11 @@ static void keepLegacyGlyph(UIView *button) {
     SGRGlyphView *glyph = objc_getAssociatedObject(button, &kGlyphKey);
     if (!glyph) return;
     clearLegacyIcon(button);
+    if (objc_getAssociatedObject(button, &kSkipGlyphKey)) {
+        // A skip button can draw its stock icon again in applyIcon/layout after the first pass. Keep
+        // that art hidden as well as keeping the redesign's glyph on top (issue #14).
+        hideSkipArt(button, glyph);
+    }
     keepOnTop(glyph, button);
     if (button == sg_playView) refreshPlayGlyph(NO);
 }
@@ -311,9 +481,11 @@ static void stylePlaybackControls(UIView *host) {
     // The unit lays out before its row does, and the glyphs are centered on the buttons in it.
     [SGRowIn(host) layoutIfNeeded];
     sg_controlsHost = host;
-    skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill");
-    skipGlyph(host, @"SPTNowPlayingNextTrackButton", &kNextKey, @"forward.fill");
+    BOOL hadPrevious = skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", @"backward.fill");
+    BOOL hadNext = skipGlyph(host, @"SPTNowPlayingNextTrackButton", @"forward.fill");
     playGlyph(host);
+    if (!hadPrevious) adjacentSkipGlyph(host, YES, @"backward.fill");
+    if (!hadNext) adjacentSkipGlyph(host, NO, @"forward.fill");
 }
 
 %hook _TtC20NowPlaying_ModesImpl28PlaybackControlsElementsUnit
@@ -328,12 +500,20 @@ static void stylePlaybackControls(UIView *host) {
 // Spotify DJ draws its playback controls in a head unit of its own. Style that unit too: the glyphs
 // fall back to PlayButtonView and to the same previous/next identifiers, so the DJ player gets the
 // redesigned controls instead of Spotify's disc while the DJ button and every DJ-only control remain.
+// The head unit has no viewDidLayoutSubviews, so watch its view and style it when it appears.
 %hook _TtC19Endless_DJMusicImpl25DJMHeadUnitViewController
-- (void)viewDidLayoutSubviews {
+- (void)viewWillAppear:(BOOL)animated {
     %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    UIViewController *unit = (UIViewController *)self;
+    UIView *host = unit.viewIfLoaded;
     if (!host) return;
+    __weak UIViewController *weakUnit = unit;
+    SGRObserveLayout(host, ^(UIView *view) {
+        UIViewController *strongUnit = weakUnit;
+        if (strongUnit && strongUnit.viewIfLoaded == view) stylePlaybackControls(view);
+    });
     stylePlaybackControls(host);
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weakUnit.viewIfLoaded) stylePlaybackControls(weakUnit.viewIfLoaded); });
 }
 %end
 
@@ -419,6 +599,17 @@ static UILabel *monospaced(UIView *host, NSString *identifier, const void *findK
 - (void)applyIcon {
     %orig;
     keepLegacyGlyph((UIView *)self);
+}
+%end
+
+// A normal skip control can be a plain UIButton rather than an SPTNowPlayingButton. Its layout can
+// draw the stock icon again after the unit pass that replaced it (issue #14); the associated glyph
+// is the marker, so this hook leaves every button the redesign has not touched alone. keepLegacyGlyph
+// also re-hides a skip button's image on each pass.
+%hook UIButton
+- (void)layoutSubviews {
+    %orig;
+    if (objc_getAssociatedObject(self, &kGlyphKey)) keepLegacyGlyph((UIView *)self);
 }
 %end
 
@@ -669,12 +860,18 @@ static void styleDuration(UIView *host) {
 }
 %end
 
+// The DJ duration unit has no viewDidLayoutSubviews either; watch its view and style it when it appears.
 %hook _TtC19Endless_DJMusicImpl23DJMDurationElementsUnit
-- (void)viewDidLayoutSubviews {
+- (void)viewDidLoad {
     %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    UIViewController *unit = (UIViewController *)self;
+    UIView *host = unit.viewIfLoaded;
     if (!host) return;
-    styleDuration(host);
+    __weak UIViewController *weakUnit = unit;
+    SGRObserveLayout(host, ^(UIView *view) {
+        if (weakUnit && weakUnit.viewIfLoaded == view) styleDuration(view);
+    });
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weakUnit.viewIfLoaded) styleDuration(weakUnit.viewIfLoaded); });
 }
 %end
 

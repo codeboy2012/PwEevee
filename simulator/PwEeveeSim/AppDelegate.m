@@ -6,6 +6,7 @@
 #import "Settings/SGPageStyle.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
 #import "App/ModSettings.h"
+#import "Shared/Compatibility/Mods.h"
 
 // The harness's own page, in SourcesDemo.m.
 UIViewController *SGSimulatorSourcesPage(void);
@@ -24,6 +25,7 @@ UIViewController *SGSimulatorSourcesPage(void);
         @[@"Audio effects", @"The effects, presets, AutoEq headphones and the curve editors"],
         @[@"Sources", @"A page factory, brought in whole: order the sources, and the order is kept"],
         @[@"PwEevee settings", @"The page injected into Spotify's own settings, whole: every section and row"],
+        @[@"EeveeSpotify settings", @"The integrated EeveeSpotify page: every switch, and the bundled version it reads"],
     ];
     return self;
 }
@@ -53,6 +55,7 @@ UIViewController *SGSimulatorSourcesPage(void);
     if (indexPath.row == 0) page = SGDSPSettingsPage();
     if (indexPath.row == 1) page = SGSimulatorSourcesPage();
     if (indexPath.row == 2) page = SGModSettingsPage();
+    if (indexPath.row == 3) page = SGEeveeSettingsPage();
     if (!page) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Not in this harness yet"
                                                                        message:@"Add the page's sources to the project and a row here."
@@ -81,6 +84,7 @@ UIViewController *SGSimulatorSourcesPage(void);
         if ([page isEqualToString:@"audio"]) [navigation pushViewController:SGDSPSettingsPage() animated:NO];
         if ([page isEqualToString:@"sources"]) [navigation pushViewController:SGSimulatorSourcesPage() animated:NO];
         if ([page isEqualToString:@"settings"]) [navigation pushViewController:SGModSettingsPage() animated:NO];
+        if ([page isEqualToString:@"eevee"]) [navigation pushViewController:SGEeveeSettingsPage() animated:NO];
     }
     SGLog(@"simulator: harness up");
     return YES;

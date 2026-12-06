@@ -7,7 +7,6 @@
 #
 #   icons/Official/*.icon     Spotify's own looks (Spotify.icon is the stock icon itself)
 #   icons/PwEevee/*.icon      the icons PwEevee drew
-#   icons/Chroma/*.icon       Chroma's icons
 #   icons/Eevee/*.icon        the rest, from EeveeSpotify
 #   icons/Community/*.icon    icons people published for PwEevee; drop a bundle in and it ships
 #   icons/Seasonal/*.icon     the ones for a time of year (winter, Christmas, Halloween, summer)
@@ -34,7 +33,7 @@ OUT_ABS="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
 APP_DIR="$(unzip -Z1 "$OUT" | grep -oE '^Payload/[^/]+\.app/' | sort -u | head -1)"
 ICTOOL="$(xcode-select -p 2>/dev/null)/../Applications/Icon Composer.app/Contents/Executables/ictool"
 ICONS="$ROOT/icons"
-# Drawing 81 pictures takes a while, so what ictool drew is kept and used again until an icon changes.
+# Drawing the library takes a while, so what ictool drew is kept and used again until an icon changes.
 # Nothing in the cache is shipped: it only ever holds this build's own output.
 CACHE_ROOT="$ROOT/out/.icons-cache"
 CUSTOM_ICON="SGAppIconCustom"
@@ -65,12 +64,11 @@ fi
 
 RANK="0 Official
 1 PwEevee
-2 Chroma
-3 Eevee
-4 Community
-5 Seasonal"
-# The bundle name is the icon's name; the list shows it with its words apart, so ChromaPalms2 reads as
-# "Chroma Palms 2" and WINTER as "Winter".
+2 Eevee
+3 Community
+4 Seasonal"
+# The bundle name is the icon's name; the list shows it with its words apart, so EeveeSpotifyAstaLiebe reads as
+# "Eevee Spotify Asta Liebe" and WINTER as "Winter".
 title_of() {
   printf '%s' "$1" | sed -E -e 's/[_()-]+/ /g' -e 's/([a-z0-9])([A-Z])/\1 \2/g' \
     -e 's/([A-Za-z])([0-9])/\1 \2/g' -e 's/  +/ /g' \
@@ -397,6 +395,10 @@ CATALOG_ICONS="$(ls -d "$CATALOG"/*.appiconset 2>/dev/null | wc -l | tr -d ' ')"
 if [ "${CATALOG_ICONS:-0}" -gt 0 ] && [ -x "$CAR_TOOL" ] && xcrun --find actool >/dev/null 2>&1; then
   CATALOG_OUT="$WORK/catalog-out"
   mkdir -p "$CATALOG_OUT"
+  # An older build's alternate icons live in Spotify's catalog under the same SGAppIcon names. Remove
+  # them before merging this build's catalog: keeping them leaves Chroma's renditions in the package and
+  # makes the merge fail when two icons hash to one identifier.
+  "$CAR_TOOL" strip "$WORK/${APP_DIR}Assets.car" SGAppIcon || echo "    catalog: old alternate icons could not be stripped"
   if xcrun actool "$CATALOG" --compile "$CATALOG_OUT" --platform iphoneos --minimum-deployment-target 26.0 \
        --include-all-app-icons --output-partial-info-plist "$WORK/catalog.plist" \
        --target-device iphone --target-device ipad >"$WORK/actool.log" 2>&1; then

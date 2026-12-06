@@ -138,8 +138,8 @@ UIViewController *SGSettingsBackupPage(void) {
                 @"Export writes the file; Import reads it back over what is stored now. Both work offline, and the "
                 @"file is plain JSON, so it can be read or edited by hand."),
             SGNotedSection(@"What it holds", @[count, presets],
-                @"Ported from Chroma 1.2.0-beta.3's free settings backup, which also carries the saved audio "
-                @"presets; Chroma's Plus-only parts are not here."),
+                @"The backup also carries the saved audio presets, so a restored install keeps its sound as "
+                @"well as its switches."),
         ]
         footer:nil];
     page.hidesModeNote = YES;

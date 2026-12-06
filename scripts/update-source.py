@@ -19,16 +19,15 @@ import re
 import urllib.parse
 import urllib.request
 
-from release_common import channel_of, refuse_rc, version_key, version_of
+from release_common import audience_of, version_key, version_of
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPOSITORY = "codeboy2012/PwEevee"
 SOURCES = {
     "stable": ROOT / "source-stable.json",
-    "alpha": ROOT / "source-alpha.json",
-    "nightly": ROOT / "source-nightly.json",
+    "beta": ROOT / "source-beta.json",
 }
-LABELS = {"stable": "STABLE", "alpha": "ALPHA", "nightly": "NIGHTLY"}
+LABELS = {"stable": "STABLE", "beta": "BETA"}
 
 
 def fetch_release(tag):
@@ -93,8 +92,7 @@ def main():
     release = fetch_release(args.tag)
     tag = release.get("tag_name") or args.tag
     version = version_of(tag)
-    refuse_rc(tag)
-    channel = channel_of(version)
+    channel = audience_of(version)
     path = SOURCES[channel]
     data = json.loads(path.read_text(encoding="utf-8"))
     app = data["apps"][0]

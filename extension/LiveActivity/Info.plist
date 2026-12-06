@@ -24,6 +24,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>HOST_VERSION</string>
+	<key>PwEeveeVersion</key>
+	<string>PWEEVEE_VERSION</string>
 	<key>DTPlatformName</key>
 	<string>iphoneos</string>
 	<key>MinimumOSVersion</key>

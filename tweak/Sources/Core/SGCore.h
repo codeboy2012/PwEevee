@@ -6,3 +6,4 @@
 #import "SGBackdrop.h"
 #import "SGUIMode.h"
 #import "SGFlagForce.h"
+#import "SGBuildStamp.h"

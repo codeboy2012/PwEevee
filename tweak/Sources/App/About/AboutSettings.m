@@ -17,8 +17,6 @@ UIViewController *SGAboutPage(void) {
     ])];
     SGModRow *expiry = SGSigningExpiryRow();
     if (expiry) [sections addObject:SGSection(nil, @[expiry])];
-    SGModRow *appIcon = SGAppIconRow();
-    if (appIcon) [sections addObject:SGSection(nil, @[withSymbol(appIcon, @"app")])];
     [sections addObjectsFromArray:@[
         SGSection(nil, @[
             withSymbol(SGPageRow(@"Contributors", ^UIViewController *{ return SGContributorsPage(); }), @"person.2"),

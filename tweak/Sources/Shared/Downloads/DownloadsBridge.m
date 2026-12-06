@@ -1,3 +1,4 @@
+#import <dlfcn.h>
 #import "Core/SGCore.h"
 #import "Downloads.h"
 #import "DownloadsBridge.h"
@@ -12,6 +13,30 @@ Class<SGDownloadsCompanion> SGDownloadsCompanion(void) {
 }
 
 BOOL SGDownloadsAvailable(void) { return SGDownloadsCompanion() != nil; }
+
+BOOL SGDownloadsReloadEngine(void) {
+    if (SGDownloadsCompanion()) return YES;
+    // The normal load command is the first route. The explicit path is the repair: a re-signing tool or a
+    // host that copied an old Frameworks folder can leave the dylib beside the app without a load command.
+    NSString *frameworks = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SpotifyAudioProbe.dylib"];
+    const char *paths[] = {frameworks.fileSystemRepresentation, "@rpath/SpotifyAudioProbe.dylib", NULL};
+    for (int i = 0; paths[i]; i++) {
+        void *handle = dlopen(paths[i], RTLD_NOW | RTLD_GLOBAL);
+        if (handle && SGDownloadsCompanion()) {
+            SGLog(@"downloads: engine loaded on demand from %s", paths[i]);
+            return YES;
+        }
+        if (!handle) SGLog(@"downloads: engine load failed for %s: %s", paths[i], dlerror());
+    }
+    return NO;
+}
+
+NSString *SGDownloadsEngineVersion(void) {
+    Class companion = SGDownloadsCompanion();
+    if (companion && [companion respondsToSelector:@selector(engineVersion)])
+        return [(Class<SGDownloadsCompanion>)companion engineVersion];
+    return nil;
+}
 
 BOOL SGDownloadsActive(void) { return [SGDownloadsCompanion() downloadActive]; }
 

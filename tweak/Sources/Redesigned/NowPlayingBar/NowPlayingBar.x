@@ -15,7 +15,7 @@
 
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cacheKey);
 
-static const CGFloat kCardRadius = 24;
+#define kCardRadius SGRRadiusCard
 static char kGlassKey, kProgressViewKey, kProgressAlphaKey, kNowPlayingBarTitleKey, kNowPlayingBarArtistKey;
 static __weak UIVisualEffectView *sg_cardGlass;
 static __weak UIView *sg_cardArtwork;
@@ -283,6 +283,8 @@ static void togglePlayback(void);
 
 @implementation SGRMiniPlayer {
     NSString *_marqueeKey;
+    CAGradientLayer *_wash;
+    CAShapeLayer *_border;
 }
 
 - (instancetype)init {
@@ -291,6 +293,16 @@ static void togglePlayback(void);
     if (!(self = [super initWithEffect:effect])) return nil;
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     SGShapeGlass(self, kPillHeight / 2, YES);
+    // The docked player carries the same warm glass as the redesigned top bars, so it does not read as a
+    // leftover Spotify control beside them.
+    _wash = SGRWarmWashLayer();
+    _wash.cornerRadius = kPillHeight / 2;
+    [self.contentView.layer insertSublayer:_wash atIndex:0];
+    _border = [CAShapeLayer layer];
+    _border.fillColor = UIColor.clearColor.CGColor;
+    _border.strokeColor = SGRWarmBorder().CGColor;
+    _border.lineWidth = 1.0 / MAX(1, UIScreen.mainScreen.scale);
+    [self.layer addSublayer:_border];
 
     // Behind everything: a touch anywhere on the pill but the button opens the player, and VoiceOver finds one element.
     _open = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -330,6 +342,9 @@ static void togglePlayback(void);
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect bounds = self.bounds;
+    _wash.frame = self.contentView.bounds;
+    _border.frame = bounds;
+    _border.path = [UIBezierPath bezierPathWithRoundedRect:bounds cornerRadius:bounds.size.height / 2].CGPath;
     CGFloat side = bounds.size.height - 2 * kPillInset;
     _open.frame = bounds;
     BOOL rounded = SGFlag(SGRKeyNowPlayingRoundedArtwork, NO);

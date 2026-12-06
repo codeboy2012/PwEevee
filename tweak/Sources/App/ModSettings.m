@@ -1,4 +1,7 @@
 #import "App/ModSettings.h"
+#import "Shared/Compatibility/Mods.h"
+#import "Redesigned/Kit/SGRTokens.h"
+#import <QuartzCore/QuartzCore.h>
 #import "Core/SGCore.h"
 #import "Core/SGLanguage.h"
 #import "Settings/SGPage.h"
@@ -24,7 +27,6 @@
 #import "App/About/About.h"
 #import "Pages.h"
 #import "Shared/AutoMix/AutoMix.h"
-#import "Shared/Compatibility/Mods.h"
 #import "Diagnostics/FlexGate.h"
 
 
@@ -42,7 +44,9 @@ static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^
 @implementation SGPwEeveeSettingsPage
 
 - (instancetype)initWithSections:(NSArray<SGModSection *> *)sections {
-    return [super initWithTitle:@"PwEevee" intro:nil sections:sections footer:@"Contributors: @codeboy2012, @skopevoj, @BartolomeoRusso9, @fatalpsd"];
+    self = [super initWithTitle:@"PwEevee" intro:nil sections:sections
+                        footer:[NSString stringWithFormat:@"PwEevee %@ · %@ · EeveeSpotify %@. Contributors: @codeboy2012, @skopevoj, @BartolomeoRusso9, @fatalpsd", SGBuildVersion(), SGBuildCodename(), SGEeveeSpotifyVersion()]];
+    return self;
 }
 
 @end
@@ -57,6 +61,29 @@ static UIViewController *miscSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Misc" intro:SGRestartNote
                                    sections:@[SGSection(nil, @[SGWithSymbol(hideSigning, @"lock.slash"),
                                                                SGWithSymbol(language, @"globe")])] footer:nil];
+}
+
+// Spotify DJ's own controls are spread across Spotify's feature flags and PwEevee's Home row. Give them
+// one place to be seen together; every row writes the same key another page or Spotify reads, so this is
+// a view of those controls, not a second copy of their state.
+static UIViewController *djSettingsPage(void) {
+    return [[SGModPage alloc] initWithTitle:@"DJ"
+        intro:@"Spotify DJ's controls in this build. The DJ itself starts from Home; its voice and the player it draws in stay Spotify's."
+        sections:@[
+            SGNotedSection(@"On Home", @[
+                SGHideRow(@"DJ card", @"Hide the DJ card in Spotify's Home feed", SGHideHomeDJ),
+                SGKillRow(@"Home DJ button", @"ios-home-evopage-impl.idj_show_dj_button"),
+                SGKillRow(@"DJ beta badge", @"ios-home-evopage-impl.dj_mdc_beta_badge_enabled"),
+            ], @"The DJ card is Spotify's large card; the button is the shortcut beside the Home pills."),
+            SGNotedSection(@"Now Playing", @[
+                SGFlagRow(@"Now Playing DJ button", @"ios-endless-djmusic-impl.npv_dj_button_martini_enabled"),
+                SGFlagRow(@"DJ voice settings", @"ios-endless-djsettings-impl.enable_dj_voice_commentary_setting"),
+                SGFlagRow(@"DJ voice, second style", @"ios-endless-djsettings-impl.enable_dj_persona_v2"),
+            ], @"These are Spotify's feature flags. The redesigned Now Playing screen styles DJ playback the same way it styles a normal track."),
+            SGNotedSection(@"Links", @[
+                SGFlagRow(@"Open DJ links", @"ios-endless-djmusic-impl.enable_url_interceptor_for_dj_music"),
+            ], @"Turning a flag on or off takes effect after Spotify restarts."),
+        ] footer:@"DJ is Spotify's own feature and needs an account it offers DJ to. PwEevee only lays out the screen."];
 }
 
 UIViewController *SGModSettingsPage(void) {
@@ -85,6 +112,13 @@ UIViewController *SGModSettingsPage(void) {
     }
     if (notices.count) [sections addObject:SGSection(nil, notices)];
 
+    // EeveeSpotify is the one mod in this build. Its settings are PwEevee's settings now, not a second
+    // surface; its local playlist download lives on PwEevee's Downloads page.
+    SGModRow *eevee = pageRow(@"EeveeSpotify", @"hare", ^UIViewController *{ return SGEeveeSettingsPage(); });
+    eevee.value = ^NSString *{ return SGEeveeSpotifyPresent() ? @"Bundled · settings" : @"Not installed"; };
+    eevee.refreshOn = SGEeveeSettingsChangedNotification;
+    [sections addObject:SGSection(@"EeveeSpotify", @[eevee])];
+
     // The sound: the effects, AutoMix, downloads and the Live Activity that shows either.
     SGModRow *audioEffects = pageRow(@"Audio effects", @"slider.vertical.3", ^UIViewController *{ return SGDSPSettingsPage(); });
     audioEffects.value = ^NSString *{ return SGDSPSummary(); };
@@ -103,6 +137,12 @@ UIViewController *SGModSettingsPage(void) {
         [playback addObject:liveActivity];
     }
     [sections addObject:SGSection(@"Playback", playback)];
+
+    if (SGRedesignedUIStored()) {
+        SGModRow *dj = pageRow(@"DJ", @"waveform", ^UIViewController *{ return djSettingsPage(); });
+        dj.value = ^NSString *{ return @"Home & Now Playing"; };
+        [sections addObject:SGSection(@"DJ", @[dj])];
+    }
 
     // The look: whichever of the two the app is running, with the pages that only one of them has.
     NSMutableArray<SGModRow *> *interface = [NSMutableArray arrayWithArray:@[
@@ -144,11 +184,6 @@ UIViewController *SGModSettingsPage(void) {
         pageRow(@"Misc", @"ellipsis.circle", ^UIViewController *{ return miscSettingsPage(); }),
     ])];
 
-    // Chroma 1.2.0-beta.3's free features, brought over one at a time; the page says plainly what is not there.
-    SGModRow *chroma = pageRow(@"Experimental", @"flask", ^UIViewController *{ return SGExperimentalPage(); });
-    chroma.value = ^NSString *{ return @"Chroma ports"; };
-    [sections addObject:SGSection(@"Experimental", @[chroma])];
-
     // FLEX is in the build but held shut: this is the one switch that lets the inspector and the probes run.
     SGModRow *developerTools = SGOptionRow(@"Developer tools",
         @"FLEX inspector, network log and phone driver · off in this build until turned on", SGKeyDeveloperTools);
@@ -158,18 +193,18 @@ UIViewController *SGModSettingsPage(void) {
         SGFlexApplyGate();
         if (on) SGFlexOpen();
     };
-    SGModRow *otherMods = pageRow(@"Other mods", @"square.on.square", ^UIViewController *{ return SGOtherModsPage(); });
-    otherMods.value = ^NSString *{ return SGEeveeSpotifyPresent() ? @"EeveeSpotify" : @"None"; };
     [sections addObject:SGSection(@"Advanced", @[
         pageRow(@"Premium, ads & privacy", @"crown", ^UIViewController *{ return SGAdsSettingsPage(); }),
         pageRow(@"Labs", @"testtube.2", ^UIViewController *{ return SGLabsPage(); }),
         developerTools,
         pageRow(@"All flags", @"flag", ^UIViewController *{ return SGAllFlagsPage(); }),
-        otherMods,
     ])];
 
-    // The update feed: which channel's releases are offered, and the team's alerts.
-    SGModRow *channel = SGChoiceRow(@"Update channel", @"Stable only · nightly + stable · every release",
+    // The update feed: Beta carries alpha, nightly, RC and stable; Stable carries only stable.
+    // Builds before 3.6 stored Alpha as index 2; clamp it before the choice row reads it, or the row
+    // would say Stable while the checker (which clamps separately) used Beta.
+    if (SGInt(SGUpdateChannelKey, 0) > 1) SGSetInt(SGUpdateChannelKey, 1);
+    SGModRow *channel = SGChoiceRow(@"Update channel", @"Stable only · beta: alpha, nightly, RC and stable",
                                      SGUpdateChannelKey, SGUpdateChannelChoices(), SGUpdateDefaultChannelIndex());
     channel.symbol = @"arrow.triangle.2.circlepath";
     channel.chosen = ^(NSInteger index) {
@@ -193,11 +228,18 @@ UIViewController *SGModSettingsPage(void) {
     SGModRow *mod = pageRow(@"Mod", @"info.circle", ^UIViewController *{ return SGAboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
     // The check runs when this page opens; the row follows it, so a new release shows up without a restart.
-    SGModRow *checkUpdates = SGActionRow(@"Check for updates", @"Asks GitHub now", ^{ SGCheckForUpdate(); });
+    SGModRow *checkUpdates = SGStatActionRow(@"Check for updates", @"Asks GitHub for new releases", ^NSString *{
+        return SGUpdateLastCheckText();
+    }, ^{ SGCheckForUpdate(); });
     checkUpdates.symbol = @"arrow.clockwise";
+    checkUpdates.busy = ^BOOL { return SGUpdateIsChecking(); };
+    checkUpdates.refreshOn = SGUpdateCheckedNotification;
+    SGModRow *checkStatus = SGStatRow(@"Update check", ^NSString *{ return SGUpdateLastCheckText(); });
+    checkStatus.symbol = @"network";
+    checkStatus.refreshOn = SGUpdateCheckedNotification;   // and the page's redraw covers the request start
     SGModRow *allReleases = SGLinkRow(@"All releases", @"Every build, on GitHub", SGReleasesURL);
     allReleases.symbol = @"list.bullet";
-    [sections addObject:SGSection(@"About", @[mod, SGLatestReleaseRow(), checkUpdates, allReleases])];
+    [sections addObject:SGSection(@"About", @[mod, SGLatestReleaseRow(), checkUpdates, checkStatus, allReleases])];
     [sections addObject:SGReportSection()];
     return [[SGPwEeveeSettingsPage alloc] initWithSections:sections];
 }
@@ -413,6 +455,26 @@ void SGSettingsListDidLayout(UIViewController *list) {
         objc_setAssociatedObject(sub, &kRowKey, row, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [sub addSubview:row];
     }
+    // EeveeSpotify hooks this same layout pass and adds its own row and gear afterwards depending on hook
+    // order. Remove them now and once more after both hooks have run, so the only settings entry is PwEevee's.
+    SGEeveeRemoveSettingsEntry(list);
+    __weak UIViewController *weakList = list;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        SGEeveeRemoveSettingsEntry(weakList);
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        SGEeveeRemoveSettingsEntry(weakList);
+    });
+}
+
+// EeveeSpotify injects its gear again from viewWillAppear. Remove it before and just after that injection,
+// so returning from a pushed page does not bring its Settings entry back.
+void SGSettingsListWillAppear(UIViewController *list) {
+    SGEeveeRemoveSettingsEntry(list);
+    __weak UIViewController *weakList = list;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        SGEeveeRemoveSettingsEntry(weakList);
+    });
 }
 
 // Spotify writes the plan into a label and rebuilds it; the badge text follows whatever is stored.
@@ -426,6 +488,7 @@ void SGLabelDidSetText(UILabel *label, NSString *text) {
 // Keep the drawer's plan badge and the PwEevee settings row current as Spotify rebuilds its view.
 void SGDrawerListDidLayout(UIViewController *page) {
     sg_drawerRoot = page.view;
+    SGEeveeRemoveSettingsEntry(page);
     updatePlanBadge(sg_drawerRoot);
     SGForEachView(sg_drawerRoot, ^(UIView *view) {
         if (![view isKindOfClass:UICollectionView.class] ||
@@ -436,6 +499,8 @@ void SGDrawerListDidLayout(UIViewController *page) {
 
 // The lists lay out after their controllers and again whenever their content changes.
 void SGCollectionDidLayout(UICollectionView *list) {
+    // EeveeSpotify's inline row lives in this collection when its hook runs before ours.
+    SGEeveeRemoveSettingsRow(list);
     SGModSettingsRow *row = objc_getAssociatedObject(list, &kRowKey);
     BOOL drawerList = [NSStringFromClass(list.class) containsString:@"SideDrawerListCollectionView"];
     if (drawerList) updatePlanBadge(list);
@@ -456,5 +521,5 @@ void SGModSettingsHookSetup(void) {
     SGCheckSigningExpiryOnce();
     SGDefaultIconOnce();
     SGFlexApplyGate();
-    SGOtherModsYieldOnce();
+    SGEeveeYieldOnce();
 }

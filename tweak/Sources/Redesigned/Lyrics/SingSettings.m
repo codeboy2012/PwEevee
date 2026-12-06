@@ -7,8 +7,10 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
+#import "Shared/Audio/SGAudioPipeline.h"
 #import "Shared/Sing/SGSingController.h"
 #import "Shared/Sing/SGSingModel.h"
+#import "Shared/Sing/SGSingFormat.h"
 #import "Shared/Sing/SGSpatialPreview.h"
 #import "Sing.h"
 
@@ -27,6 +29,19 @@ static void tell(NSString *title, NSString *message) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
     [SGTopController() presentViewController:alert animated:YES completion:nil];
+}
+
+static NSString *audioSourceStatus(void) {
+    AudioStreamBasicDescription format = {0};
+    if (!SGAudioPipelineSourceFormat(&format)) return @"Requires local stereo output";
+    if (SGSingSourceFormatSupported(format)) return format.mSampleRate == 48000 ? @"48 kHz stereo (resampled)" : @"44.1 kHz stereo";
+    if (format.mSampleRate == 48000) return @"48 kHz not supported";
+    if (format.mSampleRate > 0) return [NSString stringWithFormat:@"%.0f kHz not supported", format.mSampleRate];
+    return @"Unsupported source";
+}
+
+static void explainAudioSource(void) {
+    tell(@"Audio source", @"Sing needs Spotify's local 32-bit stereo output at 44.1 or 48 kHz. Use the iPhone speaker or wired headphones; Bluetooth and AirPlay output is not captured by Sing. If this route reports another format, switch back and tap Sing again.");
 }
 
 static NSString *modelStatus(void) {
@@ -111,6 +126,7 @@ static SGModSection *karaokeSection(void) {
     if (!SGSingSupported()) return SGNotedSection(@"Karaoke", @[unavailableRow()], footer());
     SGModRow *sing = SGOptionRow(@"Sing", @"The microphone in the lyrics", SGRKeySing);
     sing.changed = ^(BOOL on) { SGRSingApplySwitch(); };
+    SGModRow *source = SGStatActionRow(@"Audio source", nil, ^NSString *{ return audioSourceStatus(); }, ^{ explainAudioSource(); });
     SGModRow *ignoreResourceWarnings = SGSwitchRow(@"Ignore heat and memory warnings",
         @"Keep Sing running during thermal or memory pressure. This can make your iPhone unstable or cause apps to close.",
         SGKeySingIgnoreResourceWarnings);
@@ -149,7 +165,7 @@ static SGModSection *karaokeSection(void) {
     spatial.value = ^NSString *{ return SGSingSpatial() ? @"On" : @"Off"; };
     spatial.visible = ^BOOL { return SGSingSpatialAvailable(); };
     return SGNotedSection(@"Karaoke",
-        @[sing, ignoreResourceWarnings, modelChoice, model, download, cancel, remove, spatial], footer());
+        @[sing, source, ignoreResourceWarnings, modelChoice, model, download, cancel, remove, spatial], footer());
 }
 
 @interface SGSpatialVoicePage : SGModPage

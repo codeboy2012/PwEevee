@@ -50,7 +50,7 @@ static OSStatus pullForUnit(void *context, UInt32 frames, AudioBufferList *data)
     return SGAudioPipelinePull(frames, data, NULL);
 }
 
-static BOOL fitsUnit(const AudioBufferList *data, UInt32 frames, SGTimePitch *unit) {
+static BOOL fitsPlanarUnit(const AudioBufferList *data, UInt32 frames, SGTimePitch *unit) {
     if (data->mNumberBuffers != SGTimePitchChannels(unit) || frames > kSGTimePitchMaxFrames) return NO;
     for (UInt32 b = 0; b < data->mNumberBuffers; b++) {
         if (!data->mBuffers[b].mData || data->mBuffers[b].mDataByteSize < frames * sizeof(float)) return NO;
@@ -58,12 +58,34 @@ static BOOL fitsUnit(const AudioBufferList *data, UInt32 frames, SGTimePitch *un
     return YES;
 }
 
+static BOOL fitsInterleavedUnit(const AudioBufferList *data, UInt32 frames, SGTimePitch *unit) {
+    return frames <= kSGTimePitchMaxFrames && data->mNumberBuffers == 1 &&
+        data->mBuffers[0].mNumberChannels == SGTimePitchChannels(unit) && data->mBuffers[0].mData &&
+        data->mBuffers[0].mDataByteSize >= frames * SGTimePitchChannels(unit) * sizeof(float);
+}
+static float sg_chainScratch[kSGTimePitchMaxChannels][kSGTimePitchMaxFrames];
+
 // Called only by the central pipeline, before the output-domain processors.
 static bool processPull(UInt32 frames, AudioBufferList *data, OSStatus *status) {
     atomic_store(&sg_busy, true);
     SGTimePitch *unit = atomic_load(&sg_chain);
-    bool handles = data && atomic_load(&sg_engaged) && unit && fitsUnit(data, frames, unit);
-    if (handles) *status = SGTimePitchRender(unit, frames, data);
+    bool planar = data && unit && fitsPlanarUnit(data, frames, unit);
+    bool interleaved = data && unit && fitsInterleavedUnit(data, frames, unit);
+    bool handles = atomic_load(&sg_engaged) && unit && (planar || interleaved);
+    if (handles && interleaved) {
+        UInt32 channels = SGTimePitchChannels(unit);
+        for (UInt32 n = 0; n < frames; n++)
+            for (UInt32 c = 0; c < channels; c++)
+                sg_chainScratch[c][n] = ((float *)data->mBuffers[0].mData)[n * channels + c];
+        struct { AudioBufferList list; AudioBuffer more; } input;
+        input.list.mNumberBuffers = channels;
+        for (UInt32 c = 0; c < channels; c++)
+            input.list.mBuffers[c] = (AudioBuffer){1, frames * sizeof(float), sg_chainScratch[c]};
+        *status = SGTimePitchRender(unit, frames, &input.list);
+        if (*status == noErr) for (UInt32 n = 0; n < frames; n++)
+            for (UInt32 c = 0; c < channels; c++)
+                ((float *)data->mBuffers[0].mData)[n * channels + c] = sg_chainScratch[c][n];
+    } else if (handles) *status = SGTimePitchRender(unit, frames, data);
     // An errored render may already have pulled input. Do not pull it a second time as a fallback.
     atomic_store(&sg_busy, false);
     return handles;
@@ -233,12 +255,13 @@ static SGTimePitch *unitForFormat(void) {
     memcpy(&rate, &bits, sizeof rate);
     UInt32 channels = atomic_load(&format->channels);
     if (pull) {
-        // In the chain the unit hands its buffers to the RemoteIO unit as they are: float, one per channel.
+        // In the chain the unit hands its buffers to the RemoteIO unit as they are: float, one per channel
+        // or interleaved float stereo. The chain converts the interleaved layout at its boundary.
         UInt32 flags = atomic_load(&format->flags);
-        BOOL canonical = (flags & kAudioFormatFlagIsFloat) && (flags & kAudioFormatFlagIsNonInterleaved) && atomic_load(&format->bytes) == 4;
+        BOOL canonical = (flags & kAudioFormatFlagIsFloat) && atomic_load(&format->bytes) == 4 && channels <= kSGTimePitchMaxChannels;
         if (!canonical) {
             static int logged;
-            if (logged++ < 3) SGLog(@"redesign speed: the output is not float per channel (flags 0x%x), speed cannot apply", (unsigned)flags);
+            if (logged++ < 3) SGLog(@"redesign speed: the output is not float PCM (flags 0x%x), speed cannot apply", (unsigned)flags);
             return NULL;
         }
     }

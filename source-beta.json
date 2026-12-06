@@ -102,6 +102,14 @@
           "localizedDescription": "BETA — alpha 2 of 0.22.0, the first build made by the unified pipeline."
         },
         {
+          "version": "2.1.0-pre",
+          "date": "2026-10-10",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v2.1.0-pre/com.spotify.client_9.1.88_und3fined.ipa",
+          "size": 156251402,
+          "minOSVersion": "15.0",
+          "localizedDescription": "BETA — Nightly #1, the only nightly ever published, built on Spotify 9.1.88. Its IPA is the decrypted Spotify 9.1.88 the build sat on, not a finished mod — nothing newer exists in this channel."
+        },
+        {
           "version": "0.22.0-alpha.2",
           "date": "2026-09-27",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v0.22.0-alpha.2/PwEevee-Alpha-2.ipa",

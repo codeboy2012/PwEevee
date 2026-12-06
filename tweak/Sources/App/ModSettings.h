@@ -8,6 +8,7 @@ UIViewController *SGModSettingsPage(void);
 
 // Called from ModSettingsHooks.x, after the original method.
 void SGSettingsListDidLayout(UIViewController *list);
+void SGSettingsListWillAppear(UIViewController *list);
 void SGLabelDidSetText(UILabel *label, NSString *text);
 void SGDrawerListDidLayout(UIViewController *page);
 void SGCollectionDidLayout(UICollectionView *list);

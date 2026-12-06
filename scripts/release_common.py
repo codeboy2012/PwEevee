@@ -23,6 +23,11 @@ def channel_of(version):
     return "stable"
 
 
+def audience_of(version):
+    """The two channels the app offers: stable, or beta for everything prerelease."""
+    return "stable" if channel_of(version) == "stable" else "beta"
+
+
 def prerelease_key(prerelease):
     """rc.10 after rc.2, and alpha before alpha.1, the way the app reads a prerelease."""
     return tuple((0, int(part)) if part.isdigit() else (1, part) for part in prerelease.split(".") if part)
@@ -33,12 +38,3 @@ def version_key(version):
     core, _, prerelease = version.lower().partition("-")
     numbers = tuple(int(part) for part in core.split(".") if part.isdigit())
     return numbers, 1 if not prerelease else 0, prerelease_key(prerelease)
-
-
-def refuse_rc(tag):
-    """RCs are download-only; they must never rewrite a feed, source or channel card."""
-    if is_rc(version_of(tag)):
-        raise SystemExit(
-            f"{tag} is a release candidate; RC releases are download-only and do not update a channel. "
-            "Publish the final tag (for example v3.5.9) instead."
-        )

@@ -9,7 +9,12 @@ the phone. It needs iOS 18.
 
 `Shared/Audio/SGAudioPipeline.x` owns Spotify's mixer connection and RemoteIO observation once.
 Sing operates on 44.1 kHz stereo source samples before time/pitch processing; output processing
-runs speed/pitch, the audio effects engine, then music haptics in a fixed order. The audio callback
+runs speed/pitch, the audio effects engine, then music haptics in a fixed order. The 44.1 kHz stereo
+source may be planar or interleaved Float32 PCM; the pipeline converts between those layouts at its
+pull boundary, and Sing converts its output layout independently. The separator's two-second window,
+FFT hop, timeline reserve, clock and reverb stay at 44.1 kHz. A 48 kHz route is converted to 44.1 kHz
+before the timeline and back to 48 kHz after the mix with a streaming Catmull-Rom resampler, so both
+rates work without rebuilding the model. The audio callback
 exchanges generation/track/source-frame/format-stamped packets with an asynchronous Swift worker
 through bounded single-producer/single-consumer queues. Model loading and inference never run on
 that callback. The mix crossfades from `original - vocals` to `original`, then from `original` to `vocals`,
@@ -48,7 +53,9 @@ while the worker continues. Results that are already audible are discarded; futu
 restore the chosen mix once a full two-second reserve is available. An eight-second recovery
 budget drains to direct audio unless eight seconds of sustained active playback first clears that
 outage; a brief reactivation does not reset the budget. Thermal (serious or worse), memory and
-format failures stop Sing and keep the original audio playing.
+format failures stop Sing and keep the original audio playing. Sing accepts planar or interleaved
+Float32 stereo at 44.1 and 48 kHz; Bluetooth and AirPlay output still cannot be captured, and a route
+with another rate is an explicit unsupported source rather than a retryable format error.
 
 ## The model
 

@@ -156,7 +156,7 @@ FILES=("$TWEAK_DEB")
 [ -n "$DOWNLOADS_DYLIB" ] && FILES+=("$DOWNLOADS_DYLIB")
 [ "$WITH_FLEX" = 1 ] && FILES+=("$FLEX_DEB")
 
-# EeveeSpotify rides along, so Mod Settings › Other mods has something to control. It is injected as it
+# EeveeSpotify rides along, so Mod Settings › EeveeSpotify has something to control. It is injected as it
 # ships: its own dylib, its bundle beside the app, and its Swift protobuf framework. (Chroma is not bundled:
 # it shared PwEevee's classes and keys and broke Spotify when the two ran together.)
 # The package is kept in the repository as it ships (vendor/eevee/*.deb) rather than unpacked, so a fork
@@ -216,7 +216,8 @@ fi
 # to; this dylib, loaded by the app and by the widget, puts both on a group the signature does have.
 echo "==> building the App Group shim"
 GROUPS_DYLIB="$ROOT/out/SpotifyGlassAppGroups.dylib"
-xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os -framework Foundation -framework Security \
+xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os \
+  -DPWEEVEE_VERSION=\"$MOD_VERSION\" -framework Foundation -framework Security \
   -install_name @rpath/SpotifyGlassAppGroups.dylib -o "$GROUPS_DYLIB" "$ROOT/extension/AppGroups/AppGroups.m"
 FILES+=("$GROUPS_DYLIB")
 
@@ -227,7 +228,7 @@ if [ "$WITH_TURKISH" = 1 ]; then
   echo "==> building the Turkish translation"
   TURKISH_DYLIB="$ROOT/out/PwEeveeTurkish.dylib"
   xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os \
-    -framework Foundation -framework UIKit -framework QuartzCore \
+    -DPWEEVEE_VERSION=\"$MOD_VERSION\" -framework Foundation -framework UIKit -framework QuartzCore \
     -Wl,-sectcreate,__TEXT,__pwee_tr,"$ROOT/extension/Turkish/tr.json" \
     -install_name @rpath/PwEeveeTurkish.dylib -o "$TURKISH_DYLIB" "$ROOT/extension/Turkish/Turkish.m"
   FILES+=("$TURKISH_DYLIB")
@@ -239,7 +240,7 @@ unzip -p "$IN" "${APP_DIR}Info.plist" > "$ROOT/out/.info.plist"
 python3 "$ROOT/scripts/merge-local-network-plist.py" "$ROOT/out/.info.plist" \
   "$ROOT/plist/liquid-glass.plist" "$ROOT/out/.injection.plist"
 rm -f "$ROOT/out/.info.plist"
-# What rode along, so Mod Settings › Other mods can say a mod is in this build rather than installed beside it.
+# What rode along, so Mod Settings › EeveeSpotify can say a mod is in this build rather than installed beside it.
 if [ "$BUNDLED_EEVEE" = 1 ]; then
   plutil -insert PwEeveeBundledMods -json '["EeveeSpotify"]' "$ROOT/out/.injection.plist"
   echo "    bundling EeveeSpotify"

@@ -4,6 +4,7 @@
 //
 //   car-tool svg <Assets.car> <name> <out.svg>    writes out the SVG of the vector named <name>
 //   car-tool merge <into.car> <from.car>          copies from.car's names and renditions into into.car
+//   car-tool strip <car> <prefix>                 removes every asset whose name starts with prefix
 //
 // merge keeps every rendition of a name it is given, the flattened pictures of an app icon (a bitmap per
 // appearance) included: they are what iOS draws for CFBundleIconName, and dropping them is why an icon
@@ -33,6 +34,8 @@
 - (BOOL)setAsset:(NSData *)asset forKey:(NSData *)key;
 - (void)setRenditionKey:(const uint16_t *)tokens hotSpot:(CGPoint)hotSpot forName:(const char *)name;
 - (void)setAppearanceIdentifier:(uint16_t)identifier forName:(NSString *)name;
+- (void)removeAssetName:(NSString *)name;
+- (void)removeAssetForKey:(NSData *)key;
 - (BOOL)writeToDiskAndCompact:(BOOL)compact;
 @end
 
@@ -174,6 +177,43 @@ static int merge(const char *intoPath, const char *fromPath, const char *only) {
     return 0;
 }
 
+// Removes the alternate-icon assets an older build left in Spotify's catalog, so a regenerated catalog can
+// use the same names without colliding with the identifiers the old ones hashed to.
+static int strip(const char *carPath, const char *prefix) {
+    NSArray<NSNumber *> *format = keyFormat(openCatalog(carPath));
+    CUIMutableCommonAssetStorage *car = [[NSClassFromString(@"CUIMutableCommonAssetStorage") alloc] initWithPath:@(carPath) forWriting:YES];
+    if (!car || !format.count) { fprintf(stderr, "car-tool: cannot open %s for writing\n", carPath); return 1; }
+
+    NSMutableSet<NSNumber *> *identifiers = [NSMutableSet set];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    NSString *wanted = @(prefix);
+    for (NSString *name in [car allRenditionNames]) {
+        if (![name hasPrefix:wanted]) continue;
+        CGPoint hot;
+        const uint16_t *facet = [car renditionKeyForName:name.UTF8String hotSpot:&hot];
+        if (facet) [identifiers addObject:@(tokenValue(facet, kIdentifier))];
+        [names addObject:name];
+    }
+    if (!names.count) { printf("car-tool: no %s assets in %s\n", prefix, carPath); return 0; }
+
+    NSMutableArray<NSData *> *keys = [NSMutableArray array];
+    [car enumerateKeysAndObjectsUsingBlock:^(const uint16_t *tokens, NSData *csi) {
+        if (![identifiers containsObject:@(tokenValue(tokens, kIdentifier))]) return;
+        NSMutableData *key = [NSMutableData dataWithLength:format.count * sizeof(uint16_t)];
+        uint16_t *slots = key.mutableBytes;
+        for (int i = 0; tokens[i] || tokens[i + 1]; i += 2) {
+            NSUInteger slot = [format indexOfObject:@(tokens[i])];
+            if (slot != NSNotFound) slots[slot] = tokens[i + 1];
+        }
+        [keys addObject:key];
+    }];
+    for (NSString *name in names) [car removeAssetName:name];
+    for (NSData *key in keys) [car removeAssetForKey:key];
+    if (![car writeToDiskAndCompact:YES]) { fprintf(stderr, "car-tool: could not write %s\n", carPath); return 1; }
+    printf("car-tool: stripped %lu names and %lu renditions from %s\n", (unsigned long)names.count, (unsigned long)keys.count, carPath);
+    return 0;
+}
+
 // Every name the catalog holds, one a line: what app-icons.sh checks the merge by.
 static int listNames(const char *car) {
     CUICommonAssetStorage *storage = openCatalog(car);
@@ -187,8 +227,9 @@ int main(int argc, char **argv) {
         if (argc == 5 && !strcmp(argv[1], "svg")) return writeSVG(argv[2], argv[3], argv[4]);
         if ((argc == 4 || argc == 5) && !strcmp(argv[1], "merge")) return merge(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
         if (argc == 3 && !strcmp(argv[1], "names")) return listNames(argv[2]);
+        if (argc == 4 && !strcmp(argv[1], "strip")) return strip(argv[2], argv[3]);
         fprintf(stderr, "usage: car-tool svg <Assets.car> <name> <out.svg> | car-tool merge <into.car> <from.car> |"
-                        " car-tool names <Assets.car>\n");
+                        " car-tool names <Assets.car> | car-tool strip <Assets.car> <prefix>\n");
         return 2;
     }
 }

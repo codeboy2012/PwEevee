@@ -31,7 +31,7 @@ Selling it does carry the licence's conditions:
    and keep the attribution factual. GPL-3.0 §7(e) is the clause that leaves trademark rights
    out of the grant.
 5. **Mind the third parties.** Some material here is not PwEevee's, and its terms can be stricter
-   than GPL-3.0 — Chroma's icons, in particular, may not be used commercially at all. See the
+   than GPL-3.0 — the vendored components each keep their own terms. See the
    table below.
 
 ## The attribution PwEevee asks for
@@ -45,7 +45,6 @@ costs a sentence, and it keeps the project findable.
 
 | Material | Licence | Where |
 |---|---|---|
-| Chroma's icons, from chroma.pw / spoti.pw | PolyForm Strict License 1.0.0 — **no commercial use** | `icons/Chroma/` |
 | EeveeSpotify | GPL-3.0 | `vendor/eevee/com.eevee.spotify_*.deb` |
 | Downloads engine (Pixie, from Vitrine-Pixie) | GPL-3.0 | `extension/Downloads/` |
 | WDL audio library (EEL2) | Cockos licence (zlib-style) | `vendor/audio/wdl/` |
@@ -56,8 +55,8 @@ Each upstream's own licence file travels with the copy vendored in `vendor/`, or
 the build, rather than being duplicated into this repository. If a file states its own licence,
 that file's licence governs it.
 
-Because Chroma's icons are under PolyForm Strict 1.0.0, a commercial build has to leave them
-out: `icons/Chroma/` is not covered by PwEevee's GPL-3.0 and cannot be sold.
+The Chroma icon group was removed from this tree, so a commercial build no longer has to carve it out.
+The remaining third-party components keep the terms recorded above.
 
 PwEevee does not distribute Spotify's app. Everything here is a tweak and packaging that is
 built against a Spotify IPA the builder supplies; what that means for you is between you and

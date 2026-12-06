@@ -56,12 +56,8 @@ jobs:
         run: python3 scripts/update-release-docs.py --check
 
   update:
-    # An RC is a downloadable prerelease, not a channel release: keep its tag from overwriting the stable or
-    # alpha source and feed. The final v3.5.9 tag runs this job normally.
-    if: >-
-      github.repository == 'codeboy2012/PwEevee' && github.event_name != 'push' &&
-      !contains(github.event.release.tag_name || inputs.tag || '', '-rc') &&
-      !contains(github.event.release.tag_name || inputs.tag || '', '-RC')
+    # RC, alpha and nightly all publish through the Beta lane; the final stable tag still runs normally.
+    if: github.repository == 'codeboy2012/PwEevee' && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -110,6 +106,13 @@ jobs:
             echo "::error::no release tag to write; pass one to workflow_dispatch"
             exit 2
           fi
+          case "$TAG" in
+            *-rc*|*-RC*)
+              # An RC updates the Beta card, source and update.json, not the stable README/CHANGELOG.
+              echo "$TAG is a release candidate; the Beta card, feed and source are updated below."
+              exit 0
+              ;;
+          esac
           if [ -z "$PUBLISHED_AT" ]; then
             PUBLISHED_AT=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
