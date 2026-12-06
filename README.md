@@ -167,6 +167,8 @@ The 3.6.0 asset is built from the `v3.6.0` tree over the
 (274,501,408 bytes, SHA-256 `60cf812502d57666b2f809b768c5e28d332a52cd5d8c924ca9b25022315b0d29`). With that
 base in place and the toolchain from `xcodebuild -version` (Xcode 26.x), run:
 
+The source snapshot for this recipe is the [`v3.6.0-build` tag](https://github.com/codeboy2012/PwEevee/tree/v3.6.0-build).
+
 ```sh
 umask 077
 BASE_IPA="$PWD/out/PwEevee-3.5.9-rc.4.ipa" \
@@ -178,7 +180,7 @@ BASE_IPA="$PWD/out/PwEevee-3.5.9-rc.4.ipa" \
 packaging change and is 224,475,533 bytes, SHA-256
 `a8fa0e4fbaacda5bebf59bfab813fd011022a485bfffcdde79d54bbb1c3461a7`.
 
-A rebuild of this tree uses the same source and components, but the published asset predates this
+A rebuild of this tree uses the same source and feature set, but the published asset predates this
 packaging change; Apple's linker can also permute a few stubs and the resulting code signature. Component
 and archive hashes can therefore differ. Keep the same Xcode 26.x toolchain to minimise the difference.
 
