@@ -162,9 +162,10 @@ Nightly source files were retired; only Stable and Beta are published now.
 
 ### Rebuilding the published 3.6.0 IPA
 
-The 3.6.0 asset is built from the `v3.6.0` tree over `out/PwEevee-3.5.9-rc.4.ipa` (274,501,408 bytes,
-SHA-256 `60cf812502d57666b2f809b768c5e28d332a52cd5d8c924ca9b25022315b0d29`). With that base in place and
-the toolchain from `xcodebuild -version` (Xcode 26.x), run:
+The 3.6.0 asset is built from the `v3.6.0` tree over the
+[v3.5.9-rc.4 release asset](https://github.com/codeboy2012/PwEevee/releases/download/v3.5.9-rc.4/PwEevee-3.5.9-rc.4.ipa)
+(274,501,408 bytes, SHA-256 `60cf812502d57666b2f809b768c5e28d332a52cd5d8c924ca9b25022315b0d29`). With that
+base in place and the toolchain from `xcodebuild -version` (Xcode 26.x), run:
 
 ```sh
 umask 077
@@ -177,10 +178,9 @@ BASE_IPA="$PWD/out/PwEevee-3.5.9-rc.4.ipa" \
 packaging change and is 224,475,533 bytes, SHA-256
 `a8fa0e4fbaacda5bebf59bfab813fd011022a485bfffcdde79d54bbb1c3461a7`.
 
-A rebuild of this tree has the same payload, but Apple's linker can permute a few stubs and the
-resulting code signature, so the archive hash can differ by a few bytes. Compare the unpacked payload
-when you need to prove two builds are the same app; keep the same Xcode 26.x toolchain when you need to
-minimise the difference.
+A rebuild of this tree uses the same source and components, but the published asset predates this
+packaging change; Apple's linker can also permute a few stubs and the resulting code signature. Component
+and archive hashes can therefore differ. Keep the same Xcode 26.x toolchain to minimise the difference.
 
 `scripts/pipeline.sh <decrypted.ipa> [-o out.ipa]` does the work and takes `--no-flex`, `--no-safari`,
 `--no-downloads`, `--install`, `--name`, `--icon` and `--custom-icon`. There are also `make test-safari` for the
