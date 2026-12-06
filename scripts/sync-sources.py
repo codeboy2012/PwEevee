@@ -206,8 +206,8 @@ def source_order(entry):
     return entry.get("date", ""), version_key(entry.get("version", ""))
 
 
-def source_description(channel, version):
-    return f"{CHANNEL_BLURB[channel]} Its newest entry is {version}.{SOURCE_TAIL}"
+def source_description(channel, versions):
+    return f"{CHANNEL_BLURB[channel]} Its newest entry is {versions[0]['version']}.{SOURCE_TAIL}"
 
 
 def app_description(channel, versions):
@@ -215,6 +215,20 @@ def app_description(channel, versions):
     listed = ", ".join(names[:8]) + (", and older entries" if len(names) > 8 else "")
     label = "Stable and Beta" if channel == "beta" else "Stable"
     return f"PwEevee {label} builds, newest first: {listed}.{SOURCE_TAIL}"
+
+
+def refresh_beta_prose(data):
+    """Refresh generated Beta prose while leaving an editor's custom wording alone."""
+    app = data["apps"][0]
+    versions = app.get("versions") or []
+    if not versions:
+        return
+    description = data.get("description")
+    if isinstance(description, str) and description.startswith(CHANNEL_BLURB["beta"]):
+        data["description"] = source_description("beta", versions)
+    localized = app.get("localizedDescription")
+    if isinstance(localized, str) and localized.startswith("PwEevee Stable and Beta builds,"):
+        app["localizedDescription"] = app_description("beta", versions)
 
 
 def normalize_source(data, channel):
@@ -247,7 +261,7 @@ def normalize_source(data, channel):
     if not isinstance(app.get("localizedDescription"), str):
         app["localizedDescription"] = app_description(channel, versions)
     if not isinstance(data.get("description"), str):
-        data["description"] = source_description(channel, top["version"])
+        data["description"] = source_description(channel, versions)
     data["apps"] = [ordered(app, APP_KEYS)]
     news = []
     for raw in data.get("news") or []:
@@ -384,7 +398,9 @@ def sync(releases, check=False, write=True, tag=None):
             merge_release(beta, release, "beta", allow_older=True, require_named=True)
     drop_duplicate_assets(beta, canonical)
 
-    for channel, data in (("stable", stable), ("beta", normalize_source(beta, "beta"))):
+    beta = normalize_source(beta, "beta")
+    refresh_beta_prose(beta)
+    for channel, data in (("stable", stable), ("beta", beta)):
         text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         if check:
             if SOURCES[channel].read_text(encoding="utf-8") != text:

@@ -171,15 +171,10 @@ def beta_card():
         print(f"cannot read source-beta.json: {error!r}", file=sys.stderr)
         return 2
     app = source["apps"][0]
-    # source-beta.json also carries stable history now. The landing Beta card is still the newest
-    # beta build, not the newest stable entry at the top of the combined source.
-    beta_entries = [entry for entry in app.get("versions") or []
-                    if channel_of(str(entry.get("version", ""))) != "stable"]
-    top = max(beta_entries, key=lambda entry: (entry.get("date", ""),
-                                               version_key(entry.get("version", "")))) \
-        if beta_entries else app
-    version = top.get("version")
-    download = top.get("downloadURL", "")
+    # Beta is the complete stable + prerelease feed. Its app-level fields and first version are
+    # the latest entry, so the landing card follows them too.
+    version = app.get("version")
+    download = app.get("downloadURL", "")
     match = re.search(r"/releases/download/([^/]+)/", download)
     if not isinstance(version, str) or not version.strip() or not match:
         print("source-beta.json has no version/download tag for the Beta card", file=sys.stderr)
@@ -251,6 +246,12 @@ def source_problems(head_version, row_tag, head_date):
         missing_stable = sorted(stable_versions - beta_versions)
         if missing_stable:
             problems.append("source-beta.json is missing stable build(s): " + ", ".join(missing_stable))
+        beta_by_version = {entry.get("version"): entry for entry in beta_source["apps"][0]["versions"]}
+        mislabelled = sorted(version for version in stable_versions
+                             if not str(beta_by_version.get(version, {}).get("localizedDescription", ""))
+                             .startswith("STABLE —"))
+        if mislabelled:
+            problems.append("source-beta.json has stable build(s) without a STABLE label: " + ", ".join(mislabelled))
     except (OSError, ValueError, KeyError, IndexError) as error:
         problems.append(f"a channel source cannot be checked for stable history: {error!r}")
 
@@ -345,11 +346,15 @@ def source_problems(head_version, row_tag, head_date):
                             "read a stale one as latest")
 
     cards = channel_cards()
+    try:
+        beta_top = json.loads(SOURCES[1].read_text(encoding="utf-8"))["apps"][0]
+    except (OSError, ValueError, KeyError, IndexError):
+        beta_top = None
     # Landing cards mirror the source snapshots. The Alpha and Nightly cards are historical release cards,
     # not install sources, so they are not checked against a source file.
     wanted = {label: entry.get("version") for label, entry in channels.items()}
     for channel, (card_version, card_tag) in cards.items():
-        want = wanted.get(channel)
+        want = beta_top.get("version") if channel == "BETA" and beta_top else wanted.get(channel)
         if want is None:
             continue
         if card_version != want:

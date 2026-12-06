@@ -2,7 +2,7 @@
   "name": "PwEevee Beta",
   "identifier": "com.codeboy2012.source.beta",
   "subtitle": "PwEevee's stable and beta builds",
-  "description": "PwEevee's stable and beta builds. Every stable release and every alpha, RC, nightly and pre build lands here. Its newest entry is 3.6.0; its newest beta is 3.5.9-rc.4.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "description": "PwEevee's stable and beta builds. Every stable release and every alpha, RC, nightly and pre build lands here. Its newest entry is 3.6.0.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",

@@ -83,6 +83,32 @@ def release_date(release):
         raise SystemExit(f"release has no readable published_at: {text!r}")
 
 
+def mirror_stable_to_beta(entry):
+    """Keep the combined Beta feed complete when the stable writer is used directly."""
+    path = SOURCES["beta"]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    app = data["apps"][0]
+    current = app.get("version")
+    versions = [item for item in app["versions"] if item.get("version") != entry["version"]]
+    versions.append(dict(entry))
+    versions.sort(key=lambda item: (item.get("date", ""),
+                                    version_key(item.get("version", ""))), reverse=True)
+    top = versions[0]
+    app["versions"] = versions
+    app["version"] = top["version"]
+    app["versionDate"] = top.get("date")
+    app["versionDescription"] = top.get("localizedDescription")
+    app["downloadURL"] = top.get("downloadURL")
+    app["size"] = top.get("size")
+    if isinstance(current, str) and current:
+        if isinstance(data.get("description"), str):
+            data["description"] = data["description"].replace(current, top["version"], 1)
+        if isinstance(app.get("localizedDescription"), str):
+            app["localizedDescription"] = app["localizedDescription"].replace(
+                current, top["version"], 1)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tag", required=True, help="release tag, e.g. v3.5.9")
@@ -145,9 +171,11 @@ def main():
                 item.update(entry)
                 found = True
                 break
-        if not found:
-            if channel != "beta":
-                raise SystemExit(f"{tag} is older than the source's newest {current!r} and has no entry to update")
+        if found:
+            versions = app["versions"]
+        elif channel != "beta":
+            raise SystemExit(f"{tag} is older than the source's newest {current!r} and has no entry to update")
+        else:
             # Beta carries the stable history too, so a prerelease can be older than the stable top.
             versions.append(entry)
             versions.sort(key=lambda item: (item.get("date", ""),
@@ -174,6 +202,8 @@ def main():
         print(f"{channel}: would write {version} · {size} bytes · {path.name}")
         return
     path.write_text(text, encoding="utf-8")
+    if channel == "stable":
+        mirror_stable_to_beta(entry)
     print(f"{channel}: wrote {version} · {size} bytes · {path.name}")
 
 

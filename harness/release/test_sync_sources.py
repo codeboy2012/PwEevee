@@ -73,6 +73,7 @@ class SyncSourcesTest(unittest.TestCase):
         self.assertEqual(stable["apps"][0]["version"], "3.6.0")
         self.assertNotIn("3.5.9-rc.4", [item["version"] for item in stable["apps"][0]["versions"]])
         self.assertEqual(beta["name"], "PwEevee Beta")
+        self.assertIn("Its newest entry is 3.6.0", beta["description"])
         self.assertTrue(stable["apps"][0]["versionDescription"].startswith("STABLE — "))
 
     def test_the_version_suffix_decides_not_the_flag(self):
@@ -109,6 +110,14 @@ class SyncSourcesTest(unittest.TestCase):
         beta = self.data("source-beta.json")["apps"][0]
         self.assertEqual(beta["version"], "3.5.9-rc.5")
         self.assertIn("3.6.0", [item["version"] for item in beta["versions"]])
+
+    def test_new_stable_refreshes_the_beta_prose(self):
+        self.releases.append(release("v3.7.0", False, "3.7.0", "2026-12-12", 555))
+        self.sync.sync(self.releases)
+        beta = self.data("source-beta.json")
+        self.assertEqual(beta["apps"][0]["version"], "3.7.0")
+        self.assertIn("Its newest entry is 3.7.0", beta["description"])
+        self.assertIn("3.7.0", beta["apps"][0]["localizedDescription"])
 
     def test_check_reports_stale_missing_or_unformatted_sources_without_writing(self):
         self.assertTrue(self.sync.sync(self.releases, check=True, write=False))

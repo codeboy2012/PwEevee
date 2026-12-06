@@ -231,6 +231,19 @@ class ReleaseFlowTest(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "source-stable.json").read_text())["apps"][0]["versions"][0]
                          ["version"], "3.6.0")
 
+    def test_rebuilding_an_older_beta_asset_keeps_it_listed(self):
+        before = json.loads((self.root / "source-beta.json").read_text())["apps"][0]["versions"]
+        self.publish_source("v3.5.9-rc.4")
+        after = json.loads((self.root / "source-beta.json").read_text())["apps"][0]["versions"]
+        self.assertIn("3.5.9-rc.4", [item["version"] for item in after])
+        self.assertEqual(len(after), len(before))
+
+    def test_stable_source_update_mirrors_into_beta(self):
+        self.publish_source("v3.7.0")
+        beta = json.loads((self.root / "source-beta.json").read_text())["apps"][0]
+        self.assertEqual(beta["version"], "3.7.0")
+        self.assertIn("3.7.0", [item["version"] for item in beta["versions"]])
+
     def test_feed_writer_keeps_the_build_base(self):
         feed = load("release_feed", ROOT / "scripts" / "update-feed.py")
         feed.FEED = self.root / "update.json"
