@@ -33,8 +33,7 @@
           "url": "https://esign-ios.app/"
         }
       ],
-      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa",
-      "size": 224475533
+      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa"
     },
     "nightly": {
       "version": "2.1.0-pre",

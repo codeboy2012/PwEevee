@@ -41,7 +41,7 @@ the settings both mods share into a single settings page, and adds its own work 
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
 builds; it is gone from this package, its picker group and its artwork included.
 
-> **This tree is 3.6.0, published as
+> **This tree is the 3.6.0, published as
 > [v3.6.0](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0) on 6 December 2026.**
 
 ## What 3.6.0 has
