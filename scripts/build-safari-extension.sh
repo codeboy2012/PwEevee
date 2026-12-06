@@ -19,6 +19,6 @@ cp -R "$ROOT/extension/OpenSpotify/Resources/." "$APPEX/"
 python3 "$ROOT/scripts/safari-extension-plist.py" "$HOST_PLIST" "$APPEX/Info.plist" "${BUNDLE_ID:-}" "${PWEEVEE_VERSION:-${VERSION:-3.6.0}}"
 xcrun --sdk iphoneos clang -target arm64-apple-ios16.1 -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
   -fobjc-arc -fapplication-extension -Os -DPWEEVEE_VERSION=\"${PWEEVEE_VERSION:-${VERSION:-3.6.0}}\" -framework Foundation -framework SafariServices -framework UIKit \
-  -Wl,-e,_NSExtensionMain -o "$APPEX/$NAME" "$ROOT/extension/OpenSpotify/SafariWebExtensionHandler.m"
+  -Wl,-e,_NSExtensionMain -Wl,-no_uuid -o "$APPEX/$NAME" "$ROOT/extension/OpenSpotify/SafariWebExtensionHandler.m"
 codesign --force --sign - "$APPEX"
 echo "    $APPEX (ad-hoc signed; the IPA signer must re-sign the embedded extension)"

@@ -154,11 +154,33 @@ make install     # build, sign with your certificate, push to the phone on USB
 
 A build reports `update.json`'s `version` unless `VERSION` says otherwise; a release candidate names itself
 `make release VERSION=3.5.9`. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the
-release asset is uploaded as `PwEevee-3.5.9.ipa`, which is the name the feed's download and install buttons use.
+release asset is uploaded as `PwEevee-3.6.0.ipa`, which is the name the feed's download and install buttons use.
 `update.json`'s `buildSpotify` is the base the landing page names; keep it in step with the IPA.
 When the release is published, `scripts/sync-sources.py` puts it in Stable or Beta from its version suffix and gives
 every source the same shape; the Sync sources workflow runs it automatically. The old Alpha and
 Nightly source files were retired; only Stable and Beta are published now.
+
+### Rebuilding the published 3.6.0 IPA exactly
+
+The 3.6.0 asset is built from the `v3.6.0` tree over `out/PwEevee-3.5.9-rc.4.ipa` (274,501,408 bytes,
+SHA-256 `60cf812502d57666b2f809b768c5e28d332a52cd5d8c924ca9b25022315b0d29`). With that base in place and
+the toolchain from `xcodebuild -version` (Xcode 26.x), run:
+
+```sh
+umask 077
+BASE_IPA="$PWD/out/PwEevee-3.5.9-rc.4.ipa" \
+  bash scripts/package-local.sh out/PwEevee-3.6.0.ipa
+```
+
+`scripts/package-local.sh` sets `SWIFT_DETERMINISTIC_HASHING`, drops linker UUIDs and packs with
+`scripts/zip-ipa.py`, which sorts paths and uses one timestamp. The published 3.6.0 asset predates that
+packaging change and is 224,475,533 bytes, SHA-256
+`a8fa0e4fbaacda5bebf59bfab813fd011022a485bfffcdde79d54bbb1c3461a7`.
+
+A rebuild of this tree has the same payload, but Apple's linker can permute a few stubs and the
+resulting code signature, so the archive hash can differ by a few bytes. Compare the unpacked payload
+when you need to prove two builds are the same app; keep the same Xcode 26.x toolchain when you need to
+minimise the difference.
 
 `scripts/pipeline.sh <decrypted.ipa> [-o out.ipa]` does the work and takes `--no-flex`, `--no-safari`,
 `--no-downloads`, `--install`, `--name`, `--icon` and `--custom-icon`. There are also `make test-safari` for the

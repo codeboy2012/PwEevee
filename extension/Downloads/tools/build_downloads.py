@@ -62,7 +62,7 @@ def compile_companion(out_dylib):
         "-framework", "AudioToolbox", "-framework", "Foundation", "-framework", "UIKit",
         "-framework", "AVFAudio", "-framework", "CoreGraphics", "-framework", "AVFoundation",
         "-framework", "CoreMedia", "-framework", "Network",
-        "-Wl,-install_name,@rpath/SpotifyAudioProbe.dylib", "-o", out_dylib)
+        "-Wl,-install_name,@rpath/SpotifyAudioProbe.dylib", "-Wl,-no_uuid", "-o", out_dylib)
     if shutil.which("codesign"):
         run("codesign", "--force", "--sign", "-", "--timestamp=none", out_dylib)
 

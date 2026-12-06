@@ -9,6 +9,10 @@
 # processor ships only with it.
 set -euo pipefail
 
+# Swift and the metadata processor iterate dictionaries in hash order; pin it so two builds of the same
+# source produce the same bytes.
+export SWIFT_DETERMINISTIC_HASHING=1
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST_PLIST="${1:?usage: $0 <host Info.plist> <out dir>}"
 OUT="${2:?usage: $0 <host Info.plist> <out dir>}"
@@ -47,7 +51,7 @@ metadata() {
 
 echo "==> building $NAME.appex"
 xcrun --sdk iphoneos swiftc -O -wmo -parse-as-library -target arm64-apple-ios17.0 -module-name "$NAME" \
-  -Xlinker -e -Xlinker _NSExtensionMain -o "$APPEX/$NAME" "$SHARED" "$WIDGET"
+  -Xlinker -e -Xlinker _NSExtensionMain -Xlinker -no_uuid -o "$APPEX/$NAME" "$SHARED" "$WIDGET"
 metadata "$NAME" 17.0 "$APPEX" "$SHARED" "$WIDGET"
 
 sed -e "s/HOST_BUNDLE_ID/$(plutil -extract CFBundleIdentifier raw -o - "$HOST_PLIST")/" \

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a local PwEevee 3.6.0 IPA over the verified 9.2.4 RC4 payload.
+# Builds the published PwEevee 3.6.0 IPA over the verified 9.2.4 RC4 payload.
 #
 #   scripts/package-local.sh [out.ipa]
 #
@@ -8,8 +8,15 @@
 # files, removes the old Chroma icon surface, regenerates the alternate-icon catalog, stamps the
 # version into Info.plist, ad-hoc signs the changed code and prints the SHA-256.
 #
-# It is deliberately not a release script: the base is local and the result is not published.
+# The base is a decrypted Spotify IPA that is not in the repository. The archive metadata is deterministic;
+# Apple's linker can still permute a few stubs, so compare payloads rather than archive hashes. See README.md
+# for the 3.6.0 base checksum.
 set -euo pipefail
+
+# The archive records Unix modes. A fixed umask keeps a rebuild identical on another shell.
+umask 077
+# Swift orders some emitted metadata by hash; pin it for the Theos compile as well as the extensions.
+export SWIFT_DETERMINISTIC_HASHING=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="${VERSION:-3.6.0}"
@@ -40,11 +47,13 @@ echo "==> building the App Group and Turkish dylibs"
 xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os \
   -DPWEEVEE_VERSION="\"$VERSION\"" -framework Foundation -framework Security \
   -install_name @rpath/SpotifyGlassAppGroups.dylib \
+  -Wl,-no_uuid \
   -o "$COMP/SpotifyGlassAppGroups.dylib" "$ROOT/extension/AppGroups/AppGroups.m"
 xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os \
   -DPWEEVEE_VERSION="\"$VERSION\"" -framework Foundation -framework UIKit -framework QuartzCore \
   -Wl,-sectcreate,__TEXT,__pwee_tr,"$ROOT/extension/Turkish/tr.json" \
   -install_name @rpath/PwEeveeTurkish.dylib \
+  -Wl,-no_uuid \
   -o "$COMP/PwEeveeTurkish.dylib" "$ROOT/extension/Turkish/Turkish.m"
 
 unzip -p "$BASE" "Payload/Spotify.app/Info.plist" > "$COMP/host-Info.plist"
@@ -139,7 +148,7 @@ codesign --verify --strict "$FINAL_APP"
 echo "==> writing $OUT"
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
-(cd "$FINAL" && zip -qry "$OUT" Payload)
+python3 "$ROOT/scripts/zip-ipa.py" "$FINAL" "$OUT"
 
 echo "==> verifying the package"
 unzip -tq "$OUT" >/dev/null
