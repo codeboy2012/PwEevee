@@ -160,7 +160,7 @@ When the release is published, `scripts/sync-sources.py` puts it in Stable or Be
 every source the same shape; the Sync sources workflow runs it automatically. The old Alpha and
 Nightly source files were retired; only Stable and Beta are published now.
 
-### Rebuilding the published 3.6.0 IPA exactly
+### Rebuilding the published 3.6.0 IPA
 
 The 3.6.0 asset is built from the `v3.6.0` tree over `out/PwEevee-3.5.9-rc.4.ipa` (274,501,408 bytes,
 SHA-256 `60cf812502d57666b2f809b768c5e28d332a52cd5d8c924ca9b25022315b0d29`). With that base in place and
