@@ -14,7 +14,7 @@ looks like from here, and it is the difference between a green run that means so
 script finished. Beside the three docs above it checks:
 
   update.json          the tree's build version, plus the stable, nightly and alpha versions and the alerts feed
-  source*.json         the channel sources (source-stable.json stable and source-beta.json): each one's
+  source*.json         the channel sources (source-stable.json stable and source-beta.json stable + beta): each one's
                        newest entry — version, date and the tag inside
                        downloadURL — plus the app-level fields that mirror it, the newest-first order AltStore
                        reads to pick a latest release, and an identifier of its own
@@ -171,8 +171,15 @@ def beta_card():
         print(f"cannot read source-beta.json: {error!r}", file=sys.stderr)
         return 2
     app = source["apps"][0]
-    version = app.get("version")
-    download = app.get("downloadURL", "")
+    # source-beta.json also carries stable history now. The landing Beta card is still the newest
+    # beta build, not the newest stable entry at the top of the combined source.
+    beta_entries = [entry for entry in app.get("versions") or []
+                    if channel_of(str(entry.get("version", ""))) != "stable"]
+    top = max(beta_entries, key=lambda entry: (entry.get("date", ""),
+                                               version_key(entry.get("version", "")))) \
+        if beta_entries else app
+    version = top.get("version")
+    download = top.get("downloadURL", "")
     match = re.search(r"/releases/download/([^/]+)/", download)
     if not isinstance(version, str) or not version.strip() or not match:
         print("source-beta.json has no version/download tag for the Beta card", file=sys.stderr)
@@ -234,6 +241,18 @@ def source_problems(head_version, row_tag, head_date):
         apps, channels, listed_ids, every, identifiers = source_facts()
     except (OSError, ValueError, KeyError, IndexError) as error:
         return problems + [f"a channel source cannot be read: {error!r}"]
+
+    # Both sources must carry the full stable history. Beta is a superset, not a prerelease-only feed.
+    try:
+        stable_source = json.loads(SOURCES[0].read_text(encoding="utf-8"))
+        beta_source = json.loads(SOURCES[1].read_text(encoding="utf-8"))
+        stable_versions = {entry.get("version") for entry in stable_source["apps"][0]["versions"]}
+        beta_versions = {entry.get("version") for entry in beta_source["apps"][0]["versions"]}
+        missing_stable = sorted(stable_versions - beta_versions)
+        if missing_stable:
+            problems.append("source-beta.json is missing stable build(s): " + ", ".join(missing_stable))
+    except (OSError, ValueError, KeyError, IndexError) as error:
+        problems.append(f"a channel source cannot be checked for stable history: {error!r}")
 
     # Each channel source needs its own identifier: a sideloader that sees one identifier twice cannot keep
     # the channels apart.

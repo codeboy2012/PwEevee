@@ -223,8 +223,11 @@ class ReleaseFlowTest(unittest.TestCase):
         finally:
             sys.argv = old_argv
         beta = json.loads((self.root / "source-beta.json").read_text())
-        self.assertEqual(beta["apps"][0]["versions"][0]["version"], "3.5.9-rc.5")
-        self.assertIn("BETA", beta["apps"][0]["versions"][0]["localizedDescription"])
+        beta_versions = beta["apps"][0]["versions"]
+        self.assertEqual(beta["apps"][0]["version"], "3.6.0")
+        self.assertIn("3.5.9-rc.5", [item["version"] for item in beta_versions])
+        self.assertIn("BETA", next(item for item in beta_versions
+                                   if item["version"] == "3.5.9-rc.5")["localizedDescription"])
         self.assertEqual(json.loads((self.root / "source-stable.json").read_text())["apps"][0]["versions"][0]
                          ["version"], "3.6.0")
 

@@ -146,8 +146,12 @@ def main():
                 found = True
                 break
         if not found:
-            raise SystemExit(f"{tag} is older than the source's newest {current!r} and has no entry to update")
-        versions = app["versions"]
+            if channel != "beta":
+                raise SystemExit(f"{tag} is older than the source's newest {current!r} and has no entry to update")
+            # Beta carries the stable history too, so a prerelease can be older than the stable top.
+            versions.append(entry)
+            versions.sort(key=lambda item: (item.get("date", ""),
+                                            version_key(item.get("version", ""))), reverse=True)
     app["versions"] = versions
 
     identifier = "pweevee-" + channel + "-" + re.sub(r"[^0-9a-z]+", "-", version.lower()).strip("-")

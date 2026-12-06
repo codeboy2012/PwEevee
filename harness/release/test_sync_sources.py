@@ -59,16 +59,20 @@ class SyncSourcesTest(unittest.TestCase):
     def data(self, name):
         return json.loads((self.root / name).read_text(encoding="utf-8"))
 
-    def test_prerelease_is_beta_and_stable_is_not(self):
+    def test_beta_contains_stable_and_prerelease_history(self):
         self.assertTrue(self.sync.sync(self.releases))
         beta = self.data("source-beta.json")
         stable = self.data("source-stable.json")
-        self.assertEqual(beta["apps"][0]["version"], "3.5.9-rc.4")
-        self.assertEqual([item["version"] for item in beta["apps"][0]["versions"]][:3],
-                         ["3.5.9-rc.4", "3.5.9-rc.3", "3.5.9-rc.2"])
+        self.assertEqual(beta["apps"][0]["version"], "3.6.0")
+        beta_versions = [item["version"] for item in beta["apps"][0]["versions"]]
+        self.assertIn("3.5.9-rc.4", beta_versions)
+        self.assertIn("3.6.0", beta_versions)
+        self.assertTrue(beta["apps"][0]["versionDescription"].startswith("STABLE —"))
+        self.assertTrue(next(item for item in beta["apps"][0]["versions"]
+                             if item["version"] == "3.5.9-rc.4")["localizedDescription"].startswith("BETA —"))
         self.assertEqual(stable["apps"][0]["version"], "3.6.0")
+        self.assertNotIn("3.5.9-rc.4", [item["version"] for item in stable["apps"][0]["versions"]])
         self.assertEqual(beta["name"], "PwEevee Beta")
-        self.assertTrue(beta["apps"][0]["versionDescription"].startswith("BETA — "))
         self.assertTrue(stable["apps"][0]["versionDescription"].startswith("STABLE — "))
 
     def test_the_version_suffix_decides_not_the_flag(self):
@@ -91,11 +95,20 @@ class SyncSourcesTest(unittest.TestCase):
             for entry in data["apps"][0]["versions"]:
                 self.assertEqual(list(entry), self.sync.VERSION_KEYS, name)
 
-    def test_a_new_stable_release_updates_stable_only(self):
+    def test_a_new_stable_release_updates_both_sources(self):
         self.releases.append(release("v3.6.0", False, "3.6.0", "2026-12-09", 333))
         self.sync.sync(self.releases)
         self.assertEqual(self.data("source-stable.json")["apps"][0]["version"], "3.6.0")
-        self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "3.5.9-rc.4")
+        beta = self.data("source-beta.json")["apps"][0]
+        self.assertEqual(beta["version"], "3.6.0")
+        self.assertIn("3.5.9-rc.4", [item["version"] for item in beta["versions"]])
+
+    def test_an_older_beta_publication_is_added_after_a_stable(self):
+        self.releases.append(release("v3.5.9-rc.5", True, "3.5.9-rc.5", "2026-12-10", 444))
+        self.sync.sync(self.releases)
+        beta = self.data("source-beta.json")["apps"][0]
+        self.assertEqual(beta["version"], "3.5.9-rc.5")
+        self.assertIn("3.6.0", [item["version"] for item in beta["versions"]])
 
     def test_check_reports_stale_missing_or_unformatted_sources_without_writing(self):
         self.assertTrue(self.sync.sync(self.releases, check=True, write=False))

@@ -2,8 +2,8 @@
 """Rebuild the channel sources in one canonical shape from GitHub releases.
 
 The version suffix is the channel rule, because GitHub's prerelease flag is optional: an RC, alpha or
-pre build belongs in Beta; every stable release belongs in Stable. Beta is the source for release candidates,
-alphas and pre builds.
+pre build is a beta build; every stable release belongs in Stable. Beta carries both stable and beta
+builds, so a Beta source user can install a stable release too.
 
 The script keeps each source's history, adds or refreshes the newest release in Stable and Beta,
 normalises every source to the same keys, app metadata and `<CHANNEL> —` version labels, and can
@@ -45,8 +45,8 @@ META = {
     "beta": {
         "name": "PwEevee Beta",
         "identifier": "com.codeboy2012.source.beta",
-        "subtitle": "PwEevee's prereleases",
-        "appSubtitle": "Beta builds only",
+        "subtitle": "PwEevee's stable and beta builds",
+        "appSubtitle": "Stable and beta builds",
     },
 }
 SOURCE_KEYS = ["name", "identifier", "subtitle", "description", "iconURL", "headerURL",
@@ -58,8 +58,8 @@ VERSION_KEYS = ["version", "date", "downloadURL", "size", "minOSVersion", "local
 NEWS_KEYS = ["title", "identifier", "caption", "date", "tintColor", "notify", "url", "imageURL"]
 CHANNEL_BLURB = {
     "stable": "PwEevee's finished releases, and only those.",
-    "beta": "PwEevee's prereleases, and only those. Every alpha and RC mod build lands here, "
-            "including release candidates.",
+    "beta": "PwEevee's stable and beta builds. Every stable release and every alpha, RC, nightly and "
+            "pre build lands here.",
 }
 SOURCE_TAIL = (
     "\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so "
@@ -171,14 +171,28 @@ def entry_for(release, channel, require_named=False):
     download = asset.get("browser_download_url")
     if not isinstance(size, int) or size <= 0 or not isinstance(download, str) or "/download/" not in download:
         return None
+    label_channel = audience_of(version)
     return {
         "version": version,
         "date": release_date(release),
         "downloadURL": download,
         "size": size,
         "minOSVersion": minimum_os(version),
-        "localizedDescription": labelled(plain_notes(release.get("body")), LABELS[channel]),
+        "localizedDescription": labelled(plain_notes(release.get("body")), LABELS[label_channel]),
     }
+
+
+def merge_entry(data, entry):
+    """Add a prepared version entry without replacing hand-written notes."""
+    app = data["apps"][0]
+    existing = next((item for item in app["versions"] if item.get("version") == entry.get("version")), None)
+    if existing is None:
+        app["versions"].append(dict(entry))
+    else:
+        for key in ("date", "downloadURL", "size", "minOSVersion"):
+            if key in entry:
+                existing[key] = entry[key]
+    app["versions"] = sorted(app["versions"], key=source_order, reverse=True)
 
 
 def ordered(mapping, keys):
@@ -199,13 +213,13 @@ def source_description(channel, version):
 def app_description(channel, versions):
     names = [item.get("version") for item in versions if isinstance(item.get("version"), str)]
     listed = ", ".join(names[:8]) + (", and older entries" if len(names) > 8 else "")
-    return f"PwEevee {channel.title()} builds, newest first: {listed}.{SOURCE_TAIL}"
+    label = "Stable and Beta" if channel == "beta" else "Stable"
+    return f"PwEevee {label} builds, newest first: {listed}.{SOURCE_TAIL}"
 
 
 def normalize_source(data, channel):
     """One source format for every channel: same keys, app name and labelled versions."""
     meta = META[channel]
-    label = LABELS[channel]
     data = dict(data)
     data["name"] = meta["name"]
     data["identifier"] = data.get("identifier") or meta["identifier"]
@@ -216,7 +230,8 @@ def normalize_source(data, channel):
     versions = []
     for raw in app.get("versions") or []:
         entry = ordered(dict(raw), VERSION_KEYS)
-        entry["localizedDescription"] = labelled(entry.get("localizedDescription"), label)
+        entry["localizedDescription"] = labelled(entry.get("localizedDescription"),
+                                                  LABELS[audience_of(str(entry.get("version", "")))])
         versions.append(entry)
     versions.sort(key=source_order, reverse=True)
     if not versions:
@@ -227,7 +242,8 @@ def normalize_source(data, channel):
     app["versionDate"] = top.get("date")
     app["downloadURL"] = top.get("downloadURL")
     app["size"] = top.get("size")
-    app["versionDescription"] = labelled(top.get("localizedDescription"), label)
+    app["versionDescription"] = labelled(top.get("localizedDescription"),
+                                         LABELS[audience_of(str(top.get("version", "")))])
     if not isinstance(app.get("localizedDescription"), str):
         app["localizedDescription"] = app_description(channel, versions)
     if not isinstance(data.get("description"), str):
@@ -286,14 +302,15 @@ def merge_release(data, release, channel, allow_older=False, require_named=False
                 data[key] = value.replace(current, version, 1)
             else:
                 app[key] = value.replace(current, version, 1)
-    identifier = "pweevee-" + channel + "-" + re.sub(r"[^0-9a-z]+", "-", version.lower()).strip("-")
+    label_channel = audience_of(version)
+    identifier = "pweevee-" + label_channel + "-" + re.sub(r"[^0-9a-z]+", "-", version.lower()).strip("-")
     notes = plain_notes(release.get("body"))
     item = {
-        "title": f"{channel.title()}: {version}",
+        "title": f"{label_channel.title()}: {version}",
         "identifier": identifier,
         "caption": notes[:180] + ("…" if len(notes) > 180 else ""),
         "date": entry["date"],
-        "tintColor": "#1DB954" if channel == "stable" else "#B31220",
+        "tintColor": "#1DB954" if label_channel == "stable" else "#B31220",
         "notify": False,
         "url": release.get("html_url") or f"https://github.com/{REPOSITORY}/releases/tag/{release['tag_name']}",
         "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
@@ -335,23 +352,39 @@ def sync(releases, check=False, write=True, tag=None):
         target = next((release for release in releases if release.get("tag_name") == tag), None)
         if target is None:
             raise SystemExit(f"{tag} is not in the GitHub release list")
-    for channel in ("stable", "beta"):
-        data = normalize_source(load_source(SOURCES[channel]), channel)
-        latest = latest_by_channel(releases, channel)
-        if latest is not None and not merge_release(data, latest, channel, require_named=True):
-            raise SystemExit(f"the newest {channel} release {latest.get('tag_name')!r} has no usable PwEevee IPA")
-        if target is not None and audience_of(version_of(target.get("tag_name", ""))) == channel:
-            if not merge_release(data, target, channel, allow_older=True, require_named=True):
-                raise SystemExit(f"{tag} has no usable PwEevee IPA for {channel}")
-        if channel == "beta":
-            # Beta is not just the newest entry: every historical prerelease mod build belongs here.
-            canonical = set()
-            for release in releases:
-                if audience_of(version_of(release.get("tag_name", ""))) == "beta" and not release.get("draft"):
-                    canonical.add(version_of(release.get("tag_name", "")))
-                    merge_release(data, release, channel, allow_older=True, require_named=True)
-            drop_duplicate_assets(data, canonical)
-        data = normalize_source(data, channel)
+
+    # Stable is the source of truth for stable history. Beta starts with all of it, then adds every
+    # prerelease, so the Beta source is a complete release history rather than a prerelease-only feed.
+    stable = normalize_source(load_source(SOURCES["stable"]), "stable")
+    latest_stable = latest_by_channel(releases, "stable")
+    if latest_stable is not None and not merge_release(stable, latest_stable, "stable", require_named=True):
+        raise SystemExit(f"the newest stable release {latest_stable.get('tag_name')!r} has no usable PwEevee IPA")
+    if target is not None and audience_of(version_of(target.get("tag_name", ""))) == "stable":
+        if not merge_release(stable, target, "stable", allow_older=True, require_named=True):
+            raise SystemExit(f"{tag} has no usable PwEevee IPA for stable")
+    stable = normalize_source(stable, "stable")
+
+    beta = normalize_source(load_source(SOURCES["beta"]), "beta")
+    for entry in stable["apps"][0]["versions"]:
+        merge_entry(beta, entry)
+    latest_beta = latest_by_channel(releases, "beta")
+    # A beta release can be older than the stable top by version while still being a new publication;
+    # add it to Beta history without letting it displace a newer stable entry.
+    if latest_beta is not None and not merge_release(beta, latest_beta, "beta", allow_older=True, require_named=True):
+        raise SystemExit(f"the newest beta release {latest_beta.get('tag_name')!r} has no usable PwEevee IPA")
+    if target is not None and audience_of(version_of(target.get("tag_name", ""))) == "beta":
+        if not merge_release(beta, target, "beta", allow_older=True, require_named=True):
+            raise SystemExit(f"{tag} has no usable PwEevee IPA for beta")
+
+    canonical = {entry.get("version") for entry in stable["apps"][0]["versions"]}
+    for release in releases:
+        version = version_of(release.get("tag_name", ""))
+        if audience_of(version) == "beta" and not release.get("draft"):
+            canonical.add(version)
+            merge_release(beta, release, "beta", allow_older=True, require_named=True)
+    drop_duplicate_assets(beta, canonical)
+
+    for channel, data in (("stable", stable), ("beta", normalize_source(beta, "beta"))):
         text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
         if check:
             if SOURCES[channel].read_text(encoding="utf-8") != text:

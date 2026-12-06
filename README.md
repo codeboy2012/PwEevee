@@ -128,8 +128,9 @@ older version, so picking a channel means adding its source:
 | Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json` |
 | Beta | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json` |
 
-Stable takes releases whose version is stable; Beta takes RC, alpha and pre builds, including release candidates
-(the tag suffix is the rule, not GitHub's optional `prerelease` flag). Every prerelease is published in Beta.
+Stable takes releases whose version is stable; Beta carries the full stable history plus RC, alpha,
+nightly and pre builds, including release candidates (the tag suffix is the rule, not GitHub's optional
+`prerelease` flag). Every stable release and every prerelease is published in Beta.
 Both install as `com.spotify.client`, so switching channels replaces the app rather than stacking
 beside it. `scripts/sync-sources.py` writes every file in the same shape and keeps Stable and Beta current from
 the release metadata.
@@ -156,8 +157,8 @@ A build reports `update.json`'s `version` unless `VERSION` says otherwise; a rel
 `make release VERSION=3.5.9`. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the
 release asset is uploaded as `PwEevee-3.6.0.ipa`, which is the name the feed's download and install buttons use.
 `update.json`'s `buildSpotify` is the base the landing page names; keep it in step with the IPA.
-When the release is published, `scripts/sync-sources.py` puts it in Stable or Beta from its version suffix and gives
-every source the same shape; the Sync sources workflow runs it automatically. The old Alpha and
+When the release is published, `scripts/sync-sources.py` puts it in Stable and, with every stable and
+beta build, in Beta; every source keeps the same shape, and the Sync sources workflow runs it automatically. The old Alpha and
 Nightly source files were retired; only Stable and Beta are published now.
 
 ### Rebuilding the published 3.6.0 IPA
