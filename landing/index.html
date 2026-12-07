@@ -425,6 +425,7 @@
     }
 
     .source {
+      min-width: 0;
       border: 1px solid var(--line-soft);
       border-radius: 14px;
       padding: 1.1rem 1.2rem;
@@ -708,7 +709,7 @@
     @media (max-width: 40rem) {
       .grid { grid-template-columns: 1fr; }
       .channels { grid-template-columns: 1fr; }
-      .sources-grid { grid-template-columns: 1fr; }
+      .sources-grid { grid-template-columns: minmax(0, 1fr); }
       .source-actions { grid-template-columns: 1fr; }
       .source-url input { font-size: 1rem; }
       .masthead { padding-block: 1rem; }
