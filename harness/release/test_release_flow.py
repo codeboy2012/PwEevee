@@ -166,6 +166,27 @@ class ReleaseFlowTest(unittest.TestCase):
     def test_published_docs_are_green(self):
         self.assertEqual(self.docs.check(), 0)
 
+    def test_landing_has_only_stable_and_beta_cards(self):
+        page = self.docs.LANDING.read_text(encoding="utf-8")
+        self.assertEqual(set(self.docs.channel_cards()), {"STABLE", "BETA"})
+        self.assertNotIn("channel--nightly", page)
+        self.assertNotIn("channel--alpha", page)
+        self.assertNotIn(">Nightly<", page)
+        self.assertNotIn(">Alpha<", page)
+        self.assertEqual(self.docs.check(), 0)
+
+    def test_landing_check_rejects_a_reintroduced_legacy_card(self):
+        page = self.docs.LANDING.read_text(encoding="utf-8")
+        marker = '      </section>\n\n      <section class="shots"'
+        self.assertIn(marker, page)
+        page = page.replace(
+            marker,
+            '        <article class="channel channel--nightly"><h3>Nightly</h3></article>\n' + marker,
+            1,
+        )
+        self.docs.LANDING.write_text(page, encoding="utf-8")
+        self.assertNotEqual(self.docs.check(), 0)
+
     def test_finished_untested_draft_can_be_published(self):
         # 3.6.0 is a finished but untested draft: the release writer must accept that heading and
         # turn the local README note into a published note without saying "the 3.6.0".

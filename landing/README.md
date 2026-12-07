@@ -14,18 +14,17 @@ is published by hand. It is not the finished v4 website and does not restore the
   opaque on purpose: a source client that fills transparent pixels with white (SideStore does) would otherwise put
   the disc on a white square.
 - `ui/` is ten 900 px stills taken from a 4:17 screen recording of the settings pane on a real iPhone 17 Pro Max
-  running iOS 27.0.1 with PwEevee 3.5.7 Alpha, one per page (`01-root` through `10-downloads`), scaled from the
+  running iOS 27.0.1 with PwEevee 3.5.7 Beta, one per page (`01-root` through `10-downloads`), scaled from the
   device's own 1320 × 2868 frame so there is no surrounding chrome to crop. Frames that had a track on them are
   redacted: in `04-player` the cover card is painted over with a flat `#1B1B1E` plate, so no song title, artist or
   artwork ends up in the repository.
 - Serve the directory with any static file server (`python3 -m http.server`) to look at it locally.
 
-Under the hero are four **channel cards** — Stable, Beta, Nightly and Alpha — each carrying a full-width band across
-the bottom of the card in green, violet, midnight purple or red. Their versions are not written by hand alone:
-`scripts/update-release-docs.py --check` compares Stable and Beta with the source files and the old Alpha and
-Nightly cards with their frozen source snapshots, so a release that is not reflected here turns the drift job
-red. That script's header also records why `source-stable.json`'s version field holds the PwEevee build number rather than
-Spotify's 9.1.90.
+Under the hero are two **channel cards** — Stable and Beta — each carrying a full-width band across the bottom of
+the card in green or violet. Every older build is part of Beta now. Their versions are not written by hand alone:
+`scripts/update-release-docs.py --check` compares both cards with the source files, so a release that is not
+reflected here turns the drift job red. That script's header also records why `source-stable.json`'s version field
+holds the PwEevee build number rather than Spotify's 9.1.90.
 
 Under the channel cards is a **rail of the ten stills** in `ui/`, one card per page with a mono caption, scrolling
 sideways and snapping into place; its note records the phone, iOS version and build the recording came from.

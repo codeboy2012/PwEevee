@@ -18,8 +18,7 @@ script finished. Beside the three docs above it checks:
                        newest entry — version, date and the tag inside
                        downloadURL — plus the app-level fields that mirror it, the newest-first order AltStore
                        reads to pick a latest release, and an identifier of its own
-  landing/index.html   the four channel cards: Stable and Beta against their sources, Alpha and Nightly against
-                       their frozen legacy source snapshots
+  landing/index.html   the two channel cards: Stable and Beta against their sources
 
 The source's `version` field holds the PwEevee build (3.5.7-alpha), not Spotify's 9.2.4. The IPA keeps Spotify's
 CFBundleShortVersionString — the build pipeline only reads it — so every release of the mod would carry the same
@@ -350,10 +349,15 @@ def source_problems(head_version, row_tag, head_date):
         beta_top = json.loads(SOURCES[1].read_text(encoding="utf-8"))["apps"][0]
     except (OSError, ValueError, KeyError, IndexError):
         beta_top = None
-    # Landing cards mirror the source snapshots. The Alpha and Nightly cards are historical release cards,
-    # not install sources, so they are not checked against a source file.
+    # The page has only Stable and Beta cards. Older cards were removed and every older build is Beta.
+    removed = sorted(channel for channel in cards if channel not in ("STABLE", "BETA"))
+    if removed:
+        problems.append("the landing page still has removed channel card(s): "
+                        + ", ".join(channel.lower() for channel in removed))
     wanted = {label: entry.get("version") for label, entry in channels.items()}
     for channel, (card_version, card_tag) in cards.items():
+        if channel not in ("STABLE", "BETA"):
+            continue
         want = beta_top.get("version") if channel == "BETA" and beta_top else wanted.get(channel)
         if want is None:
             continue
@@ -616,7 +620,7 @@ def changelog_rules(version, tag, date):
 
 def landing_rules(version, tag, date, spotify_base, previous_stable):
     display = display_of(version)
-    # Every prerelease belongs to Beta now; Alpha and Nightly cards are legacy snapshots and stay put.
+    # Every prerelease belongs to Beta; the page has only Stable and Beta cards.
     channel = "stable" if channel_of(version) == "stable" else "beta"
     channel_card = re.compile(
         r'(<article class="channel channel--' + channel + r'">)(.*?)(</article>)', re.S)

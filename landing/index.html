@@ -323,7 +323,7 @@
 
     .channels {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
       margin-bottom: 1rem;
     }
@@ -388,9 +388,7 @@
       padding-left: .3em;
     }
 
-    .channel--nightly { --band: #2b1a4d; --band-ink: #cbb6ff; }
     .channel--beta { --band: #6b3f8d; --band-ink: #f3e8ff; }
-    .channel--alpha { --band: #b31220; --band-ink: #ffe9e9; }
 
     /* ── screenshots ─────────────────────────────────────────── */
 
@@ -621,7 +619,7 @@
             <dt>Published</dt><dd>6 December 2026</dd>
           </dl>
           <p class="spec-note">Sign it with your own sideloader. Nothing here is signed for you. This card is the
-            newest channel build; prereleases such as 3.5.9 RC1 are in the Beta source.</p>
+            newest stable build; every older and prerelease build is Beta in the Beta source.</p>
         </aside>
       </section>
 
@@ -634,29 +632,12 @@
           <div class="band">Stable</div>
         </article>
 
-        <article class="channel channel--nightly">
-          <h3>Nightly</h3>
-          <p class="ver">2.1.0-pre</p>
-          <p class="line">Published once, 10 October 2026, on Spotify 9.1.88 — its IPA is the decrypted base that
-            build sat on, not a finished mod.</p>
-          <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v2.1.0-pre">Release notes</a>
-          <div class="band">Nightly</div>
-        </article>
-
         <article class="channel channel--beta">
           <h3>Beta</h3>
           <p class="ver">3.6.0</p>
-          <p class="line">Every stable and prerelease build, including release candidates, on Spotify 9.2.4.</p>
+          <p class="line">Every older and prerelease build, including release candidates, on Spotify 9.2.4.</p>
           <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0">Release notes</a>
           <div class="band">Beta</div>
-        </article>
-
-        <article class="channel channel--alpha">
-          <h3>Alpha</h3>
-          <p class="ver">3.5.8.7-alpha</p>
-          <p class="line">What <code>update.json</code> says today, and every alpha before it, on Spotify 9.1.90.</p>
-          <a class="more" href="https://github.com/codeboy2012/PwEevee/releases/tag/v3.5.8.7-alpha">Release notes</a>
-          <div class="band">Alpha</div>
         </article>
       </section>
 
@@ -718,7 +699,7 @@
         </figure>
         </div>
         <p class="shots-note">
-          Taken on a real iPhone 17 Pro Max running iOS 27.0.1, with PwEevee 3.5.7 Alpha, then scaled down to 900 px
+          Taken on a real iPhone 17 Pro Max running iOS 27.0.1, with PwEevee 3.5.7 Beta, then scaled down to 900 px
           wide. In the player still the cover card is a flat plate, so the track that was playing stays out of the
           picture.
         </p>

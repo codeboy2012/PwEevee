@@ -87,7 +87,7 @@ builds; it is gone from this package, its picker group and its artwork included.
 ## Screenshots
 
 Ten stills of the settings pane, taken on a real **iPhone 17 Pro Max** running **iOS 27.0.1** with **PwEevee
-3.5.7 Alpha**, then scaled down to 900 px wide. The row scrolls sideways on a narrow window; every image also
+3.5.7 Beta**, then scaled down to 900 px wide. The row scrolls sideways on a narrow window; every image also
 opens full size from [`landing/ui/`](landing/ui), and the page that uses them is in [`landing/`](landing).
 
 <table>
