@@ -390,6 +390,135 @@
 
     .channel--beta { --band: #6b3f8d; --band-ink: #f3e8ff; }
 
+    /* ── add a source ────────────────────────────────────────── */
+
+    .sources { margin: 0 0 1rem; }
+
+    .sources-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 1rem 2rem;
+      margin-bottom: 1rem;
+    }
+
+    .sources-head .eyebrow { margin-bottom: .55rem; }
+
+    .sources-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .sources-head > p {
+      max-width: 31rem;
+      margin: 0;
+      font-size: .84rem;
+      color: var(--muted);
+    }
+
+    .sources-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .source {
+      border: 1px solid var(--line-soft);
+      border-radius: 14px;
+      padding: 1.1rem 1.2rem;
+      background: rgba(255, 255, 255, 0.012);
+    }
+
+    .source-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .source-head h3 {
+      margin: 0;
+      font-size: .92rem;
+      font-weight: 600;
+    }
+
+    .source-head span {
+      font-family: var(--mono);
+      font-size: .64rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+
+    .source p {
+      margin: .45rem 0 0;
+      font-size: .82rem;
+      color: var(--muted);
+    }
+
+    .source-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      margin-top: .9rem;
+    }
+
+    .source-actions a,
+    .source-url button {
+      padding: .34rem .58rem;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: .68rem;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: color .18s ease, border-color .18s ease, background .18s ease;
+    }
+
+    .source-actions a:hover,
+    .source-url button:hover {
+      color: var(--ink);
+      border-color: rgba(242, 223, 192, .45);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .source-actions a:focus-visible,
+    .source-url button:focus-visible {
+      outline: 2px solid var(--cream);
+      outline-offset: 2px;
+    }
+
+    .source-url {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      margin-top: .8rem;
+      padding-top: .75rem;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    .source-url a {
+      min-width: 0;
+      flex: 1;
+      overflow-wrap: anywhere;
+      font-family: var(--mono);
+      font-size: .68rem;
+      color: var(--faint);
+    }
+
+    .source-url a:hover { color: var(--cream); }
+    .source-url button { flex: none; }
+
+    .source p.source-note {
+      margin-top: .55rem;
+      font-size: .74rem;
+      color: var(--faint);
+    }
+
     /* ── screenshots ─────────────────────────────────────────── */
 
     .shots { margin: 0 0 clamp(2.5rem, 6vh, 3.75rem); }
@@ -551,12 +680,14 @@
       .hero { grid-template-columns: 1fr; align-items: start; }
       .grid { grid-template-columns: 1fr 1fr; }
       .channels { grid-template-columns: 1fr; }
+      .sources-head { align-items: start; flex-direction: column; }
       .spec { max-width: 30rem; }
     }
 
     @media (max-width: 40rem) {
       .grid { grid-template-columns: 1fr; }
       .channels { grid-template-columns: 1fr; }
+      .sources-grid { grid-template-columns: 1fr; }
       .masthead { padding-block: 1rem; }
       .signal { font-size: .66rem; }
       .actions { align-items: stretch; flex-direction: column; }
@@ -641,6 +772,69 @@
         </article>
       </section>
 
+      <section class="sources" id="add-source" aria-labelledby="sources-title">
+        <div class="sources-head">
+          <div>
+            <p class="eyebrow">Installer links</p>
+            <h2 id="sources-title">Add a source</h2>
+          </div>
+          <p>Beta carries every build; Stable carries finished builds only. The same feed works in AltStore,
+            SideStore, LiveContainer, Ksign and any other AltStore-compatible client.</p>
+        </div>
+
+        <div class="sources-grid">
+          <article class="source source--beta">
+            <div class="source-head">
+              <h3>Beta</h3>
+              <span>all builds</span>
+            </div>
+            <p>Stable history, every prerelease, and every older build.</p>
+            <div class="source-actions">
+              <a href="altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
+                 aria-label="Add the Beta source to AltStore">Add to AltStore</a>
+              <a href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
+                 aria-label="Add the Beta source to SideStore">Add to SideStore</a>
+              <a href="livecontainer://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
+                 aria-label="Add the Beta source to LiveContainer">Add to LiveContainer</a>
+              <a href="ksign://source/https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json"
+                 aria-label="Add the Beta source to Ksign">Add to Ksign</a>
+            </div>
+            <div class="source-url">
+              <a href="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json"
+                 rel="noopener" title="Open the raw Beta source">source-beta.json</a>
+              <button type="button" data-copy-source="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json"
+                      aria-label="Copy the Beta source URL">Copy URL</button>
+            </div>
+            <p class="source-note">Any other AltStore-compatible signer: copy this URL into its Sources screen.</p>
+          </article>
+
+          <article class="source source--stable">
+            <div class="source-head">
+              <h3>Stable</h3>
+              <span>finished only</span>
+            </div>
+            <p>Finished releases only, with the full stable history.</p>
+            <div class="source-actions">
+              <a href="altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
+                 aria-label="Add the Stable source to AltStore">Add to AltStore</a>
+              <a href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
+                 aria-label="Add the Stable source to SideStore">Add to SideStore</a>
+              <a href="livecontainer://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
+                 aria-label="Add the Stable source to LiveContainer">Add to LiveContainer</a>
+              <a href="ksign://source/https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json"
+                 aria-label="Add the Stable source to Ksign">Add to Ksign</a>
+            </div>
+            <div class="source-url">
+              <a href="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json"
+                 rel="noopener" title="Open the raw Stable source">source-stable.json</a>
+              <button type="button" data-copy-source="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json"
+                      aria-label="Copy the Stable source URL">Copy URL</button>
+            </div>
+            <p class="source-note">Any other AltStore-compatible signer: copy this URL into its Sources screen.</p>
+          </article>
+        </div>
+      </section>
+
       <section class="shots" aria-labelledby="shots-title">
         <div class="shots-head">
           <h2 id="shots-title">Screens</h2>
@@ -721,8 +915,8 @@
           <p>Every build, its notes and what it did and did not verify are in
             <a class="quiet-link" href="https://github.com/codeboy2012/PwEevee/releases">GitHub Releases</a>.</p>
           <p>v3.6.0 is the newest build, published 6 December 2026; the previous stable is listed on GitHub Releases.</p>
-          <p>AltStore sources: <a class="quiet-link" href="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json">Stable</a>
-            and <a class="quiet-link" href="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json">Beta</a>.</p>
+          <p><a class="quiet-link" href="#add-source">Add either source</a> to AltStore, SideStore, LiveContainer,
+            Ksign or any other AltStore-compatible client.</p>
         </article>
 
         <article class="card">
@@ -826,6 +1020,34 @@
       rail.addEventListener('scroll', sync, { passive: true });
       window.addEventListener('resize', sync);
       sync();
+    })();
+
+    // Add-source links open the installer; the copy button is the route for every other client.
+    (function () {
+      var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-copy-source]'));
+
+      buttons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          var url = button.getAttribute('data-copy-source');
+          if (!url) return;
+
+          function copied() {
+            var label = button.textContent;
+            button.textContent = 'Copied';
+            window.setTimeout(function () { button.textContent = label; }, 1400);
+          }
+
+          function fallback() {
+            window.prompt('Copy the source URL', url);
+          }
+
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(url).then(copied, fallback);
+          } else {
+            fallback();
+          }
+        });
+      });
     })();
   </script>
 </body>

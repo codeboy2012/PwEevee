@@ -26,6 +26,10 @@ the card in green or violet. Every older build is part of Beta now. Their versio
 reflected here turns the drift job red. That script's header also records why `source-stable.json`'s version field
 holds the PwEevee build number rather than Spotify's 9.1.90.
 
+Below the cards is the **Add a source** block. Its Beta and Stable cards carry one-tap source links for AltStore,
+SideStore, LiveContainer and Ksign, plus a copy button for any other AltStore-compatible signer. The four schemes
+are the ones those clients document; the copy button falls back to the raw `source-*.json` URL.
+
 Under the channel cards is a **rail of the ten stills** in `ui/`, one card per page with a mono caption, scrolling
 sideways and snapping into place; its note records the phone, iOS version and build the recording came from.
 

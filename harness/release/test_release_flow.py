@@ -187,6 +187,24 @@ class ReleaseFlowTest(unittest.TestCase):
         self.docs.LANDING.write_text(page, encoding="utf-8")
         self.assertNotEqual(self.docs.check(), 0)
 
+    def test_landing_offers_add_links_for_each_source_client(self):
+        page = self.docs.LANDING.read_text(encoding="utf-8")
+        for slug in ("beta", "stable"):
+            marker = f'<article class="source source--{slug}">'
+            self.assertIn(marker, page)
+            block = page.split(marker, 1)[1].split("</article>", 1)[0]
+            encoded = ("https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee"
+                       f"%2Fmain%2Fsource-{slug}.json")
+            for scheme in ("altstore", "sidestore", "livecontainer"):
+                self.assertIn(f"{scheme}://source?url={encoded}", block)
+            self.assertIn(
+                f"ksign://source/https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-{slug}.json",
+                block)
+            self.assertIn(
+                f'data-copy-source="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-{slug}.json"',
+                block)
+            self.assertIn("Any other AltStore-compatible signer", block)
+
     def test_finished_untested_draft_can_be_published(self):
         # 3.6.0 is a finished but untested draft: the release writer must accept that heading and
         # turn the local README note into a published note without saying "the 3.6.0".

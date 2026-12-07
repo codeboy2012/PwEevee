@@ -128,6 +128,12 @@ older version, so picking a channel means adding its source:
 | Stable | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json` |
 | Beta | `https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json` |
 
+The same two source URLs work in AltStore, SideStore, LiveContainer, Ksign and any other AltStore-compatible
+client. The landing page carries one-tap Add links for all four, plus a copy button for signers that do not expose
+a source link. Their link shapes are `altstore://source?url=...`, `sidestore://source?url=...`,
+`livecontainer://source?url=...` and `ksign://source/<source-URL>`; otherwise paste the source URL into the
+installer's own Sources screen.
+
 Stable takes releases whose version is stable; Beta carries the full stable history plus RC, alpha,
 nightly and pre builds, including release candidates (the tag suffix is the rule, not GitHub's optional
 `prerelease` flag). Every stable release and every prerelease is published in Beta.
