@@ -514,7 +514,7 @@
       border: 1px solid var(--line-soft);
       border-radius: 7px;
       background: rgba(255, 255, 255, 0.015);
-      color: var(--faint);
+      color: var(--muted);
       font-family: var(--mono);
       font-size: .68rem;
       text-overflow: ellipsis;
@@ -527,6 +527,12 @@
     }
 
     .source-url button { flex: none; }
+
+    .sources-help {
+      margin: .8rem 0 0;
+      font-size: .78rem;
+      color: var(--muted);
+    }
 
     .source p.source-note {
       margin-top: .55rem;
@@ -704,6 +710,7 @@
       .channels { grid-template-columns: 1fr; }
       .sources-grid { grid-template-columns: 1fr; }
       .source-actions { grid-template-columns: 1fr; }
+      .source-url input { font-size: 1rem; }
       .masthead { padding-block: 1rem; }
       .signal { font-size: .66rem; }
       .actions { align-items: stretch; flex-direction: column; }
@@ -849,6 +856,8 @@
             <p class="source-note">Any other AltStore-compatible signer: copy this URL into its Sources screen.</p>
           </article>
         </div>
+        <p class="sources-help">Add opens the client on an iPhone or iPad with it installed. Elsewhere, select
+          the URL and copy it.</p>
       </section>
 
       <section class="shots" aria-labelledby="shots-title">
