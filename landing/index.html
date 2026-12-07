@@ -459,14 +459,18 @@
     }
 
     .source-actions {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: .4rem;
       margin-top: .9rem;
     }
 
     .source-actions a,
     .source-url button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
       padding: .34rem .58rem;
       border: 1px solid var(--line);
       border-radius: 7px;
@@ -475,6 +479,7 @@
       font-family: var(--mono);
       font-size: .68rem;
       line-height: 1.3;
+      text-align: center;
       cursor: pointer;
       transition: color .18s ease, border-color .18s ease, background .18s ease;
     }
@@ -501,16 +506,26 @@
       border-top: 1px solid var(--line-soft);
     }
 
-    .source-url a {
+    .source-url input {
       min-width: 0;
       flex: 1;
-      overflow-wrap: anywhere;
+      height: 2.75rem;
+      padding: 0 .55rem;
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.015);
+      color: var(--faint);
       font-family: var(--mono);
       font-size: .68rem;
-      color: var(--faint);
+      text-overflow: ellipsis;
     }
 
-    .source-url a:hover { color: var(--cream); }
+    .source-url input:focus {
+      outline: 2px solid var(--cream);
+      outline-offset: 2px;
+      color: var(--ink);
+    }
+
     .source-url button { flex: none; }
 
     .source p.source-note {
@@ -688,6 +703,7 @@
       .grid { grid-template-columns: 1fr; }
       .channels { grid-template-columns: 1fr; }
       .sources-grid { grid-template-columns: 1fr; }
+      .source-actions { grid-template-columns: 1fr; }
       .masthead { padding-block: 1rem; }
       .signal { font-size: .66rem; }
       .actions { align-items: stretch; flex-direction: column; }
@@ -790,8 +806,8 @@
             </div>
             <p>Stable history, every prerelease, and every older build.</p>
             <div class="source-actions">
-              <a href="altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
-                 aria-label="Add the Beta source to AltStore">Add to AltStore</a>
+              <a href="altstore-classic://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
+                 aria-label="Add the Beta source to AltStore Classic">Add to AltStore Classic</a>
               <a href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
                  aria-label="Add the Beta source to SideStore">Add to SideStore</a>
               <a href="livecontainer://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-beta.json"
@@ -800,8 +816,8 @@
                  aria-label="Add the Beta source to Ksign">Add to Ksign</a>
             </div>
             <div class="source-url">
-              <a href="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json"
-                 rel="noopener" title="Open the raw Beta source">source-beta.json</a>
+              <input type="text" readonly value="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json"
+                     aria-label="Beta source URL" spellcheck="false">
               <button type="button" data-copy-source="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-beta.json"
                       aria-label="Copy the Beta source URL">Copy URL</button>
             </div>
@@ -815,8 +831,8 @@
             </div>
             <p>Finished releases only, with the full stable history.</p>
             <div class="source-actions">
-              <a href="altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
-                 aria-label="Add the Stable source to AltStore">Add to AltStore</a>
+              <a href="altstore-classic://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
+                 aria-label="Add the Stable source to AltStore Classic">Add to AltStore Classic</a>
               <a href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
                  aria-label="Add the Stable source to SideStore">Add to SideStore</a>
               <a href="livecontainer://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee%2Fmain%2Fsource-stable.json"
@@ -825,8 +841,8 @@
                  aria-label="Add the Stable source to Ksign">Add to Ksign</a>
             </div>
             <div class="source-url">
-              <a href="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json"
-                 rel="noopener" title="Open the raw Stable source">source-stable.json</a>
+              <input type="text" readonly value="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json"
+                     aria-label="Stable source URL" spellcheck="false">
               <button type="button" data-copy-source="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-stable.json"
                       aria-label="Copy the Stable source URL">Copy URL</button>
             </div>
@@ -1029,22 +1045,31 @@
       buttons.forEach(function (button) {
         button.addEventListener('click', function () {
           var url = button.getAttribute('data-copy-source');
+          var field = button.parentElement.querySelector('input');
           if (!url) return;
 
-          function copied() {
-            var label = button.textContent;
-            button.textContent = 'Copied';
+          function resetLater(label) {
             window.setTimeout(function () { button.textContent = label; }, 1400);
           }
 
-          function fallback() {
-            window.prompt('Copy the source URL', url);
+          function copied() {
+            var label = 'Copy URL';
+            button.textContent = 'Copied';
+            resetLater(label);
+          }
+
+          function selectFallback() {
+            if (!field) return;
+            field.focus();
+            field.select();
+            button.textContent = 'URL selected';
+            resetLater('Copy URL');
           }
 
           if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(url).then(copied, fallback);
+            navigator.clipboard.writeText(url).then(copied, selectFallback);
           } else {
-            fallback();
+            selectFallback();
           }
         });
       });

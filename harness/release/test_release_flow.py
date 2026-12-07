@@ -195,7 +195,7 @@ class ReleaseFlowTest(unittest.TestCase):
             block = page.split(marker, 1)[1].split("</article>", 1)[0]
             encoded = ("https%3A%2F%2Fraw.githubusercontent.com%2Fcodeboy2012%2FPwEevee"
                        f"%2Fmain%2Fsource-{slug}.json")
-            for scheme in ("altstore", "sidestore", "livecontainer"):
+            for scheme in ("altstore-classic", "sidestore", "livecontainer"):
                 self.assertIn(f"{scheme}://source?url={encoded}", block)
             self.assertIn(
                 f"ksign://source/https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-{slug}.json",
@@ -204,6 +204,8 @@ class ReleaseFlowTest(unittest.TestCase):
                 f'data-copy-source="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-{slug}.json"',
                 block)
             self.assertIn("Any other AltStore-compatible signer", block)
+            self.assertIn(f'value="https://raw.githubusercontent.com/codeboy2012/PwEevee/main/source-{slug}.json"',
+                          block)
 
     def test_finished_untested_draft_can_be_published(self):
         # 3.6.0 is a finished but untested draft: the release writer must accept that heading and

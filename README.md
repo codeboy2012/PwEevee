@@ -130,7 +130,7 @@ older version, so picking a channel means adding its source:
 
 The same two source URLs work in AltStore, SideStore, LiveContainer, Ksign and any other AltStore-compatible
 client. The landing page carries one-tap Add links for all four, plus a copy button for signers that do not expose
-a source link. Their link shapes are `altstore://source?url=...`, `sidestore://source?url=...`,
+a source link. Their link shapes are `altstore-classic://source?url=...`, `sidestore://source?url=...`,
 `livecontainer://source?url=...` and `ksign://source/<source-URL>`; otherwise paste the source URL into the
 installer's own Sources screen.
 
