@@ -34,7 +34,9 @@ were built from, and the repository's own numbering starts at v1.0.0.
 
 ## 3.6.0 — 6 December 2026
 
-A stable release on Spotify 9.2.4, made from the verified 3.5.9-rc.4 payload. Device testing remains as recorded below.
+A stable release on Spotify 9.2.4, made from the verified 3.5.9-rc.4 payload. It has been installed and
+played on a physical iPhone, where speed, pitch and reverb work, including when songs and playlists change.
+Everything else remains unverified on a device, as recorded below.
 
 ### Issue fixes
 
