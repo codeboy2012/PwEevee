@@ -33,7 +33,7 @@
       ],
       "version": "3.6.0",
       "versionDate": "2026-12-06",
-      "versionDescription": "STABLE — Stable release · finished, untested · published 6 December 2026",
+      "versionDescription": "STABLE — Stable release · installed and played on a physical iPhone · published 6 December 2026",
       "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa",
       "size": 224475533,
       "versions": [
@@ -43,7 +43,7 @@
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa",
           "size": 224475533,
           "minOSVersion": "16.1",
-          "localizedDescription": "STABLE — Stable release · finished, untested · published 6 December 2026"
+          "localizedDescription": "STABLE — Stable release · installed and played on a physical iPhone · published 6 December 2026"
         },
         {
           "version": "3.5.9-rc.4",

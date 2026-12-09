@@ -10,7 +10,7 @@
       "version": "3.6.0",
       "tag": "v3.6.0",
       "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0",
-      "notes": "Stable release · finished, untested · published 6 December 2026\n\nPwEevee 3.6.0 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. This is the release for the\nfinished 3.6.0 tree. It has not been installed, launched or played on a physical device.",
+      "notes": "Stable release · installed and played on a physical iPhone · published 6 December 2026\n\nPwEevee 3.6.0 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. Speed, pitch and reverb work on a physical iPhone, including when songs and playlists change. Everything else is still unverified on a device.",
       "install": [
         {
           "title": "Install with SideStore",

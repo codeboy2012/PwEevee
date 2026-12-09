@@ -8,9 +8,10 @@ The current stable release is the newest non-prerelease on [GitHub Releases](htt
 
 ## Where the project is now
 
-The repository builds **3.6.0 Patchs and Fixs** today, targeting Spotify 9.2.4. It is a finished, untested
-stable draft made from the verified 3.5.9-rc.4 payload; its release details live in the README and the
-GitHub release notes rather than here. What 3.6.0 has:
+The repository builds **3.6.0 Patchs and Fixs** today, targeting Spotify 9.2.4. It is a published stable
+release made from the verified 3.5.9-rc.4 payload. It has been played on a physical iPhone, where speed, pitch
+and reverb work. Its release details live in the README and the GitHub release notes rather than here. What
+3.6.0 has:
 
 - **One mod in charge.** EeveeSpotify ships inside the IPA and PwEevee's settings own the switches both mods
   share on the EeveeSpotify page, greying out EeveeSpotify's copies. Chroma is not bundled or loaded, and its
