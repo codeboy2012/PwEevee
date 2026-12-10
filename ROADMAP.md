@@ -21,6 +21,9 @@ and reverb work. Its release details live in the README and the GitHub release n
   Community takes contributions as a folder per icon.
 - **Maintenance.** Regular Spotify Mode stops the mod applying anything while keeping every setting, and the
   resets are split by scope: preferences only, cached files, or everything PwEevee wrote.
+- **Track info edits, shipped and not a v4 plan item.** **Edit info** in a song's ⋯ menu sets a track's
+  names, a still cover and an animated cover (a video or GIF), per track or for the whole album. It went in
+  with the 3.5.1 test build and never came out, so 3.6.0 carries it. Issue #17 asked for it.
 - **Diagnostics and settings.** Device logs, settings export and import, the signing expiry this copy carries,
   and the audio-effect presets.
 

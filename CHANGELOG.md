@@ -217,6 +217,10 @@ nor loaded — so what ships is PwEevee's own settings layer over EeveeSpotify.
 
 ### Features
 
+* Edit info (from the unpublished 3.5.1 test build, carried in every build since): a song's ⋯ menu opens an
+  editor for its title, artist and album, a still cover from Photos or Files, and animated artwork from a
+  video or GIF, each with a switch that applies it to the whole album. Edits are stored by the mod and laid
+  over Spotify's metadata, and Restore file's info puts the original back
 * `simulator/`: an Xcode app that builds the tweak's own pages — starting with Audio effects, its curves and
   its library pages — as a plain UIKit app for the iOS Simulator, so the interface can be built, read and
   changed without Spotify, a phone or a signature. `simulator/make-xcodeproj.py` regenerates the project

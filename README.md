@@ -61,6 +61,11 @@ builds; it is gone from this package, its picker group and its artwork included.
 - **Animated covers everywhere** (experimental, off by default): the playing track's Canvas or Apple Music clip
   is drawn over the same artwork wherever Spotify shows it — the now playing bar, the queue, artist pages,
   Home, Your Library and Search.
+- **Custom covers and track info**, in every build since the 3.5 line: **Edit info** in a song's ⋯ menu sets
+  the title, artist and album, a still cover from Photos or Files, and an animated cover from a video or GIF,
+  each with a switch that applies it to the whole album. The edit is stored by PwEevee and laid over Spotify's
+  metadata, so Spotify's own files and account do not change; the still cover shows in the player and on the
+  lock screen.
 - **Maintenance**: Regular Spotify Mode stops the mod applying anything while keeping every setting; the
   resets are split by scope; every settings page says so at the top while the mode is on.
 - **Settings export and import**, and **device logs** under Mod.
