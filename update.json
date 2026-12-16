@@ -1,28 +1,28 @@
 {
-  "version": "3.6.0",
+  "version": "3.6.1",
   "buildSpotify": "9.2.4",
-  "stable": "3.6.0",
+  "stable": "3.6.1",
   "nightly": "2.1.0-pre",
   "rc": "3.5.9-rc.4",
   "alpha": "3.5.8.7-alpha",
   "releases": {
     "stable": {
-      "version": "3.6.0",
-      "tag": "v3.6.0",
-      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0",
-      "notes": "Stable release · installed and played on a physical iPhone · published 6 December 2026\n\nPwEevee 3.6.0 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. Speed, pitch and reverb work on a physical iPhone, including when songs and playlists change. Everything else is still unverified on a device.",
+      "version": "3.6.1",
+      "tag": "v3.6.1",
+      "page": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.1",
+      "notes": "PwEevee 3.6.1 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. It is the 3.6.0 release tree with\nthe fix for issue #27, a guard and diagnostics for issue #25, and the draft release notes. It has not been\ninstalled, launched or played on a physical device.\n\nThis file is the copy to use for the GitHub release body; CHANGELOG.md remains the canonical",
       "install": [
         {
           "title": "Install with SideStore",
-          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.0%2FPwEevee-3.6.0.ipa"
+          "url": "sidestore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.1%2FPwEevee-3.6.1.ipa"
         },
         {
           "title": "Install with LiveContainer",
-          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.0%2FPwEevee-3.6.0.ipa"
+          "url": "livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.1%2FPwEevee-3.6.1.ipa"
         },
         {
           "title": "Install with AltStore",
-          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.0%2FPwEevee-3.6.0.ipa"
+          "url": "altstore://install?url=https%3A%2F%2Fgithub.com%2Fcodeboy2012%2FPwEevee%2Freleases%2Fdownload%2Fv3.6.1%2FPwEevee-3.6.1.ipa"
         },
         {
           "title": "Sideloadly (desktop)",
@@ -33,7 +33,7 @@
           "url": "https://esign-ios.app/"
         }
       ],
-      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa"
+      "download": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.1/PwEevee-3.6.1.ipa"
     },
     "nightly": {
       "version": "2.1.0-pre",

@@ -42,7 +42,7 @@ chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chrom
 builds; it is gone from this package, its picker group and its artwork included.
 
 > **This tree is 3.6.0, published as
-> [v3.6.0](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.0) on 6 December 2026.**
+> [v3.6.1](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.1) on 16 December 2026.**
 > It has been installed and played on a physical iPhone. Speed, pitch and reverb work there, including
 > when songs and playlists change. Everything else is still unverified on a device.
 

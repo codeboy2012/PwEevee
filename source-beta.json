@@ -2,7 +2,7 @@
   "name": "PwEevee Beta",
   "identifier": "com.codeboy2012.source.beta",
   "subtitle": "PwEevee's stable and beta builds",
-  "description": "PwEevee's stable and beta builds. Every stable release and every alpha, RC, nightly and pre build lands here. Its newest entry is 3.6.0.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "description": "PwEevee's stable and beta builds. Every stable release and every alpha, RC, nightly and pre build lands here. Its newest entry is 3.6.1.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
@@ -15,7 +15,7 @@
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
       "subtitle": "Stable and beta builds",
-      "localizedDescription": "PwEevee Stable and Beta builds, newest first: 3.6.0, 3.5.9-rc.4, 3.5.9-rc.3, 3.5.9-rc.2, 3.5.9-rc.1, 3.5.8.7-alpha, 3.5.8-alpha, 3.5.7-alpha, and older entries.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "localizedDescription": "PwEevee Stable and Beta builds, newest first: 3.6.1, 3.6.0, 3.5.9-rc.4, 3.5.9-rc.3, 3.5.9-rc.2, 3.5.9-rc.1, 3.5.8.7-alpha, 3.5.8-alpha, and older entries.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -31,12 +31,20 @@
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/09-labs.png",
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/10-downloads.png"
       ],
-      "version": "3.6.0",
-      "versionDate": "2026-12-06",
-      "versionDescription": "STABLE — Stable release · installed and played on a physical iPhone · published 6 December 2026",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa",
-      "size": 224475533,
+      "version": "3.6.1",
+      "versionDate": "2026-12-16",
+      "versionDescription": "STABLE — PwEevee 3.6.1 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. It is the 3.6.0 release tree with the fix for issue #27, a guard and diagnostics for issue #25, and the draft release notes. It has not been",
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.1/PwEevee-3.6.1.ipa",
+      "size": 225940339,
       "versions": [
+        {
+          "version": "3.6.1",
+          "date": "2026-12-16",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.1/PwEevee-3.6.1.ipa",
+          "size": 225940339,
+          "minOSVersion": "16.1",
+          "localizedDescription": "STABLE — PwEevee 3.6.1 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. It is the 3.6.0 release tree with the fix for issue #27, a guard and diagnostics for issue #25, and the draft release notes. It has not been"
+        },
         {
           "version": "3.6.0",
           "date": "2026-12-06",
