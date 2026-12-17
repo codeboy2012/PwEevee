@@ -25,6 +25,8 @@ NSDictionary *SGAutoMixContextMetadata(NSString *uri, NSDictionary *metadata);
 id SGAutoMixCopyContext(id context);
 id SGAutoMixCopyRequest(id request, BOOL nested);
 id SGAutoMixForcedFlagValue(NSString *key);
+NSDictionary<NSString *, NSString *> *SGAutoMixProductStateValues(void);
+NSString *SGAutoMixProductStateValue(NSString *key);
 NSData *SGAutoMixConfiguration(NSData *configuration);
 
 void SGAutoMixPreferencesAvailable(id preferences);

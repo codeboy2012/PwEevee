@@ -566,18 +566,20 @@ def rewrite(path, rules, report):
 
 def readme_rules(tag, date):
     url = f"https://github.com/codeboy2012/PwEevee/releases/tag/{tag}"
+    version = version_of(tag)
 
     if README_STATUS.search(README.read_text(encoding="utf-8")):
         def build(match):
-            label = match.group(1)
+            # The note names the last published tree; a new tag has to rename it, not just change the link.
+            label = version
             if "local test build" in match.group(0):
                 label += " local test build"
             return f"> **This tree is {label}, published as\n> [{tag}]({url}) on {date}.**"
         pattern = README_STATUS
     else:
         def build(match):
-            # The local note already reads "This tree is 3.6.0", so it cannot take another "the".
-            return f"> **This tree is {match.group(1)}, published as\n> [{tag}]({url}) on {date}.**"
+            # The local note already reads "This tree is 3.6.2", so it cannot take another "the".
+            return f"> **This tree is {version}, published as\n> [{tag}]({url}) on {date}.**"
         pattern = README_LOCAL_STATUS
 
     rules = [("status note", pattern, build)]
@@ -604,17 +606,16 @@ def changelog_rules(version, tag, date):
         return f"| {version} | `{tag}` | {date} | {description} |"
 
     rules = [("heading", heading, build_heading), ("at-a-glance row", row, build_row)]
-    if version == "3.6.0":
-        # These two lines only exist while the notes are still a draft. A release that is already
-        # published must not report them as missing, or every release-docs run fails with exit 3.
-        current = CHANGELOG.read_text(encoding="utf-8")
-        def build_intro(match):
-            return (f"A stable release on {match.group(1)}, made from the verified {match.group(2)}. "
-                    "Device testing remains as recorded below.")
-        if CHANGELOG_DRAFT_INTRO.search(current):
-            rules.append(("draft intro", CHANGELOG_DRAFT_INTRO, build_intro))
-        if CHANGELOG_DRAFT_FIXES.search(current):
-            rules.append(("draft fixes heading", CHANGELOG_DRAFT_FIXES, lambda match: "### Issue fixes"))
+    # The draft intro and fixes heading only exist while the notes are still a draft. Rewrite them when they
+    # are there, for any version; a tree without them must not report them as missing.
+    current = CHANGELOG.read_text(encoding="utf-8")
+    def build_intro(match):
+        return (f"A stable release on {match.group(1)}, made from the verified {match.group(2)}. "
+                "Device testing remains as recorded below.")
+    if CHANGELOG_DRAFT_INTRO.search(current):
+        rules.append(("draft intro", CHANGELOG_DRAFT_INTRO, build_intro))
+    if CHANGELOG_DRAFT_FIXES.search(current):
+        rules.append(("draft fixes heading", CHANGELOG_DRAFT_FIXES, lambda match: "### Issue fixes"))
     return rules
 
 

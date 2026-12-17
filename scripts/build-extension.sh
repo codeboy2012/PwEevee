@@ -51,7 +51,7 @@ metadata() {
 
 echo "==> building $NAME.appex"
 xcrun --sdk iphoneos swiftc -O -wmo -parse-as-library -target arm64-apple-ios17.0 -module-name "$NAME" \
-  -Xlinker -e -Xlinker _NSExtensionMain -Xlinker -no_uuid -o "$APPEX/$NAME" "$SHARED" "$WIDGET"
+  -Xlinker -e -Xlinker _NSExtensionMain -o "$APPEX/$NAME" "$SHARED" "$WIDGET"
 metadata "$NAME" 17.0 "$APPEX" "$SHARED" "$WIDGET"
 
 sed -e "s/HOST_BUNDLE_ID/$(plutil -extract CFBundleIdentifier raw -o - "$HOST_PLIST")/" \

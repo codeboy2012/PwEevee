@@ -185,6 +185,163 @@ static char kCardGlassKey;
 }
 @end
 
+#pragma mark - downloaded files
+
+static NSString *const kPixieExportsFolder = @"Pixie Exports";
+
+static NSString *documentsDirectory(void) {
+    return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+}
+
+static NSString *documentsFolder(NSString *name) {
+    return [documentsDirectory() stringByAppendingPathComponent:name];
+}
+
+static NSString *fileSizeText(unsigned long long bytes) {
+    if (bytes >= 1000000000ull) return [NSString stringWithFormat:@"%.2f GB", bytes / 1e9];
+    if (bytes >= 1000000ull) return [NSString stringWithFormat:@"%.1f MB", bytes / 1e6];
+    if (bytes >= 1000ull) return [NSString stringWithFormat:@"%.0f KB", bytes / 1e3];
+    return [NSString stringWithFormat:@"%llu B", bytes];
+}
+
+static NSSet<NSString *> *downloadExtensions(void) {
+    static NSSet<NSString *> *extensions;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        extensions = [NSSet setWithArray:@[@"mp3", @"m4a", @"flac", @"wav", @"aiff", @"aif", @"alac", @"caf", @"ogg", @"opus", @"aac"]];
+    });
+    return extensions;
+}
+
+// Every audio file under the folder, subfolders included (Pixie can keep a playlist in its own folder).
+static NSArray<NSDictionary *> *audioFilesInDirectory(NSString *directory) {
+    NSMutableArray<NSDictionary *> *files = [NSMutableArray array];
+    NSDirectoryEnumerator<NSString *> *walker = [NSFileManager.defaultManager enumeratorAtPath:directory];
+    for (NSString *relative in walker) {
+        NSString *name = relative.lastPathComponent;
+        NSString *path = [directory stringByAppendingPathComponent:relative];
+        NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+        if (!attributes) continue;
+        BOOL isDirectory = [attributes.fileType isEqualToString:NSFileTypeDirectory];
+        if ([name hasPrefix:@"."]) {
+            if (isDirectory) [walker skipDescendants];
+            continue;
+        }
+        if (isDirectory) continue;
+        if (![downloadExtensions() containsObject:name.pathExtension.lowercaseString]) continue;
+        [files addObject:@{@"name": name, @"relative": relative, @"path": path, @"bytes": @(attributes.fileSize)}];
+    }
+    [files sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        return [a[@"relative"] localizedCaseInsensitiveCompare:b[@"relative"]];
+    }];
+    return files;
+}
+
+static void shareFileURL(NSURL *url) {
+    UIViewController *top = SGTopController();
+    if (!top || top.presentedViewController) return;
+    UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+    sheet.popoverPresentationController.sourceView = top.view;
+    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(top.view.bounds), CGRectGetMidY(top.view.bounds), 1, 1);
+    [top presentViewController:sheet animated:YES completion:nil];
+}
+
+// The Files picker copies the folder where the person chooses: On My iPhone, iCloud Drive or another app.
+static void exportFolder(NSString *directory) {
+    UIViewController *top = SGTopController();
+    if (!top || top.presentedViewController) return;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        initForExportingURLs:@[[NSURL fileURLWithPath:directory isDirectory:YES]] asCopy:YES];
+    picker.allowsMultipleSelection = NO;
+    [top presentViewController:picker animated:YES completion:nil];
+}
+
+@interface SGDownloadedFilesPage : SGModPage
+@end
+
+@implementation SGDownloadedFilesPage {
+    NSUInteger _scanGeneration;
+}
+
+- (instancetype)init {
+    return [super initWithTitle:@"Downloaded files"
+        intro:@"Songs Pixie downloads are kept inside Spotify's folder. Tap a song to share it or save it to Files; each section can export its whole folder."
+        sections:@[]
+        footer:@"The same folders appear in the Files app under On My iPhone › Spotify. Export copies a folder to the place you pick in Files."];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self reloadFiles];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    _scanGeneration++;
+    [super viewWillDisappear:animated];
+}
+
+- (void)reloadFiles {
+    NSUInteger generation = ++_scanGeneration;
+    NSString *pixieDirectory = documentsFolder(kPixieExportsFolder);
+    NSString *losslessDirectory = documentsFolder(@"Lossless");
+    __weak SGDownloadedFilesPage *weak = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray<NSDictionary *> *pixieFiles = audioFilesInDirectory(pixieDirectory);
+        NSArray<NSDictionary *> *losslessFiles = audioFilesInDirectory(losslessDirectory);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            SGDownloadedFilesPage *page = weak;
+            if (!page || page->_scanGeneration != generation) return;
+            SGModSection *pixie = [page sectionForFolder:kPixieExportsFolder directory:pixieDirectory files:pixieFiles
+                footer:@"Exports saved by Pixie, in Documents/Pixie Exports."];
+            SGModSection *lossless = [page sectionForFolder:@"Lossless" directory:losslessDirectory files:losslessFiles
+                footer:@"Lossless downloads saved by PwEevee, in Documents/Lossless."];
+            [page replaceSections:@[pixie, lossless]];
+        });
+    });
+}
+
+- (SGModSection *)sectionForFolder:(NSString *)title directory:(NSString *)directory files:(NSArray<NSDictionary *> *)files footer:(NSString *)footer {
+    NSMutableArray<SGModRow *> *rows = [NSMutableArray array];
+    NSString *exportDetail = files.count
+        ? [NSString stringWithFormat:@"Save %lu file%@ to Files", (unsigned long)files.count, files.count == 1 ? @"" : @"s"]
+        : @"No audio files yet";
+    SGModRow *export = SGWithSymbol(SGActionRow([NSString stringWithFormat:@"Export %@ folder", title], exportDetail, ^{
+        exportFolder(directory);
+    }), @"square.and.arrow.up");
+    export.enabled = ^BOOL { return files.count > 0; };
+    [rows addObject:export];
+    if (!files.count) {
+        NSString *emptyDetail = [title isEqualToString:kPixieExportsFolder]
+            ? @"Pixie exports and downloaded songs appear here"
+            : @"Lossless downloads appear here";
+        SGModRow *empty = SGWithSymbol(SGActionRow(@"No files yet", emptyDetail, nil), @"music.note");
+        empty.enabled = ^BOOL { return NO; };
+        [rows addObject:empty];
+    }
+    for (NSDictionary *file in files) {
+        NSString *relative = file[@"relative"];
+        NSString *folder = relative.stringByDeletingLastPathComponent;
+        unsigned long long bytes = [file[@"bytes"] unsignedLongLongValue];
+        NSString *detail = folder.length ? [NSString stringWithFormat:@"%@ · %@", folder, fileSizeText(bytes)] : fileSizeText(bytes);
+        NSURL *url = [NSURL fileURLWithPath:file[@"path"]];
+        SGModRow *row = SGWithSymbol(SGActionRow(file[@"name"], detail, ^{
+            shareFileURL(url);
+        }), @"music.note");
+        [rows addObject:row];
+    }
+    return SGNotedSection(title, rows, footer);
+}
+
+@end
+
+static SGModRow *downloadedFilesRow(void) {
+    SGModRow *row = SGWithSymbol(SGPageRow(@"Downloaded files", ^UIViewController * {
+        return [SGDownloadedFilesPage new];
+    }), @"folder.fill");
+    row.subtitle = @"Browse and export Pixie exports and lossless downloads";
+    return row;
+}
+
 #pragma mark - the page
 
 @interface SGDownloadsPage : SGModPage
@@ -403,6 +560,7 @@ UIViewController *SGDownloadsSettingsPage(void) {
         SGModRow *reload = symbolRow(SGActionRow(@"Reload downloads engine", @"Tries the bundled engine again without leaving this page", ^{ reloadEngine(); }), @"arrow.clockwise.circle", nil);
         return [[SGDownloadsPage alloc] initWithTitle:@"Downloads" intro:nil sections:@[
             SGSection(nil, @[why, reload]),
+            SGNotedSection(@"Files", @[downloadedFilesRow()], @"Pixie's downloaded songs live in Documents/Pixie Exports. Browse and export them here, even while Spotify offline downloads are unavailable."),
             SGNotedSection(@"EeveeSpotify", @[localPlaylistRow()], @"This switch does not need the Pixie engine; it only saves playlist files and keeps working while downloads are unavailable."),
             SGSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"Glongq/Vitrine-Pixie, where the downloads come from", kPixieURL), @"link", nil)]),
         ] footer:nil];
@@ -438,7 +596,7 @@ UIViewController *SGDownloadsSettingsPage(void) {
                                  @"iphone.badge.play", nil);
 
     SGModRow *log = symbolRow(SGPageRow(@"Download status", ^UIViewController * { return [SGDownloadsDetailsPage new]; }), @"chart.bar.fill", nil);
-    SGModRow *engine = symbolRow(SGStatRow(@"Engine", ^NSString * { return SGDownloadsEngineVersion() ?: @"3.6.0 · Patchs and Fixs"; }), @"bolt.horizontal.circle", nil);
+    SGModRow *engine = symbolRow(SGStatRow(@"Engine", ^NSString * { return SGDownloadsEngineVersion() ?: @"3.6.2 · Patchs and Fixs"; }), @"bolt.horizontal.circle", nil);
     SGModRow *reload = symbolRow(SGActionRow(@"Reload downloads engine", @"Repairs a signer that kept the dylib but dropped its load command", ^{ reloadEngine(); }), @"arrow.clockwise.circle", nil);
     SGModRow *diagnostics = SGWithSymbol(SGOptionRow(@"Diagnostics", @"Detailed passive events, off by default", SGKeyDownloadsDiagnostics), @"slider.horizontal.3");
     diagnostics.changed = ^(BOOL on) { [SGDownloadsCompanion() setDiagnosticsEnabled:on]; };
@@ -453,6 +611,7 @@ UIViewController *SGDownloadsSettingsPage(void) {
                        @"5 licenses = up to 5 devices with offline music.\n\nOnly change settings in this menu if downloads are not working."),
         SGNotedSection(@"Status", @[engine, log, reload], @"The engine is SpotifyAudioProbe.dylib, built for this exact Spotify binary. Reloading it does not touch Spotify downloads."),
         SGNotedSection(@"Diagnostics", @[diagnostics, send], @"Enable Diagnostics for detailed passive events."),
+        SGNotedSection(@"Files", @[downloadedFilesRow()], @"Pixie's downloaded songs are in Documents/Pixie Exports; lossless downloads are in Documents/Lossless. Both folders are also in the Files app under On My iPhone › Spotify."),
         SGNotedSection(@"EeveeSpotify", @[local], @"EeveeSpotify saves these playlists as files in the app's Documents folder; they do not become Spotify offline downloads."),
         SGNotedSection(@"About", @[symbolRow(SGLinkRow(@"Pixie Download Manager", @"Glongq/Vitrine-Pixie, the engine behind this page", kPixieURL), @"link", nil)],
                        @"Spotify's own download buttons on playlists, albums and menus work too. Music stays in Spotify's offline storage."),

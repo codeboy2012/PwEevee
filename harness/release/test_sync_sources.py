@@ -63,24 +63,24 @@ class SyncSourcesTest(unittest.TestCase):
         self.assertTrue(self.sync.sync(self.releases))
         beta = self.data("source-beta.json")
         stable = self.data("source-stable.json")
-        self.assertEqual(beta["apps"][0]["version"], "3.6.0")
+        self.assertEqual(beta["apps"][0]["version"], "3.6.1")
         beta_versions = [item["version"] for item in beta["apps"][0]["versions"]]
         self.assertIn("3.5.9-rc.4", beta_versions)
-        self.assertIn("3.6.0", beta_versions)
+        self.assertIn("3.6.1", beta_versions)
         self.assertTrue(beta["apps"][0]["versionDescription"].startswith("STABLE —"))
         self.assertTrue(next(item for item in beta["apps"][0]["versions"]
                              if item["version"] == "3.5.9-rc.4")["localizedDescription"].startswith("BETA —"))
-        self.assertEqual(stable["apps"][0]["version"], "3.6.0")
+        self.assertEqual(stable["apps"][0]["version"], "3.6.1")
         self.assertNotIn("3.5.9-rc.4", [item["version"] for item in stable["apps"][0]["versions"]])
         self.assertEqual(beta["name"], "PwEevee Beta")
-        self.assertIn("Its newest entry is 3.6.0", beta["description"])
+        self.assertIn("Its newest entry is 3.6.1", beta["description"])
         self.assertTrue(stable["apps"][0]["versionDescription"].startswith("STABLE — "))
 
     def test_the_version_suffix_decides_not_the_flag(self):
         # GitHub's prerelease flag is optional and has been wrong in both directions; the tag is the rule.
         self.releases += [
-            release("v9.9.9", True, "9.9.9", "2026-12-09", 111),
-            release("v9.9.10-rc.1", False, "9.9.10-rc.1", "2026-12-10", 222),
+            release("v9.9.9", True, "9.9.9", "2027-01-09", 111),
+            release("v9.9.10-rc.1", False, "9.9.10-rc.1", "2027-01-10", 222),
         ]
         self.sync.sync(self.releases)
         self.assertEqual(self.data("source-beta.json")["apps"][0]["version"], "9.9.10-rc.1")
@@ -97,22 +97,22 @@ class SyncSourcesTest(unittest.TestCase):
                 self.assertEqual(list(entry), self.sync.VERSION_KEYS, name)
 
     def test_a_new_stable_release_updates_both_sources(self):
-        self.releases.append(release("v3.6.0", False, "3.6.0", "2026-12-09", 333))
+        self.releases.append(release("v3.7.0", False, "3.7.0", "2027-01-09", 333))
         self.sync.sync(self.releases)
-        self.assertEqual(self.data("source-stable.json")["apps"][0]["version"], "3.6.0")
+        self.assertEqual(self.data("source-stable.json")["apps"][0]["version"], "3.7.0")
         beta = self.data("source-beta.json")["apps"][0]
-        self.assertEqual(beta["version"], "3.6.0")
+        self.assertEqual(beta["version"], "3.7.0")
         self.assertIn("3.5.9-rc.4", [item["version"] for item in beta["versions"]])
 
     def test_an_older_beta_publication_is_added_after_a_stable(self):
-        self.releases.append(release("v3.5.9-rc.5", True, "3.5.9-rc.5", "2026-12-10", 444))
+        self.releases.append(release("v3.5.9-rc.5", True, "3.5.9-rc.5", "2026-12-17", 444))
         self.sync.sync(self.releases)
         beta = self.data("source-beta.json")["apps"][0]
         self.assertEqual(beta["version"], "3.5.9-rc.5")
-        self.assertIn("3.6.0", [item["version"] for item in beta["versions"]])
+        self.assertIn("3.6.1", [item["version"] for item in beta["versions"]])
 
     def test_new_stable_refreshes_the_beta_prose(self):
-        self.releases.append(release("v3.7.0", False, "3.7.0", "2026-12-12", 555))
+        self.releases.append(release("v3.7.0", False, "3.7.0", "2027-01-09", 555))
         self.sync.sync(self.releases)
         beta = self.data("source-beta.json")
         self.assertEqual(beta["apps"][0]["version"], "3.7.0")
@@ -152,7 +152,7 @@ class SyncSourcesTest(unittest.TestCase):
         old = release("v3.0.0", False, "3.0.0", "2026-10-01", 555)
         self.sync.sync(self.releases + [old], tag="v3.0.0")
         stable = self.data("source-stable.json")["apps"][0]
-        self.assertEqual(stable["version"], "3.6.0")
+        self.assertEqual(stable["version"], "3.6.1")
         self.assertIn("3.0.0", [item["version"] for item in stable["versions"]])
 
     def test_beta_backfill_has_one_entry_per_asset(self):

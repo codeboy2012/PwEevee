@@ -187,6 +187,7 @@ static NSDictionary<NSString *, id> *forcedAttributes(void) {
         @"loudness-levels": @"1:-5.0,0.0,3.0:-2.0",
         @"pick-and-shuffle": @NO,
         @"mixing-tools": @"EDIT",
+        @"supports_playlist_mixing": @YES,
         @"your-library-tags": @YES,
         @"libspotify": @YES,
         @"mobile": @YES,

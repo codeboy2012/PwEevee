@@ -33,6 +33,9 @@ OSStatus SGAudioPipelinePullOriginal(UInt32 frames, AudioBufferList *data, const
 OSStatus SGAudioPipelinePullOriginalAvailable(UInt32 frames, AudioBufferList *data, const AudioTimeStamp *time,
                                              UInt32 *sounding);
 UInt32 SGAudioPipelineSourceAheadFrames(UInt32 maximumFrames);
+// Counters since launch: failed source pulls and silent source chunks (issue #25 diagnostics).
+UInt32 SGAudioPipelineSourceFailures(void);
+UInt32 SGAudioPipelineSourceSilences(void);
 SGAudioSourcePrefix SGAudioPipelineSourcePrefix(UInt32 maximumFrames, bool continuous);
 bool SGAudioPipelineSourceCanReadAhead(void); // off-render; exact supported source callback
 bool SGAudioPipelineSetSourceProcessor(SGAudioSourceProcessor processor, void *context);

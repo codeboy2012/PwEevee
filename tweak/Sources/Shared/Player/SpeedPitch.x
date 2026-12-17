@@ -227,6 +227,11 @@ static void readFormat(AudioUnit unit) {
 static void apply(void);
 
 static void prepareOutput(AudioUnit unit) {
+    // Logged so a stall can be placed: a prepare takes the unit out until the main queue applies it.
+    static int prepares;
+    if (prepares++ < 12)
+        SGLog(@"speed: output prepare %d, tapped %@, engaged %@", prepares, tapped() ? @"yes" : @"no",
+              atomic_load(&sg_engaged) ? @"yes" : @"no");
     atomic_store(&sg_engaged, false);
     readFormat(unit);
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -291,9 +296,10 @@ static SGTimePitch *unitForFormat(void) {
 static void report(void) {
     SGTimePitch *unit = atomic_load(tapped() ? &sg_chain : &sg_inPlace);
     if (!unit) return;
-    SGLog(@"redesign speed: %.2fx, %@, %u underruns, %u failures, largest pull %u, %.1f s of input", sg_speed,
-          SGTimePitchIsVarispeed(unit) ? @"pitch following" : [NSString stringWithFormat:@"%+.0f st", sg_semitones],
-          SGTimePitchUnderruns(unit), SGTimePitchFailures(unit), SGTimePitchLargestPull(unit),
+    SGLog(@"redesign speed: %.2fx, %@, %u underruns, %u failures, %u failed pulls, %u silent source slices, largest pull %u, %.1f s of input",
+          sg_speed, SGTimePitchIsVarispeed(unit) ? @"pitch following" : [NSString stringWithFormat:@"%+.0f st", sg_semitones],
+          SGTimePitchUnderruns(unit), SGTimePitchFailures(unit), SGAudioPipelineSourceFailures(),
+          SGAudioPipelineSourceSilences(), SGTimePitchLargestPull(unit),
           SGTimePitchConsumed(unit) / SGTimePitchSampleRate(unit));
 }
 

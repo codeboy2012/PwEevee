@@ -41,10 +41,14 @@ the settings both mods share into a single settings page, and adds its own work 
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
 builds; it is gone from this package, its picker group and its artwork included.
 
-> **This tree is 3.6.0, published as
+> **This tree is 3.6.1, published as
 > [v3.6.1](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.1) on 16 December 2026.**
-> It has been installed and played on a physical iPhone. Speed, pitch and reverb work there, including
-> when songs and playlists change. Everything else is still unverified on a device.
+> 3.6.2 fixes the missing `LC_UUID` load failure that kept the tweak from loading, adds a Downloaded files
+> browser and folder export for Pixie and lossless downloads, and fixes AutoMix Smart blend. It has not been
+> run on a device; 3.6.0 was the last build played on a physical iPhone.
+>
+> **3.6.2 is in progress.** It is built locally on Spotify 9.2.4 and has not been run on a device. The stable
+> channel remains **3.6.1** until the release is published.
 
 ## What 3.6.0 has
 
@@ -168,35 +172,35 @@ make install     # build, sign with your certificate, push to the phone on USB
 
 A build reports `update.json`'s `version` unless `VERSION` says otherwise; a release candidate names itself
 `make release VERSION=3.5.9`. The pipeline's filename carries the Spotify base (`...-Spotify-9.2.4.ipa`); the
-release asset is uploaded as `PwEevee-3.6.0.ipa`, which is the name the feed's download and install buttons use.
+release asset is uploaded as `PwEevee-3.6.x.ipa`, which is the name the feed's download and install buttons use.
 `update.json`'s `buildSpotify` is the base the landing page names; keep it in step with the IPA.
 When the release is published, `scripts/sync-sources.py` puts it in Stable and, with every stable and
 beta build, in Beta; every source keeps the same shape, and the Sync sources workflow runs it automatically. The old Alpha and
 Nightly source files were retired; only Stable and Beta are published now.
 
-### Rebuilding the published 3.6.0 IPA
+### Rebuilding the 3.6.2 IPA
 
-The 3.6.0 asset is built from the `v3.6.0` tree over the
+The 3.6.2 asset is built from this tree over the
 [v3.5.9-rc.4 release asset](https://github.com/codeboy2012/PwEevee/releases/download/v3.5.9-rc.4/PwEevee-3.5.9-rc.4.ipa)
 (274,501,408 bytes, SHA-256 `60cf812502d57666b2f809b768c5e28d332a52cd5d8c924ca9b25022315b0d29`). With that
 base in place and the toolchain from `xcodebuild -version` (Xcode 26.x), run:
 
-The source snapshot for this recipe is the [`v3.6.0-build` tag](https://github.com/codeboy2012/PwEevee/tree/v3.6.0-build).
-
 ```sh
 umask 077
-BASE_IPA="$PWD/out/PwEevee-3.5.9-rc.4.ipa" \
-  bash scripts/package-local.sh out/PwEevee-3.6.0.ipa
+BASE_IPA="$PWD/out/PwEevee-3.5.9-rc.4.ipa" VERSION=3.6.2 \
+  bash scripts/package-local.sh out/PwEevee-3.6.2.ipa
 ```
 
-`scripts/package-local.sh` sets `SWIFT_DETERMINISTIC_HASHING`, drops linker UUIDs and packs with
+`scripts/package-local.sh` sets `SWIFT_DETERMINISTIC_HASHING`, links every PwEevee image with an `LC_UUID`
+(no `-Wl,-no_uuid`), checks every Mach-O in the finished IPA with `scripts/check-uuid.py`, and packs with
 `scripts/zip-ipa.py`, which sorts paths and uses one timestamp. The published 3.6.0 asset predates that
 packaging change and is 224,475,533 bytes, SHA-256
-`a8fa0e4fbaacda5bebf59bfab813fd011022a485bfffcdde79d54bbb1c3461a7`.
+`a8fa0e4fbaacda5bebf59bfab813fd011022a485bfffcdde79d54bbb1c3461a7`. The 3.6.1 asset was built without UUIDs
+and is superseded by 3.6.2.
 
-A rebuild of this tree uses the same source and feature set, but the published asset predates this
-packaging change; Apple's linker can also permute a few stubs and the resulting code signature. Component
-and archive hashes can therefore differ. Keep the same Xcode 26.x toolchain to minimise the difference.
+A rebuild of this tree uses the same source and feature set; Apple's linker can permute a few stubs and the
+resulting code signature, so component and archive hashes can differ. Keep the same Xcode 26.x toolchain to
+minimise the difference.
 
 `scripts/pipeline.sh <decrypted.ipa> [-o out.ipa]` does the work and takes `--no-flex`, `--no-safari`,
 `--no-downloads`, `--install`, `--name`, `--icon` and `--custom-icon`. There are also `make test-safari` for the

@@ -1,5 +1,6 @@
 #import "AutoMix.h"
 #import "Core/SGPrefs.h"
+#import "Shared/AdBlock/AdBlock.h"
 #import "Shared/AdBlock/Protobuf.h"
 #include <math.h>
 
@@ -94,14 +95,72 @@ static NSDictionary<NSString *, NSNumber *> *playbackFlags(void) {
 }
 
 id SGAutoMixForcedFlagValue(NSString *key) {
+    if (!SGAutoMixEnabled()) return nil;
     return playbackFlags()[key];
 }
 
-NSData *SGAutoMixConfiguration(NSData *configuration) {
-    if (!SGAutoMixEnabled() || ![configuration isKindOfClass:NSData.class]) return configuration;
+// The product-state values Spotify's Smart blend (Mixing tools) checks besides the remote-config flags.
+// Current iOS reads them from the account attributes through SPTCoreProductState; when AutoMix is on and
+// Spoof Premium is on these getters answer Premium even if the attribute rewrite missed a key.
+NSDictionary<NSString *, NSString *> *SGAutoMixProductStateValues(void) {
+    static NSDictionary<NSString *, NSString *> *values;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        values = @{
+            @"mixing-tools": @"EDIT",
+            @"supports_playlist_mixing": @"1",
+            @"supports_crossfade": @"1",
+            @"supports_gapless": @"1",
+            @"enable-crossfade-product-state": @"1",
+            @"enable-gapless-product-state": @"1",
+        };
+    });
+    if (!SGAutoMixEnabled() || !SGFlag(SGKeyFakePremium, YES)) return nil;
+    return values;
+}
+
+NSString *SGAutoMixProductStateValue(NSString *key) {
+    if (![key isKindOfClass:NSString.class]) return nil;
+    return SGAutoMixProductStateValues()[key];
+}
+
+static BOOL isAssignedValue(NSData *payload) {
+    NSArray<SGPBField *> *value = payload.length ? SGPBParse(payload) : nil;
+    NSData *identifierPayload = SGPBFirst(value, 1).payload;
+    NSArray<SGPBField *> *identifier = identifierPayload.length ? SGPBParse(identifierPayload) : nil;
+    return SGPBText(SGPBFirst(identifier, 1)) != nil && SGPBText(SGPBFirst(identifier, 2)) != nil;
+}
+
+static BOOL hasAssignedValues(NSArray<SGPBField *> *fields) {
+    for (SGPBField *field in fields) {
+        if (field.number == 3 && field.wire == 2 && isAssignedValue(field.payload)) return YES;
+    }
+    return NO;
+}
+
+// ResolveConfiguration (assignedValues at field 3) can be bare, inside a ResolveResponse (field 1) or
+// inside a UcsResponse (field 1, then field 1). A configuration whose assignedValues list is empty still
+// has its assignment id (string, field 1) or fetch time (varint, field 2) and nothing else.
+static BOOL looksLikeConfiguration(NSData *data, NSInteger depth) {
+    NSArray<SGPBField *> *fields = SGPBParse(data);
+    if (!fields.count) return NO;
+    if (hasAssignedValues(fields)) return YES;
+    if (depth < 3) {
+        for (SGPBField *field in fields) {
+            if (field.number == 1 && field.wire == 2 && looksLikeConfiguration(field.payload, depth + 1)) return YES;
+        }
+    }
+    for (SGPBField *field in fields) {
+        if (field.number == 1 && field.wire == 2 && SGPBText(field).length) continue;
+        if (field.number == 2 && field.wire == 0) continue;
+        return NO;
+    }
+    return YES;
+}
+
+static NSData *patchConfigurationLevel(NSData *configuration, NSDictionary<NSString *, NSNumber *> *required) {
     NSMutableArray<SGPBField *> *fields = SGPBParse(configuration);
     if (!fields) return configuration;
-    NSDictionary<NSString *, NSNumber *> *required = playbackFlags();
     NSMutableSet *found = [NSMutableSet set];
     for (SGPBField *field in fields) {
         if (field.number != 3 || field.wire != 2) continue;
@@ -131,4 +190,33 @@ NSData *SGAutoMixConfiguration(NSData *configuration) {
             SGPBBytes(3, SGPBSerialize(@[SGPBVarint(1, required[key].boolValue)]))]))];
     }
     return SGPBSerialize(fields);
+}
+
+static NSData *patchConfiguration(NSData *configuration, NSDictionary<NSString *, NSNumber *> *required, NSInteger depth) {
+    NSArray<SGPBField *> *fields = SGPBParse(configuration);
+    if (!fields) return configuration;
+    if (!hasAssignedValues(fields) && depth < 3) {
+        BOOL sawCandidate = NO;
+        for (NSUInteger index = 0; index < fields.count; index++) {
+            SGPBField *field = fields[index];
+            if (field.number != 1 || field.wire != 2 || !looksLikeConfiguration(field.payload, 0)) continue;
+            sawCandidate = YES;
+            NSData *nested = patchConfiguration(field.payload, required, depth + 1);
+            if (nested == field.payload || [nested isEqualToData:field.payload]) continue;
+            NSMutableArray<SGPBField *> *out = fields.mutableCopy;
+            SGPBField *replacement = [field copy];
+            replacement.payload = nested;
+            out[index] = replacement;
+            return SGPBSerialize(out);
+        }
+        // A wrapper is never a configuration itself: when its nested configuration was found and already
+        // has every forced flag, leave the wrapper alone instead of adding fields to it.
+        if (sawCandidate) return configuration;
+    }
+    return patchConfigurationLevel(configuration, required);
+}
+
+NSData *SGAutoMixConfiguration(NSData *configuration) {
+    if (!SGAutoMixEnabled() || ![configuration isKindOfClass:NSData.class] || !configuration.length) return configuration;
+    return patchConfiguration(configuration, playbackFlags(), 0);
 }

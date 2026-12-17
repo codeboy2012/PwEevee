@@ -16,6 +16,8 @@ static atomic_uint sourceBus, maximumFrames = 1024;
 static Float64 sourceTime; // sole render consumer
 static UInt32 sourceChannels;
 static bool sourceInterleaved;
+static atomic_uint sourceFailures, sourceSilences;
+static UInt32 silentFrames; // render thread only: frames the source has been silent in the current run
 static struct { AudioUnit unit; AURenderCallbackStruct callback; } sourceCallbacks[8]; // protected by gate
 static OSStatus (*originalSet)(AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement, const void *, UInt32);
 static OSStatus (*originalStart)(AudioUnit);
@@ -138,6 +140,16 @@ OSStatus SGAudioPipelinePull(UInt32 frames, AudioBufferList *data, const AudioTi
 OSStatus SGAudioPipelinePullOriginal(UInt32 frames, AudioBufferList *data, const AudioTimeStamp *outputTime) {
     return SGAudioPipelinePullOriginalAvailable(frames, data, outputTime, NULL);
 }
+UInt32 SGAudioPipelineSourceFailures(void) { return atomic_load(&sourceFailures); }
+UInt32 SGAudioPipelineSourceSilences(void) { return atomic_load(&sourceSilences); }
+// One line when a silent stretch of the source ends, so a long dry gap is visible in the log (issue #25).
+static void endSilentRun(Float64 frame) {
+    if (!silentFrames) return;
+    static atomic_uint runs;
+    if (atomic_fetch_add(&runs, 1) < 8)
+        SGLog(@"audio pipeline: source silent for %u frames before frame %llu", silentFrames, (unsigned long long)frame);
+    silentFrames = 0;
+}
 OSStatus SGAudioPipelinePullOriginalAvailable(UInt32 frames, AudioBufferList *data, const AudioTimeStamp *outputTime,
                                              UInt32 *sounding) {
     AudioUnit source = atomic_load(&sourceUnit);
@@ -192,14 +204,31 @@ OSStatus SGAudioPipelinePullOriginalAvailable(UInt32 frames, AudioBufferList *da
         AudioUnitRenderActionFlags flags = 0;
         OSStatus status = AudioUnitRender(source, &flags, &time, atomic_load(&sourceBus), count, &part.list);
         sourceTime += count;
-        if (status != noErr) return status;
+        if (status != noErr) {
+            // A source that refuses this slice must not fail the output callback (issue #25): play silence for
+            // the rest of the slice and let the next slice pull again.
+            if (atomic_fetch_add(&sourceFailures, 1) < 8)
+                SGLog(@"audio pipeline: source render failed (%d) at frame %llu, %u frames, playing silence", (int)status,
+                      (unsigned long long)sourceTime, count);
+            endSilentRun(sourceTime);
+            for (UInt32 b = 0; b < data->mNumberBuffers; b++)
+                memset((float *)data->mBuffers[b].mData + done * (callerInterleaved ? channels : 1),
+                       0, (frames - done) * (callerInterleaved ? channels : 1) * sizeof(float));
+            if (sounding) *sounding = done;
+            return noErr;
+        }
         if (flags & kAudioUnitRenderAction_OutputIsSilence) {
+            if (atomic_fetch_add(&sourceSilences, 1) < 8)
+                SGLog(@"audio pipeline: source returned silence at frame %llu, %u frames",
+                      (unsigned long long)sourceTime, count);
+            silentFrames += count;
             for (UInt32 b = 0; b < data->mNumberBuffers; b++)
                 memset((float *)data->mBuffers[b].mData + done * (callerInterleaved ? channels : 1),
                        0, count * (callerInterleaved ? channels : 1) * sizeof(float));
             if (sounding) { *sounding = done; return noErr; }
-        } else if (!direct) {
-            for (UInt32 n = 0; n < count; n++) for (UInt32 c = 0; c < channels; c++) {
+        } else {
+            endSilentRun(sourceTime);
+            if (!direct) for (UInt32 n = 0; n < count; n++) for (UInt32 c = 0; c < channels; c++) {
                 if (callerInterleaved) ((float *)data->mBuffers[0].mData)[(done + n) * channels + c] = scratch[c * 1024 + n];
                 else ((float *)data->mBuffers[c].mData)[done + n] = scratch[n * channels + c];
             }
@@ -225,6 +254,17 @@ static OSStatus feed(void *context, AudioUnitRenderActionFlags *flags, const Aud
     pulling = true;
     if (!processor || !processor(frames, data, &status)) status = SGAudioPipelinePull(frames, data, time);
     pulling = false;
+    if (status != noErr) {
+        // A failed render plays silence for this slice instead of failing Spotify's output callback, which
+        // would stop the sound for seconds and pause the player (issue #25). The next slice tries again.
+        if (data) for (UInt32 b = 0; b < data->mNumberBuffers; b++)
+            if (data->mBuffers[b].mData) memset(data->mBuffers[b].mData, 0, data->mBuffers[b].mDataByteSize);
+        if (flags) *flags |= kAudioUnitRenderAction_OutputIsSilence;
+        static atomic_uint logged;
+        if (atomic_fetch_add(&logged, 1) < 8)
+            SGLog(@"audio pipeline: output slice played silence after error %d, %u frames", (int)status, frames);
+        status = noErr;
+    }
     leaveRender();
     return status;
 }

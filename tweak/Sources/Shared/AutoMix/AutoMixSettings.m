@@ -86,7 +86,7 @@ UIViewController *SGAutoMixSettingsPage(void) {
         [top presentViewController:alert animated:YES completion:nil];
     });
     return [[SGModPage alloc] initWithTitle:@"AutoMix"
-        intro:@"Restart Spotify after enabling AutoMix, then start playback from a playlist or album. Start playback again after changing the context options."
+        intro:@"Start playback from a playlist or album. Start playback again after changing the context options."
         sections:@[
             SGSection(nil, @[enabled, style, length]),
             SGNotedSection(@"Apply to", @[

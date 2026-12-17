@@ -34,6 +34,12 @@ command -v xcrun >/dev/null || { echo "missing Xcode command line tools" >&2; ex
 mkdir -p "$COMP" "$ROOT/out"
 echo "==> PwEevee $VERSION ($CODENAME) over $(basename "$BASE")"
 
+# The flag table is generated rather than committed (see .gitignore), so a clean checkout builds it once from the base.
+if [ ! -f "$ROOT/tweak/Sources/Shared/Flags/SGFlagList.m" ]; then
+  echo "==> extracting the flag table (once)"
+  python3 "$ROOT/scripts/extract-flags.py" "$BASE"
+fi
+
 echo "==> building spotifyglass"
 THEOS="$THEOS" env -u MAKELEVEL gmake -C "$ROOT/tweak" --no-print-directory clean all VERSION="$VERSION" >/dev/null
 cp "$ROOT/tweak/.theos/obj/spotifyglass.dylib" "$COMP/spotifyglass.dylib"
@@ -47,13 +53,11 @@ echo "==> building the App Group and Turkish dylibs"
 xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os \
   -DPWEEVEE_VERSION="\"$VERSION\"" -framework Foundation -framework Security \
   -install_name @rpath/SpotifyGlassAppGroups.dylib \
-  -Wl,-no_uuid \
   -o "$COMP/SpotifyGlassAppGroups.dylib" "$ROOT/extension/AppGroups/AppGroups.m"
 xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -dynamiclib -fobjc-arc -Os \
   -DPWEEVEE_VERSION="\"$VERSION\"" -framework Foundation -framework UIKit -framework QuartzCore \
   -Wl,-sectcreate,__TEXT,__pwee_tr,"$ROOT/extension/Turkish/tr.json" \
   -install_name @rpath/PwEeveeTurkish.dylib \
-  -Wl,-no_uuid \
   -o "$COMP/PwEeveeTurkish.dylib" "$ROOT/extension/Turkish/Turkish.m"
 
 unzip -p "$BASE" "Payload/Spotify.app/Info.plist" > "$COMP/host-Info.plist"
@@ -153,6 +157,8 @@ python3 "$ROOT/scripts/zip-ipa.py" "$FINAL" "$OUT"
 echo "==> verifying the package"
 unzip -tq "$OUT" >/dev/null
 python3 "$ROOT/extension/Downloads/tools/verify_downloads.py" "$OUT"
+echo "==> checking every Mach-O has a UUID"
+python3 "$ROOT/scripts/check-uuid.py" "$OUT" || exit 1
 FINAL_INFO="$WORK/final-info.plist"
 unzip -p "$OUT" "Payload/Spotify.app/Info.plist" > "$FINAL_INFO"
 for key in PwEeveeVersion PwEeveeCodename PwEeveeBundledMods PwEeveeComponents; do

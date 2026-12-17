@@ -7,7 +7,7 @@
 #import "Headers/SPTEncoreIconView.h"
 #import <objc/message.h>
 
-static char kBarKey, kHostKey, kDockKey;
+static char kBarKey, kHostKey, kDockKey, kRetryKey, kExpandingKey, kTemplateKey;
 static __weak UIView *sg_stockBar;
 static CGFloat sg_room, sg_glassHeight;   // see "room for the glass bar"
 
@@ -16,10 +16,24 @@ static CGFloat sg_room, sg_glassHeight;   // see "room for the glass bar"
 @property (nonatomic, copy) NSArray<UIView *> *sources;
 @property (nonatomic, weak) UILongPressGestureRecognizer *hold;
 @property (nonatomic) BOOL holding;
+@property (nonatomic) NSUInteger retries;
 @end
 
 static void syncBar(UIView *stockBar);
 static void applyMinimized(UIView *stockBar, BOOL animated);
+
+// A pass that could not finish its work (Spotify's row not built yet, or its glyphs not drawn yet) looks again
+// shortly; a settled pass starts the count over. Bounded, so a phone that never draws them does not spin.
+static const NSUInteger kMaxRetries = 60;
+
+static void retryLater(UIView *stockBar) {
+    if (objc_getAssociatedObject(stockBar, &kRetryKey)) return;
+    objc_setAssociatedObject(stockBar, &kRetryKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        objc_setAssociatedObject(stockBar, &kRetryKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        syncBar(stockBar);
+    });
+}
 
 // The mod's own tab the user last opened a page with; it overrides Spotify's label whites until a stock
 // tab is tapped, because Spotify has no idea one of the mod's tabs is showing a page.
@@ -174,15 +188,47 @@ static NSString *appleMusicSymbolForTab(NSString *title) {
             @"library": @"square.stack.fill",
             @"browse": @"square.grid.2x2.fill",
             @"radio": @"dot.radiowaves.left.and.right",
+            @"create": @"plus",
         };
     });
     return symbols[title.lowercaseString];
 }
 
-static UIImage *glyphOf(UIView *item, BOOL active) {
+// A system image, already a template: no layer has to be drawn for it, so it stands in for any glyph that
+// could not be read from Spotify's views (issue #27).
+static UIImage *symbolGlyph(NSString *name, CGFloat size) {
+    if (!name.length) return nil;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightMedium];
+    UIImage *image = [UIImage systemImageNamed:name withConfiguration:config];
+    return image ? [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : nil;
+}
+
+// A tab's own glyph (Encore icon or SF Symbol), or for a symbol name a system picture when the view draws
+// nothing. `native` turns NO when the stand-in is used.
+static UIImage *customOrSymbol(NSString *name, BOOL symbols, CGFloat size, BOOL *native) {
+    UIImage *image = customGlyph(name, symbols);
+    if (image) return image;
+    if (!symbols) return nil;
+    if (native) *native = NO;
+    return symbolGlyph(name, size);
+}
+
+// An image view's picture as a template, kept on the picture so retries hand back the same object.
+static UIImage *templateOf(UIImage *image) {
+    if (!image) return nil;
+    UIImage *template = objc_getAssociatedObject(image, &kTemplateKey);
+    if (template) return template;
+    template = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    if (template && template != image) objc_setAssociatedObject(image, &kTemplateKey, template, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return template;
+}
+
+// `native` is NO when the picture is a stand-in rather than Spotify's own glyph, so the bar can look again.
+static UIImage *glyphOf(UIView *item, BOOL active, BOOL *native) {
+    if (native) *native = YES;
     if ([NSStringFromClass(item.class) isEqualToString:@"SGRTabItemView"]) {
         NSArray<NSString *> *parts = [item.accessibilityIdentifier componentsSeparatedByString:@":"];
-        if (parts.count >= 2) return customGlyph(parts[1], [parts[0] isEqualToString:@"symbols"]);
+        if (parts.count >= 2) return customOrSymbol(parts[1], [parts[0] isEqualToString:@"symbols"], 22, native);
     } else {
         NSString *title = labelIn(item).text;
         NSDictionary *stockEntry = nil;
@@ -190,45 +236,54 @@ static UIImage *glyphOf(UIView *item, BOOL active) {
             if ([entry[SGRNavbarID] isEqualToString:title] && !entry[SGRNavbarURI]) {
                 stockEntry = entry;
                 NSString *name = entry[SGRNavbarIcon];
-                if (SGRNavbarEntryHasCustomIcon(entry) && [name isKindOfClass:NSString.class]) {
-                    return customGlyph(name, [entry[SGRNavbarIconSet] isEqual:SGTabIconSetSymbols]);
-                }
+                if (SGRNavbarEntryHasCustomIcon(entry) && [name isKindOfClass:NSString.class])
+                    return customOrSymbol(name, [entry[SGRNavbarIconSet] isEqual:SGTabIconSetSymbols], 22, native);
                 break;
             }
         }
         if (SGFlag(SGRKeyNavbarAppleIcons, NO)) {
             NSString *symbol = appleMusicSymbolForTab(title);
-            if (symbol) return customGlyph(symbol, YES);
+            UIImage *image = symbol ? customOrSymbol(symbol, YES, 24, native) : nil;
+            if (image) return image;
         }
         UIImage *defaultIcon = stockGlyph(SGRNavbarDefaultIcon(stockEntry[SGRNavbarID] ?: title), active);
         if (defaultIcon) return defaultIcon;
     }
 
     UIView *live = iconIn(item);
-    if (!live) return nil;
-    CGSize size = live.bounds.size;
-    id icon = encoreIconOf(live);
-    Class viewClass = NSClassFromString(@"SPTEncoreIconView");
-    if (icon && viewClass) {
-        static NSCache<NSString *, UIImage *> *cache;
-        if (!cache) cache = [NSCache new];
-        NSString *key = [NSString stringWithFormat:@"%@ %d %@", [icon respondsToSelector:@selector(name)] ? [icon name] : icon, active, NSStringFromCGSize(size)];
-        UIImage *cached = [cache objectForKey:key];
-        if (cached) return cached;
-        SPTEncoreIconView *view = [[viewClass alloc] initWithIcon:icon];
-        view.frame = (CGRect){CGPointZero, size};
-        [view setForegroundColor:UIColor.whiteColor];
-        if ([view respondsToSelector:@selector(setActiveForegroundColor:)]) [view setActiveForegroundColor:UIColor.whiteColor];
-        if ([view respondsToSelector:@selector(setIsActive:)]) [view setIsActive:active];
-        [view layoutIfNeeded];
-        UIImage *image = renderLayer(view.layer, size);
-        if (image) {
-            [cache setObject:image forKey:key];
-            return image;
+    if (live) {
+        CGSize size = live.bounds.size;
+        // An icon Spotify already holds as an image needs nothing drawn off screen to be read.
+        if ([live isKindOfClass:UIImageView.class] && ((UIImageView *)live).image) return templateOf(((UIImageView *)live).image);
+        id icon = encoreIconOf(live);
+        Class viewClass = NSClassFromString(@"SPTEncoreIconView");
+        if (icon && viewClass) {
+            static NSCache<NSString *, UIImage *> *cache;
+            if (!cache) cache = [NSCache new];
+            NSString *key = [NSString stringWithFormat:@"%@ %d %@", [icon respondsToSelector:@selector(name)] ? [icon name] : icon, active, NSStringFromCGSize(size)];
+            UIImage *cached = [cache objectForKey:key];
+            if (cached) return cached;
+            SPTEncoreIconView *view = [[viewClass alloc] initWithIcon:icon];
+            view.frame = (CGRect){CGPointZero, size};
+            [view setForegroundColor:UIColor.whiteColor];
+            if ([view respondsToSelector:@selector(setActiveForegroundColor:)]) [view setActiveForegroundColor:UIColor.whiteColor];
+            if ([view respondsToSelector:@selector(setIsActive:)]) [view setIsActive:active];
+            [view layoutIfNeeded];
+            UIImage *image = renderLayer(view.layer, size);
+            if (image) {
+                [cache setObject:image forKey:key];
+                return image;
+            }
         }
+        // Tabs of the mod's own draw a UIImageView, or an icon Encore would not draw off screen.
+        UIImage *drawn = size.width >= 2 ? renderLayer(live.layer, size) : nil;
+        if (drawn) return drawn;
     }
-    // Tabs of the mod's own draw a UIImageView, or an icon Encore would not draw off screen.
-    return size.width >= 2 ? renderLayer(live.layer, size) : nil;
+    // Nothing of Spotify's could be read or drawn: a close system picture keeps the tab readable.
+    NSString *fallback = [NSStringFromClass(item.class) isEqualToString:@"SGRTabItemView"] ? nil : appleMusicSymbolForTab(labelIn(item).text);
+    if (!fallback.length) return nil;
+    if (native) *native = NO;
+    return symbolGlyph(fallback, 22);
 }
 
 #pragma mark - passing a tap on
@@ -400,7 +455,9 @@ static CGRect layoutDock(UIView *stockBar, UIView *host, UITabBar *bar, CGRect c
         else if (CGRectIsEmpty(button.bounds)) place(button, sg_minimized ? (i == 0 ? capsule : fullRight) : (i == 0 ? left : right));
         if (!source) continue;
         BOOL active = isActive(source);
-        UIImage *image = glyphOf(source, active);
+        UIImage *image = glyphOf(source, active, NULL);
+        // The labels-only fallback names tabs no system picture is known for: the buttons still get one.
+        if (!image) image = symbolGlyph(i == 0 ? @"house.fill" : @"plus", 20);
         if (image && button.glyph.image != image) button.glyph.image = image;
         UIColor *tint = active ? accent : [UIColor colorWithWhite:1 alpha:0.92];
         if (![button.glyph.tintColor isEqual:tint]) button.glyph.tintColor = tint;
@@ -479,6 +536,11 @@ static void applyMinimized(UIView *stockBar, BOOL animated) {
             for (SGRDockButton *button in buttons) button.glyph.alpha = 1;
         } completion:nil];
     } else {
+        // While the bar fades back in, syncBar must not snap its alpha to 1.
+        objc_setAssociatedObject(stockBar, &kExpandingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            objc_setAssociatedObject(stockBar, &kExpandingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        });
         [UIView animateWithDuration:0.12 delay:0 options:fade animations:^{
             for (SGRDockButton *button in buttons) button.glyph.alpha = 0;
         } completion:nil];
@@ -705,23 +767,23 @@ static void syncBar(UIView *stockBar) {
     if (![bar.tintColor isEqual:accent]) bar.tintColor = accent;
     UIView *host = objc_getAssociatedObject(stockBar, &kHostKey);
 
-    for (UIView *sub in stockBar.subviews) {
-        if (sub == host) continue;
-        if (sub.alpha != 0) sub.alpha = 0;
-        if (sub.userInteractionEnabled) sub.userInteractionEnabled = NO;
-    }
-    stockBar.superview.layer.backgroundColor = NULL;
-
+    // Spotify's own bar is left whole until the glass bar that replaces it is in place: a row that is not built
+    // yet must not leave the bar black (issue #27).
     NSArray<UIView *> *sources = tabItems(stockBar);
-    if (!sources.count) return;
+    if (!sources.count) {
+        if (host.superview != stockBar && bar.retries++ < kMaxRetries) retryLater(stockBar);
+        return;
+    }
     // An item with no title is drawn by UIKit as its glyph alone, centred, on a bar of the same height.
     BOOL hideLabels = SGFlag(SGRKeyNavbarHideLabels, YES);
+    BOOL sourcesChanged = ![sources isEqualToArray:bar.sources];
 
-    if (![sources isEqualToArray:bar.sources]) {
+    if (sourcesChanged) {
         NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
         for (UIView *source in sources) [items addObject:[[UITabBarItem alloc] initWithTitle:hideLabels ? nil : labelIn(source).text image:nil tag:items.count]];
         bar.sources = sources;
         [bar setItems:items animated:NO];
+        bar.retries = 0;
         NSMutableString *out = [NSMutableString stringWithString:@"tab bar icons"];
         for (UIView *source in sources) {
             UIView *live = iconIn(source);
@@ -734,6 +796,8 @@ static void syncBar(UIView *stockBar) {
         SGLogLong(@"navbar", out);
     }
 
+    if (bar.items.count != sources.count) return;
+
     UITabBarItem *selected = nil;
     // The mod's own tab wins while it is last known as the open one; once the custom item is gone from
     // the row, Spotify's own state takes the lead again.
@@ -742,26 +806,40 @@ static void syncBar(UIView *stockBar) {
             if (sources[i] == sg_customSource) { selected = bar.items[i]; break; }
         if (!selected) sg_customSource = nil;
     }
-    BOOL missing = NO;
+
+    // Read every glyph first: an icon Spotify's own views do not give is stood in for, and a tab that still has
+    // no icon keeps its name rather than leaving the glass bar empty (issue #27).
+    NSMutableArray *icons = [NSMutableArray array], *selectedIcons = [NSMutableArray array];
+    BOOL missing = NO, standIns = NO, anyContent = NO;
+    for (NSUInteger i = 0; i < sources.count; i++) {
+        BOOL own = NO, ownSelected = NO;
+        UIImage *image = glyphOf(sources[i], sources[i] == sg_customSource, &own);
+        UIImage *selectedImage = glyphOf(sources[i], YES, &ownSelected);
+        if (!own || !ownSelected) standIns = YES;
+        missing |= !image || !selectedImage;
+        anyContent |= image != nil || labelIn(sources[i]).text.length > 0;
+        [icons addObject:image ?: NSNull.null];
+        [selectedIcons addObject:selectedImage ?: NSNull.null];
+    }
+    if (!anyContent) {
+        if (host.superview != stockBar && bar.retries++ < kMaxRetries) retryLater(stockBar);
+        return;
+    }
+    BOOL showTitles = !hideLabels || missing;
+    BOOL changed = sourcesChanged;
     for (NSUInteger i = 0; i < sources.count; i++) {
         UITabBarItem *item = bar.items[i];
-        UIImage *image = glyphOf(sources[i], sources[i] == sg_customSource);
-        UIImage *selectedImage = glyphOf(sources[i], YES);
-        if (image) item.image = image;
-        if (selectedImage) item.selectedImage = selectedImage;
-        missing |= !item.image || !item.selectedImage;
-        NSString *title = hideLabels ? nil : labelIn(sources[i]).text;
-        if (hideLabels ? item.title != nil : title.length && ![title isEqualToString:item.title]) item.title = title;
+        UIImage *image = icons[i] == NSNull.null ? nil : icons[i];
+        UIImage *selectedImage = selectedIcons[i] == NSNull.null ? nil : selectedIcons[i];
+        if (image && item.image != image) { item.image = image; changed = YES; }
+        if (selectedImage && item.selectedImage != selectedImage) { item.selectedImage = selectedImage; changed = YES; }
+        NSString *title = showTitles ? labelIn(sources[i]).text : nil;
+        if (title.length == 0) title = nil;
+        if (!(title == item.title || [title isEqualToString:item.title])) { item.title = title; changed = YES; }
         if (!selected && isActive(sources[i])) selected = item;
     }
-    if (selected && bar.selectedItem != selected) bar.selectedItem = selected;
-    // An icon view Spotify has not built yet is looked for again shortly, not on the next touch.
-    static NSUInteger retries;
-    if (missing && retries++ < 40) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            syncBar(stockBar);
-        });
-    }
+    if (selected && bar.selectedItem != selected) { bar.selectedItem = selected; changed = YES; }
+    if (changed) [bar setNeedsLayout];
 
     CGRect bounds = stockBar.bounds;
     CGFloat width = bounds.size.width;
@@ -771,12 +849,32 @@ static void syncBar(UIView *stockBar) {
     place(bar, host.bounds);
     if (host.superview != stockBar) [stockBar addSubview:host];
     else if (stockBar.subviews.lastObject != host) [stockBar bringSubviewToFront:host];
+
+    // The glass bar is in place now: Spotify's own items go out of sight, and only now. A row with nothing to
+    // draw never gets here, so the stock bar stays on screen instead of a black one.
+    for (UIView *sub in stockBar.subviews) {
+        if (sub == host) continue;
+        if (sub.alpha != 0) sub.alpha = 0;
+        if (sub.userInteractionEnabled) sub.userInteractionEnabled = NO;
+    }
+    stockBar.superview.layer.backgroundColor = NULL;
+    // A fade cut short (a call in, a turn, a scroll back to the top) must not leave the bar clear.
+    if (!sg_minimized && !objc_getAssociatedObject(stockBar, &kExpandingKey) && bar.alpha < 0.01) bar.alpha = 1;
+
     if (host.window) {
         CGRect row = layoutDock(stockBar, host, bar, NULL, NULL);
         if (sg_minimized) SGRDockNowPlayingCard(YES, row, host, NO);
     }
     logBarOnce(bar);
     makeRoom(containerOf(stockBar));
+
+    // Glyphs Spotify has not drawn yet, or stand-ins for them, are looked for again shortly, not on the next
+    // touch. A pass with Spotify's own glyphs on every tab starts the count over.
+    if (missing || standIns) {
+        if (bar.retries++ < kMaxRetries) retryLater(stockBar);
+    } else {
+        bar.retries = 0;
+    }
 }
 
 #pragma mark - hooks

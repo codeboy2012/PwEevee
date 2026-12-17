@@ -313,6 +313,26 @@ else
 fi
 rm -rf "$LOADFIX"
 
+# The injector leaves the payload dylibs ldid-signed. The official build carries the four PwEevee-built
+# dylibs as codesign-ad-hoc (EeveeSpotify stays ldid), and some sideloaders keep those signatures while they
+# drop the ldid ones. Sign them the same way after injection, so the phone loads the whole tweak.
+# Current iOS also refuses a dylib with no LC_UUID (the tweak used to be linked with -Wl,-no_uuid, and the
+# downloaded probe is built that way), so repair each payload file before it is signed.
+echo "==> signing the dylib payload"
+SIGN_DIR="$(mktemp -d)"
+OUT_ABS="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
+for LIB in spotifyglass SpotifyAudioProbe PwEeveeTurkish SpotifyGlassAppGroups; do
+  ENTRY="${APP_DIR}Frameworks/$LIB.dylib"
+  if unzip -l "$OUT" "$ENTRY" >/dev/null 2>&1; then
+    unzip -q "$OUT" "$ENTRY" -d "$SIGN_DIR"
+    python3 "$ROOT/scripts/ensure-uuid.py" "$SIGN_DIR/$ENTRY" || { echo "could not add a UUID to $LIB" >&2; exit 1; }
+    codesign --force --sign - "$SIGN_DIR/$ENTRY" >/dev/null 2>&1 || { echo "could not sign $LIB" >&2; exit 1; }
+    (cd "$SIGN_DIR" && zip -q "$OUT_ABS" "$ENTRY")
+    rm -rf "$SIGN_DIR"; mkdir -p "$SIGN_DIR"
+  fi
+done
+rm -rf "$SIGN_DIR"
+
 echo "==> adding the alternate app icons"
 # A failure leaves the IPA as it was, without them; Mod > App icon then does not show.
 CUSTOM_ICON_SRC="$CUSTOM_ICON" bash "$ROOT/scripts/app-icons.sh" "$OUT" || echo "    the app icons failed: building without them"
@@ -328,6 +348,9 @@ if [ -n "$DOWNLOADS_DYLIB" ]; then
   echo "==> verifying Downloads in the finished IPA"
   python3 "$ROOT/extension/Downloads/tools/verify_downloads.py" "$OUT"
 fi
+
+echo "==> checking every Mach-O has a UUID"
+python3 "$ROOT/scripts/check-uuid.py" "$OUT" || exit 1
 
 if [ -n "$MIRROR" ]; then
   mkdir -p "$REAL_ROOT/out"

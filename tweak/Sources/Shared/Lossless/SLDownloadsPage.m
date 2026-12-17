@@ -24,6 +24,7 @@ static NSString *slSize(unsigned long long bytes) {
 @property (nonatomic, strong) UIButton *more;
 @property (nonatomic, copy) NSString *coverPath;
 @property (nonatomic, copy) void (^onPlay)(void);
+@property (nonatomic, copy) void (^onShare)(void);
 @property (nonatomic, copy) void (^onDelete)(void);
 @end
 
@@ -98,10 +99,12 @@ static NSString *slSize(unsigned long long bytes) {
     __weak SLSongCell *weak = self;
     UIAction *play = [UIAction actionWithTitle:@"Play" image:[UIImage systemImageNamed:@"play.fill"] identifier:nil
         handler:^(UIAction *action) { if (weak.onPlay) weak.onPlay(); }];
+    UIAction *share = [UIAction actionWithTitle:@"Share" image:[UIImage systemImageNamed:@"square.and.arrow.up"] identifier:nil
+        handler:^(UIAction *action) { if (weak.onShare) weak.onShare(); }];
     UIAction *remove = [UIAction actionWithTitle:@"Delete" image:[UIImage systemImageNamed:@"trash"] identifier:nil
         handler:^(UIAction *action) { if (weak.onDelete) weak.onDelete(); }];
     remove.attributes = UIMenuElementAttributesDestructive;
-    self.more.menu = [UIMenu menuWithChildren:@[play, remove]];
+    self.more.menu = [UIMenu menuWithChildren:@[play, share, remove]];
 }
 
 @end
@@ -378,6 +381,7 @@ static NSString *slSize(unsigned long long bytes) {
     [cell configureTitle:entry[@"title"] detail:entry[@"detail"] playing:playing];
     __weak SLDownloadsPage *weak = self;
     cell.onPlay = ^{ [weak play:entry]; };
+    cell.onShare = ^{ [weak share:entry]; };
     cell.onDelete = ^{ [weak remove:entry]; };
 
     // The cover is read off the main thread; the cell shows a grey note until it is there.
@@ -446,6 +450,18 @@ static NSString *slSize(unsigned long long bytes) {
             [strong reloadFiles];
         });
     });
+}
+
+#pragma mark sharing
+
+- (void)share:(NSDictionary *)entry {
+    UIViewController *top = SGTopController();
+    if (!top || top.presentedViewController) return;
+    UIActivityViewController *sheet = [[UIActivityViewController alloc]
+        initWithActivityItems:@[[NSURL fileURLWithPath:entry[@"path"]]] applicationActivities:nil];
+    sheet.popoverPresentationController.sourceView = top.view;
+    sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(top.view.bounds), CGRectGetMidY(top.view.bounds), 1, 1);
+    [top presentViewController:sheet animated:YES completion:nil];
 }
 
 #pragma mark deleting

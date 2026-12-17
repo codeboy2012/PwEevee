@@ -17,7 +17,8 @@ void SGPlayerInvalidateSource(void) {
 }
 
 // The pipeline's source processor: Spotify's own sound is pulled first, then the selector may replace it. Runs on
-// the render thread; Spotify's sound is unconsumed if the pull fails, so the pipeline's own path stays in charge.
+// the render thread. A failed pull now comes back as noErr with silence (issue #25), so the selector runs on
+// silence for that slice.
 static OSStatus playerSource(void *context, UInt32 frames, AudioBufferList *data, const AudioTimeStamp *time) {
     OSStatus pulled = SGAudioPipelinePullOriginal(frames, data, time);
     if (pulled != noErr) return pulled;

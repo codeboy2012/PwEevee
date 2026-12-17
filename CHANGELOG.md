@@ -11,6 +11,8 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
+| 3.6.2 | `v3.6.2` | draft — finished, untested | UUID fix for tweaks not loading, Downloaded files export, AutoMix Smart blend fixes |
+| 3.6.1 | `v3.6.1` | 16 December 2026 | #27 black tab bar and #25 speed hang fixes on the 3.6.0 line |
 | 3.6.0 | `v3.6.0` | 6 December 2026 | EeveeSpotify settings inside PwEevee, Downloads repair, the 3.6 redesign and the #14–#16 fixes |
 | 3.5.9 | `v3.5.9` | planned | The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones reliability work |
 | 3.5.8.7-alpha | `v3.5.8.7-alpha` | 30 November 2026 | The in-app update feed: channels, release notes with install buttons, and team alerts |
@@ -31,6 +33,47 @@ was made in the backend only.
 
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
+
+## 3.6.2 — finished, untested (in progress)
+
+A finished stable draft on 17 December 2026, made from the verified 3.6.1 tree. It is not published and has
+not been run on a device; the release notes for the draft are in [RELEASE-3.6.2.md](RELEASE-3.6.2.md).
+
+### Issue fixes in this draft
+
+* **Tweaks not loading on current iOS (`missing LC_UUID load command`).** PwEevee's build scripts and the Theos
+  `tweak/Makefile` linked `spotifyglass.dylib`, `SpotifyAudioProbe.dylib`, the Live Activity extension and the
+  Open in Spotify extension with `-Wl,-no_uuid`. Current iOS refuses an image without `LC_UUID`, so the tweak
+  never loaded. Every image is now linked with a UUID; `scripts/package-local.sh` and `scripts/pipeline.sh`
+  run `scripts/check-uuid.py` over the whole IPA and fail if any Mach-O lacks one. The `.deb` carries a
+  `spotifyglass.dylib` built from the same 3.6.2 sources.
+* **Downloaded files in Spotify.** Downloads now has a **Downloaded files** page that lists the songs in
+  `Documents/Pixie Exports` and `Documents/Lossless`, including files inside subfolders. Tap a song to share
+  it or save it to Files; each folder has an **Export** row that copies the whole folder with the Files picker.
+  The lossless Downloads list's ⋯ menu also has Share. Both folders stay visible in Files under
+  On My iPhone › Spotify.
+* **AutoMix Smart blend said Premium was required.** The AutoMix flag forcer is now registered for the whole
+  session and reads the AutoMix switch live, so toggling AutoMix (or using Smart blend) no longer needs a
+  restart and turning it off stops forcing Spotify's flags. The remote-config rewrite now finds the flag list
+  inside 9.2's wrapped `ResolveResponse` as well as the bare `ResolveConfiguration`, and it hooks both
+  `setConfigurationProto:` and `setConfigurationProto:bootstrap:`. With AutoMix and Spoof Premium on,
+  `SPTCoreProductState` answers Premium for the mixing entitlements (`mixing-tools=EDIT`,
+  `supports_playlist_mixing=1`, crossfade/gapless support), which the Smart blend gate reads.
+
+## 3.6.1 — 16 December 2026
+
+A stable release on Spotify 9.2.4, made from the verified 3.6.0 tree. It fixes issue #27 (black tab bar),
+adds a guard and diagnostics for issue #25 (speed hangs), and carries the 3.6.0 feature set. Its published
+IPA and `.deb` were built without `LC_UUID` on four Mach-O images and are superseded by 3.6.2.
+
+### Issue fixes
+
+* **#27 — black tab bar.** The glass tab bar no longer hides Spotify's own bar before it has its row and
+  icons, stands in a system picture or the tab's name when a glyph cannot be read, and retries shortly while
+  Spotify builds the row.
+* **#25 — speed hangs.** A failed source render now plays silence for the rest of the slice instead of failing
+  Spotify's output callback, so playback keeps running; speed diagnostics count failed pulls and silent source
+  slices.
 
 ## 3.6.0 — 6 December 2026
 

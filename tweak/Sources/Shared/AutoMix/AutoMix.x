@@ -82,24 +82,48 @@
 %end
 
 %hook SPTRemoteConfigCoreImpl
+- (BOOL)setConfigurationProto:(id)configuration {
+    return %orig(SGAutoMixConfiguration(configuration));
+}
 - (BOOL)setConfigurationProto:(id)configuration bootstrap:(BOOL)bootstrap {
     return %orig(SGAutoMixConfiguration(configuration), bootstrap);
+}
+%end
+
+// Smart blend checks these in the product state. Forcing them at the getters covers an account attribute
+// that EeveeSpotify's rewrite missed or a state loaded before AutoMix was switched on.
+%hook SPTCoreProductState
+- (NSString *)stringForKey:(NSString *)key {
+    NSString *forced = SGAutoMixProductStateValue(key);
+    return forced ?: %orig;
+}
+- (id)objectForKeyedSubscript:(id)key {
+    NSString *forced = SGAutoMixProductStateValue([key isKindOfClass:NSString.class] ? key : nil);
+    return forced ?: %orig;
+}
+- (NSDictionary *)values {
+    NSDictionary *values = %orig;
+    NSDictionary<NSString *, NSString *> *forced = SGAutoMixProductStateValues();
+    if (!forced.count) return values;
+    NSMutableDictionary *merged = values ? [values mutableCopy] : [NSMutableDictionary dictionary];
+    [merged addEntriesFromDictionary:forced];
+    return merged;
 }
 %end
 
 %ctor {
     NSString *version = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     if (!SGAutoMixSupportedVersion(version)) return;
-    if (SGAutoMixEnabled()) {
-        SGFlagForcer force = ^id(NSString *key) {
-            return SGAutoMixForcedFlagValue(key);
-        };
-        SGRegisterFlagForcer(YES, force, force);
-    }
+    // Registered even while AutoMix is off: the forcer reads the switch live, so turning AutoMix on or
+    // off in Settings takes effect without a restart.
+    SGFlagForcer force = ^id(NSString *key) {
+        return SGAutoMixForcedFlagValue(key);
+    };
+    SGRegisterFlagForcer(YES, force, force);
     %init;
     static SGAutoMixWatch *watch;
     watch = [SGAutoMixWatch new];
     SGAddPlayerStateObserver(watch);
     SGRequireClasses(@[@"SPTEsperantoPlayer", @"SPTPlayerContext", @"ESPContextPlayerClientImpl", @"ESPContext", @"SPTRemoteConfigCoreImpl",
-        @"_TtC31Preferences_CorePreferencesImpl28SPTPreferencesImplementation"]);
+        @"SPTCoreProductState", @"_TtC31Preferences_CorePreferencesImpl28SPTPreferencesImplementation"]);
 }
