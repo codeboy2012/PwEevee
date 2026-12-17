@@ -46,14 +46,6 @@
           "localizedDescription": "STABLE — Stable release · built, untested on a device · published 17 December 2026"
         },
         {
-          "version": "3.6.1",
-          "date": "2026-12-16",
-          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.1/PwEevee-3.6.1.ipa",
-          "size": 225940339,
-          "minOSVersion": "16.1",
-          "localizedDescription": "STABLE — PwEevee 3.6.1 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. It is the 3.6.0 release tree with the fix for issue #27, a guard and diagnostics for issue #25, and the draft release notes. It has not been"
-        },
-        {
           "version": "3.6.0",
           "date": "2026-12-06",
           "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.0/PwEevee-3.6.0.ipa",

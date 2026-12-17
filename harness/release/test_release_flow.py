@@ -294,6 +294,15 @@ class ReleaseFlowTest(unittest.TestCase):
                       updated)
         self.assertNotIn("This tree is 3.6.1", updated)
 
+    def test_check_rejects_a_stale_readme_version_label(self):
+        # A README that links the new tag but still calls the tree by the old version must not pass.
+        readme = self.docs.README.read_text(encoding="utf-8")
+        match = self.docs.README_STATUS.search(readme)
+        self.assertIsNotNone(match)
+        stale = readme[:match.start(1)] + "3.6.1" + readme[match.end(1):]
+        self.docs.README.write_text(stale, encoding="utf-8")
+        self.assertNotEqual(self.docs.check(), 0)
+
     def test_finished_untested_draft_needs_its_at_a_glance_row(self):
         self.make_draft()
         changelog = self.docs.CHANGELOG.read_text(encoding="utf-8")

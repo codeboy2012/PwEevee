@@ -420,6 +420,9 @@ def check():
     if not missing:
         readme = found.get("README status note")
         readme_local = found.get("README local status")
+        readme_version = readme.group(1).strip() if readme else None
+        if readme_version and readme_version.endswith(" local test build"):
+            readme_version = readme_version[: -len(" local test build")]
         readme_tag = readme.group(2) if readme else None
         readme_url_tag = readme.group(3) if readme else None
         readme_date = readme.group(4) if readme else None
@@ -476,6 +479,7 @@ def check():
             tags = {"landing card": card_tag}
             dates = {"landing card": card_date, "landing Published": published}
             if readme:
+                versions["README"] = readme_version
                 tags.update({"README": readme_tag, "README link": readme_url_tag})
                 dates["README"] = readme_date
         else:
@@ -496,8 +500,8 @@ def check():
             row_version, row_tag, row_date = (
                 found["CHANGELOG at-a-glance row"].group(1), found["CHANGELOG at-a-glance row"].group(2),
                 found["CHANGELOG at-a-glance row"].group(3))
-            versions = {"CHANGELOG heading": head_version, "CHANGELOG row": row_version,
-                        "landing spec card": spec_version}
+            versions = {"README": readme_version, "CHANGELOG heading": head_version,
+                        "CHANGELOG row": row_version, "landing spec card": spec_version}
             tags = {"README": readme_tag, "README link": readme_url_tag, "CHANGELOG row": row_tag,
                     "landing card": card_tag}
             dates = {"README": readme_date, "CHANGELOG heading": head_date, "CHANGELOG row": row_date,
