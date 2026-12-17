@@ -41,14 +41,12 @@ the settings both mods share into a single settings page, and adds its own work 
 chain, an app-icon picker, a lyrics backdrop, maintenance and diagnostics. Chroma was bundled in earlier
 builds; it is gone from this package, its picker group and its artwork included.
 
-> **This tree is 3.6.1, published as
-> [v3.6.1](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.1) on 16 December 2026.**
+> **This tree is 3.6.2, published as
+> [v3.6.2](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.2) on 17 December 2026.**
 > 3.6.2 fixes the missing `LC_UUID` load failure that kept the tweak from loading, adds a Downloaded files
 > browser and folder export for Pixie and lossless downloads, and fixes AutoMix Smart blend. It has not been
 > run on a device; 3.6.0 was the last build played on a physical iPhone.
 >
-> **3.6.2 is in progress.** It is built locally on Spotify 9.2.4 and has not been run on a device. The stable
-> channel remains **3.6.1** until the release is published.
 
 ## What 3.6.0 has
 

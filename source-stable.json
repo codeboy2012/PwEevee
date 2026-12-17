@@ -2,7 +2,7 @@
   "name": "PwEevee Stable",
   "identifier": "com.codeboy2012.source",
   "subtitle": "The finished PwEevee releases",
-  "description": "PwEevee's finished releases, and only those. This is the stable channel: its newest entry is 3.6.1, the last finished build, and older ones stay listed as history. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Beta. The old Alpha and Nightly sources were retired when 3.6.0 shipped.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+  "description": "PwEevee's finished releases, and only those. This is the stable channel: its newest entry is 3.6.2, the last finished build, and older ones stay listed as history. A sideloader installs the newest entry of a source and cannot install an older one, so each channel has a source of its own: finished releases here, prereleases in PwEevee Beta. The old Alpha and Nightly sources were retired when 3.6.0 shipped.\n\nEvery entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
   "iconURL": "https://github.com/codeboy2012/PwEevee/raw/main/landing/icon.png",
   "headerURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png",
   "tintColor": "#1DB954",
@@ -15,7 +15,7 @@
       "bundleIdentifier": "com.spotify.client",
       "developerName": "codeboy2012",
       "subtitle": "Stable builds only",
-      "localizedDescription": "The finished builds, newest first: 3.6.1 is the last release, 3.1.6.1 the icon-system update, 3.1.5 the downloads engine fix, 3.1.0 the first build on Spotify 9.1.90, and the 1.x and 2.x lines below it. Nothing here is a prerelease; those are in the PwEevee Beta source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
+      "localizedDescription": "The finished builds, newest first: 3.6.2 is the last release, 3.1.6.1 the icon-system update, 3.1.5 the downloads engine fix, 3.1.0 the first build on Spotify 9.1.90, and the 1.x and 2.x lines below it. Nothing here is a prerelease; those are in the PwEevee Beta source. Every entry is a whole Spotify app with the mod inside, built as com.spotify.client, so installing one replaces whatever PwEevee or Spotify was there before. Source, GPL-3.0 licence and issues: github.com/codeboy2012/PwEevee.",
       "iconURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/source-icon.png",
       "tintColor": "#1DB954",
       "category": "music",
@@ -31,12 +31,20 @@
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/09-labs.png",
         "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/landing/ui/10-downloads.png"
       ],
-      "version": "3.6.1",
-      "versionDate": "2026-12-16",
-      "versionDescription": "STABLE — PwEevee 3.6.1 on Spotify 9.2.4 (build 920402656), for iOS 16.1 or later. It is the 3.6.0 release tree with the fix for issue #27, a guard and diagnostics for issue #25, and the draft release notes. It has not been",
-      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.1/PwEevee-3.6.1.ipa",
-      "size": 225940339,
+      "version": "3.6.2",
+      "versionDate": "2026-12-17",
+      "versionDescription": "STABLE — Stable release · built, untested on a device · published 17 December 2026",
+      "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.2/PwEevee-3.6.2.ipa",
+      "size": 223886012,
       "versions": [
+        {
+          "version": "3.6.2",
+          "date": "2026-12-17",
+          "downloadURL": "https://github.com/codeboy2012/PwEevee/releases/download/v3.6.2/PwEevee-3.6.2.ipa",
+          "size": 223886012,
+          "minOSVersion": "16.1",
+          "localizedDescription": "STABLE — Stable release · built, untested on a device · published 17 December 2026"
+        },
         {
           "version": "3.6.1",
           "date": "2026-12-16",
@@ -117,6 +125,16 @@
     }
   ],
   "news": [
+    {
+      "title": "Stable: 3.6.2",
+      "identifier": "pweevee-stable-3-6-2",
+      "caption": "Stable release · built, untested on a device · published 17 December 2026",
+      "date": "2026-12-17",
+      "tintColor": "#1DB954",
+      "notify": false,
+      "url": "https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.2",
+      "imageURL": "https://raw.githubusercontent.com/codeboy2012/PwEevee/main/.github/social-preview.png"
+    },
     {
       "title": "Stable: 3.6.1",
       "identifier": "pweevee-stable-3-6-1",

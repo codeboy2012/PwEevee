@@ -11,7 +11,7 @@ was made in the backend only.
 
 | Version | Tag | Published | What it was |
 |---|---|---|---|
-| 3.6.2 | `v3.6.2` | draft — finished, untested | UUID fix for tweaks not loading, Downloaded files export, AutoMix Smart blend fixes |
+| 3.6.2 | `v3.6.2` | 17 December 2026 | UUID fix for tweaks not loading, Downloaded files export, AutoMix Smart blend fixes |
 | 3.6.1 | `v3.6.1` | 16 December 2026 | #27 black tab bar and #25 speed hang fixes on the 3.6.0 line |
 | 3.6.0 | `v3.6.0` | 6 December 2026 | EeveeSpotify settings inside PwEevee, Downloads repair, the 3.6 redesign and the #14–#16 fixes |
 | 3.5.9 | `v3.5.9` | planned | The first stable of the 3.5 line: Downloads on Spotify 9.2.4, the launch fix, Wrapped and the Headphones reliability work |
@@ -34,12 +34,11 @@ was made in the backend only.
 The names and the tags do not agree on purpose: the first releases kept the tags of the spoti.pw versions they
 were built from, and the repository's own numbering starts at v1.0.0.
 
-## 3.6.2 — finished, untested (in progress)
+## 3.6.2 — 17 December 2026
 
-A finished stable draft on 17 December 2026, made from the verified 3.6.1 tree. It is not published and has
-not been run on a device; the release notes for the draft are in [RELEASE-3.6.2.md](RELEASE-3.6.2.md).
+A stable release on 17 December 2026, made from the verified 3.6.1 tree. Device testing remains as recorded below.
 
-### Issue fixes in this draft
+### Issue fixes
 
 * **Tweaks not loading on current iOS (`missing LC_UUID load command`).** PwEevee's build scripts and the Theos
   `tweak/Makefile` linked `spotifyglass.dylib`, `SpotifyAudioProbe.dylib`, the Live Activity extension and the
