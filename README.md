@@ -46,7 +46,6 @@ builds; it is gone from this package, its picker group and its artwork included.
 > 3.6.2 fixes the missing `LC_UUID` load failure that kept the tweak from loading, adds a Downloaded files
 > browser and folder export for Pixie and lossless downloads, and fixes AutoMix Smart blend. It has not been
 > run on a device; 3.6.0 was the last build played on a physical iPhone.
->
 
 ## What 3.6.0 has
 

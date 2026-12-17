@@ -231,21 +231,21 @@ class ReleaseFlowTest(unittest.TestCase):
                           block)
 
     def test_finished_untested_draft_can_be_published(self):
-        # 3.6.0 is a finished but untested draft: the release writer must accept that heading and
-        # turn the local README note into a published note without saying "the 3.6.0".
+        # The newest published build is a finished but untested draft: the release writer must accept that
+        # heading and turn the local README note into a published note without saying "the 3.6.2".
         self.make_draft()
         report = self.docs.Report(False)
         self.docs.rewrite(self.docs.CHANGELOG,
-                          self.docs.changelog_rules("3.6.1", "v3.6.1", "16 December 2026"), report)
+                          self.docs.changelog_rules("3.6.2", "v3.6.2", "17 December 2026"), report)
         changelog = self.docs.CHANGELOG.read_text(encoding="utf-8")
-        self.assertIn("## 3.6.1 — 16 December 2026", changelog)
-        self.assertNotIn("(finished, untested)", changelog.split("## 3.6.0", 1)[0])
+        self.assertIn("## 3.6.2 — 17 December 2026", changelog)
+        self.assertNotIn("(finished, untested)", changelog.split("## 3.6.1", 1)[0])
 
         self.docs.rewrite(self.docs.README,
-                          self.docs.readme_rules("v3.6.1", "16 December 2026"), report)
+                          self.docs.readme_rules("v3.6.2", "17 December 2026"), report)
         readme = self.docs.README.read_text(encoding="utf-8")
-        self.assertIn("This tree is 3.6.1, published as", readme)
-        self.assertNotIn("This tree is the 3.6.1", readme)
+        self.assertIn("This tree is 3.6.2, published as", readme)
+        self.assertNotIn("This tree is the 3.6.2", readme)
         self.assertNotIn("finished, untested", readme)
         self.assertNotIn("has not been published", readme)
         self.assertNotIn("draft release notes", readme)
@@ -254,25 +254,25 @@ class ReleaseFlowTest(unittest.TestCase):
         self.assertNotIn("| draft — finished, untested |", changelog)
 
     def test_a_newer_draft_publishes_without_draft_prose(self):
-        # The draft rewrite must not depend on the version being 3.6.0.
+        # The draft rewrite must not depend on the version being the current published one.
         changelog = self.docs.CHANGELOG
         text = changelog.read_text(encoding="utf-8")
         text = text.replace(
-            "## 3.6.1 — 16 December 2026",
-            "## 3.6.2 — finished, untested (in progress)\n\n"
-            "A finished stable draft on 17 December 2026, made from the verified 3.6.1 tree. It is not published and has\n"
-            "not been run on a device; the release notes for the draft are in [RELEASE-3.6.2.md](RELEASE-3.6.2.md).\n\n"
-            "### Issue fixes in this draft\n\n## 3.6.1 — 16 December 2026", 1)
+            "## 3.6.2 — 17 December 2026",
+            "## 3.6.3 — finished, untested (in progress)\n\n"
+            "A finished stable draft on 18 December 2026, made from the verified 3.6.2 tree. It is not published and has\n"
+            "not been run on a device; the release notes for the draft are in [RELEASE-3.6.3.md](RELEASE-3.6.3.md).\n\n"
+            "### Issue fixes in this draft\n\n## 3.6.2 — 17 December 2026", 1)
         text = text.replace(
-            "| 3.6.1 | `v3.6.1` | 16 December 2026 |",
-            "| 3.6.2 | `v3.6.2` | draft — finished, untested | the next draft |\n| 3.6.1 | `v3.6.1` | 16 December 2026 |", 1)
+            "| 3.6.2 | `v3.6.2` | 17 December 2026 |",
+            "| 3.6.3 | `v3.6.3` | draft — finished, untested | the next draft |\n| 3.6.2 | `v3.6.2` | 17 December 2026 |", 1)
         changelog.write_text(text, encoding="utf-8")
         report = self.docs.Report(False)
-        self.docs.rewrite(changelog, self.docs.changelog_rules("3.6.2", "v3.6.2", "17 December 2026"), report)
-        published = changelog.read_text(encoding="utf-8").split("## 3.6.1 —", 1)[0]
-        self.assertIn("## 3.6.2 — 17 December 2026", published)
-        self.assertIn("| 3.6.2 | `v3.6.2` | 17 December 2026 | the next draft |", published)
-        self.assertIn("A stable release on 17 December 2026, made from the verified 3.6.1 tree.", published)
+        self.docs.rewrite(changelog, self.docs.changelog_rules("3.6.3", "v3.6.3", "18 December 2026"), report)
+        published = changelog.read_text(encoding="utf-8").split("## 3.6.2 —", 1)[0]
+        self.assertIn("## 3.6.3 — 18 December 2026", published)
+        self.assertIn("| 3.6.3 | `v3.6.3` | 18 December 2026 | the next draft |", published)
+        self.assertIn("A stable release on 18 December 2026, made from the verified 3.6.2 tree.", published)
         self.assertNotIn("It is not published", published)
         self.assertIn("### Issue fixes\n", published)
         self.assertNotIn("Issue fixes in this draft", published)
@@ -281,7 +281,11 @@ class ReleaseFlowTest(unittest.TestCase):
         # The README names the last published release; publishing the next tag must rename it, not just
         # swap the link and the date.
         readme = self.docs.README.read_text(encoding="utf-8")
-        self.assertIn("This tree is 3.6.1, published as", readme)
+        previous = ("> **This tree is 3.6.1, published as\n"
+                    "> [v3.6.1](https://github.com/codeboy2012/PwEevee/releases/tag/v3.6.1) on 16 December 2026.**")
+        pinned, count = self.docs.README_STATUS.subn(previous, readme, count=1)
+        self.assertEqual(count, 1)
+        self.docs.README.write_text(pinned, encoding="utf-8")
         self.docs.rewrite(self.docs.README, self.docs.readme_rules("v3.6.2", "17 December 2026"),
                           self.docs.Report(False))
         updated = self.docs.README.read_text(encoding="utf-8")
@@ -294,7 +298,7 @@ class ReleaseFlowTest(unittest.TestCase):
         self.make_draft()
         changelog = self.docs.CHANGELOG.read_text(encoding="utf-8")
         row = next(line for line in changelog.splitlines()
-                   if line.startswith("| 3.6.1 |") and "draft — finished, untested" in line)
+                   if line.startswith("| ") and "draft — finished, untested" in line)
         self.docs.CHANGELOG.write_text(changelog.replace(row + "\n", ""), encoding="utf-8")
         self.assertNotEqual(self.docs.check(), 0)
 
@@ -307,8 +311,10 @@ class ReleaseFlowTest(unittest.TestCase):
 
     def test_in_progress_docs_cannot_name_a_stale_current_build(self):
         page = self.docs.LANDING.read_text(encoding="utf-8")
-        self.docs.LANDING.write_text(page.replace("<b>3.6.1</b>", "<b>3.0.0</b>"),
-                                     encoding="utf-8")
+        current = self.docs.LANDING_HEAD.search(page).group(1).strip()
+        stale = page.replace(f"<b>{current}</b>", "<b>3.0.0</b>", 1)
+        self.assertNotEqual(stale, page)
+        self.docs.LANDING.write_text(stale, encoding="utf-8")
         self.assertNotEqual(self.docs.check(), 0)
 
     def test_release_candidates_publish_to_beta(self):
@@ -325,12 +331,12 @@ class ReleaseFlowTest(unittest.TestCase):
             sys.argv = old_argv
         beta = json.loads((self.root / "source-beta.json").read_text())
         beta_versions = beta["apps"][0]["versions"]
-        self.assertEqual(beta["apps"][0]["version"], "3.6.1")
+        self.assertEqual(beta["apps"][0]["version"], "3.6.2")
         self.assertIn("3.5.9-rc.5", [item["version"] for item in beta_versions])
         self.assertIn("BETA", next(item for item in beta_versions
                                    if item["version"] == "3.5.9-rc.5")["localizedDescription"])
         self.assertEqual(json.loads((self.root / "source-stable.json").read_text())["apps"][0]["versions"][0]
-                         ["version"], "3.6.1")
+                         ["version"], "3.6.2")
 
     def test_rebuilding_an_older_beta_asset_keeps_it_listed(self):
         before = json.loads((self.root / "source-beta.json").read_text())["apps"][0]["versions"]
@@ -383,7 +389,7 @@ class ReleaseFlowTest(unittest.TestCase):
         self.assertEqual(written["stable"], "3.1.6.1")
 
     def test_publish_flow_ends_green(self):
-        version = "3.6.1"
+        version = "3.6.2"
         tag = "v" + version
         download = f"https://github.com/codeboy2012/PwEevee/releases/download/{tag}/PwEevee-{version}.ipa"
         self.make_draft()
@@ -397,10 +403,10 @@ class ReleaseFlowTest(unittest.TestCase):
         self.assertEqual(self.docs.update(tag, "2026-12-18T12:00:00Z", False), 0)
         self.assertNotIn("is in progress", (self.root / "README.md").read_text(encoding="utf-8"))
         landing = (self.root / "landing" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<p class="eyebrow">3.6.1 &middot; Spotify 9.2.4</p>', landing)
+        self.assertIn('<p class="eyebrow">3.6.2 &middot; Spotify 9.2.4</p>', landing)
         self.assertIn("<dt>Spotify base</dt><dd><code>9.2.4</code></dd>", landing)
         self.assertIn("the previous stable was 3.1.6.1", landing)
-        self.assertIn("v3.6.1 is the newest build, published 18 December 2026;", landing)
+        self.assertIn("v3.6.2 is the newest build, published 18 December 2026;", landing)
         self.assertNotIn("every 3.5 build is an alpha", landing)
         self.assertNotIn("the alpha, its notes", landing)
 
@@ -411,7 +417,7 @@ class ReleaseFlowTest(unittest.TestCase):
             "version": version,
             "tag": tag,
             "page": f"https://github.com/codeboy2012/PwEevee/releases/tag/{tag}",
-            "notes": "The finished, untested 3.6.1 build.",
+            "notes": "The finished, untested 3.6.2 build.",
             "install": [{"title": "Install", "url": download}],
             "download": download,
         }

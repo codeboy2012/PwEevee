@@ -36,7 +36,10 @@ were built from, and the repository's own numbering starts at v1.0.0.
 
 ## 3.6.2 — 17 December 2026
 
-A stable release on 17 December 2026, made from the verified 3.6.1 tree. Device testing remains as recorded below.
+A stable release on 17 December 2026, made from the verified 3.6.1 tree. It fixes the tweak failing to load on
+current iOS (the missing `LC_UUID` load command), adds a Downloaded files browser with folder export, and fixes
+AutoMix Smart blend. It has not been installed, launched or played on a physical device; 3.6.0 was the last build
+played on a physical iPhone.
 
 ### Issue fixes
 
