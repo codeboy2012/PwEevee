@@ -16,6 +16,9 @@
   <img alt="iOS 16+" src="https://img.shields.io/badge/iOS-16%2B-lightgrey?style=flat-square">
 </p>
 
+> [!IMPORTANT]
+> **Starting with version 4, PwEevee will officially be renamed to Spotium.** The current released versions will continue to use the PwEevee name; the new name takes effect with the v4 release.
+
 ## Freebuff
 
 Building with AI? [Freebuff](https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a6&via=token_milestone_link)
