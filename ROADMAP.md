@@ -20,10 +20,12 @@ See [V4-REDESIGN.md](V4-REDESIGN.md) for more detail about the planned third int
 - Explore additional player layouts and presentation options.
 - Improve mini-player interactions, including smoother transitions between compact and expanded player states.
 - Explore more expressive mini-player animations and touch feedback.
-- Add more choices for the playback progress indicator, including customizable indicator styles.
+- Refine the mini-player's compact-to-expanded transition and interaction behavior.
+- Add more choices for the playback progress indicator, including customizable indicator styles and optional symbol-based thumb designs.
+- Improve progress-indicator responsiveness and live preference updates.
 - Improve artwork transitions and explore dynamic artwork-based backgrounds.
 - Continue refining playback controls, queue interactions, and listening-state presentation.
-- Improve offline-status presentation with a clear, unobtrusive indicator.
+- Improve offline-status presentation with a clear, unobtrusive floating indicator.
 - Keep the mini-player, Now Playing, and queue connected to the same active Spotify playback state.
 
 ## Lyrics
@@ -32,7 +34,7 @@ See [V4-REDESIGN.md](V4-REDESIGN.md) for more detail about the planned third int
 - Explore per-song timing adjustments and word-synchronization customization.
 - Add more lyrics color and appearance options while keeping text readable.
 - Improve offline lyrics availability and handling.
-- Make lyrics provider selection and fallback behavior more resilient.
+- Make lyrics provider selection and fallback behavior more resilient, including better filtering of unverified or placeholder matches.
 - Explore better handling of alternate lyric forms, including romanization where available.
 - Continue refining lyrics background blur and related presentation options.
 
@@ -60,15 +62,18 @@ See [V4-REDESIGN.md](V4-REDESIGN.md) for more detail about the planned third int
 ## Local audio and storage
 
 - Improve importing and accessing local audio.
-- Continue improving local media integration with the listening experience.
+- Continue improving local media integration with the listening experience, including a more convenient way to import audio files.
 - Add controls for automatically clearing regenerable PwEevee cache data.
 - Keep user content and Spotify downloads separate from cache cleanup.
+- Improve cache management while limiting automatic cleanup to regenerable PwEevee cache data.
+- Refine download and storage diagnostics.
 - Explore clearer download and storage diagnostics.
 
 ## Apple Watch, CarPlay, and system integrations
 
 - Continue development of Apple Watch integration and compatibility.
 - Explore further improvements to the Watch listening experience and coordination with the iPhone app.
+- Improve companion-state coordination and clarify Watch installation requirements.
 - Continue work toward CarPlay integration, including improvements to the CarPlay Dashboard experience where supported.
 - Explore improvements to Live Activities and their playback information.
 - Explore Shortcuts and App Intents for supported playback and app actions.
@@ -93,6 +98,7 @@ Availability may depend on device compatibility, signing, entitlements, APIs, an
 - Explore settings backup and restore.
 - Continue improving performance, responsiveness, and memory use.
 - Improve consistency across shared features and interface choices.
+- Improve macOS installation workflows, including device discovery, signing preparation, and Watch-aware IPA handling where supported.
 - Verify important workflows, packaging, and installation behavior before release.
 - Document known limitations and compatibility requirements clearly.
 
