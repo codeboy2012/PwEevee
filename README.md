@@ -18,7 +18,10 @@
 
 > [!IMPORTANT]
 > **Starting with version 4, PwEevee will officially be renamed to Spotium.** The current released versions will continue to use the PwEevee name; the new name takes effect with the v4 release.
-
+>
+> **Spotium is an authorized successor project to PwEevee.** The copyright holder, `codeboy2012`, grants Spotium additional permission to use, copy, modify, adapt, and distribute eligible PwEevee code under Spotium's applicable licensing terms, notwithstanding the GNU General Public License version 3.
+>
+> This additional permission applies only to code for which `codeboy2012` holds the necessary copyright or licensing authority. Third-party contributions, dependencies, and components remain subject to their respective licences and obligations. Existing rights granted to PwEevee users under the GNU GPL-3.0 remain unchanged.
 ## Freebuff
 
 Building with AI? [Freebuff](https://freebuff.com/?ref=ref-4a833bdc-4d33-4512-b5a6-cdb94b9800a6&via=token_milestone_link)
