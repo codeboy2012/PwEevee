@@ -33,7 +33,7 @@ are the ones those clients document; the copy button falls back to the raw `sour
 Under the channel cards is a **rail of the ten stills** in `ui/`, one card per page with a mono caption, scrolling
 sideways and snapping into place; its note records the phone, iOS version and build the recording came from.
 
-The live docroot is `/home/sleepy/pweevee-site/current` on the homelab host. The public canonical URL is https://spotium.dpdns.org/ and the contact address is codeboy2012@spotium.dpdns.org (catch-all enabled). Outbound replies use codeboy2012@mail.spotium.dpdns.org. Copy `index.html`, `icon.png`,
+The live docroot is `/home/sleepy/pweevee-site/current` on the homelab host. The public canonical URL is https://spotium.dpdns.org/. The contact address is codeboy2012@spotium.dpdns.org; the catch-all receives inbound mail, and Apple Mail sends both new messages and replies from that same address. `mail.spotium.dpdns.org` is part of the Brevo sending infrastructure/return path, not a separate reply-from address. Copy `index.html`, `icon.png`,
 `apple-touch-icon.png`, `favicon.ico`, `source-icon.png` and `ui/` there. It states the current build (3.6.0 on Spotify
 9.2.4), points every download at
 [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases), and carries the GPL-3.0 terms in its
