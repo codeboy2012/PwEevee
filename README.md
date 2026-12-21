@@ -4,6 +4,8 @@
 
 <h1 align="center">PwEevee</h1>
 
+<p align="center"><a href="https://spotium.dpdns.org/">Official website</a> · <a href="mailto:codeboy2012@spotium.dpdns.org">Contact</a></p>
+
 <p align="center">
   <strong>One Spotify build. EeveeSpotify inside. A lot of PwEevee on top.</strong><br>
   PwEevee's own settings, audio effects, icons and packaging around EeveeSpotify, in one sideloadable IPA.
@@ -277,7 +279,7 @@ See [`simulator/README.md`](simulator/README.md) for what it covers and what it 
 
 Use the [issue chooser](https://github.com/codeboy2012/PwEevee/issues/new/choose) for bugs, crashes,
 compatibility reports and feature requests, or write to
-[codeboy2012@pweevee.skytweak.dpdns.org](mailto:codeboy2012@pweevee.skytweak.dpdns.org) if you would rather not use
+[codeboy2012@spotium.dpdns.org](mailto:codeboy2012@spotium.dpdns.org) if you would rather not use
 GitHub.
 
 **Not technical? Use the [Quick bug report](https://github.com/codeboy2012/PwEevee/issues/new?template=0-quick_bug_report.yml).**
