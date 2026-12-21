@@ -1,6 +1,6 @@
-# PwEevee landing page
+# PwEevee / Spotium landing page
 
-The single page served at the project's domain, kept deliberately **offline** while v4 is built: there is no
+The single page served at the official project domain, https://spotium.dpdns.org/. The current page is a temporary landing page while v4 is built: there is no
 automated deploy step, no GitHub Pages workflow and no hosting configuration in the repository, so the site
 is published by hand. It is not the finished v4 website and does not restore the retired v3 one.
 
@@ -33,7 +33,7 @@ are the ones those clients document; the copy button falls back to the raw `sour
 Under the channel cards is a **rail of the ten stills** in `ui/`, one card per page with a mono caption, scrolling
 sideways and snapping into place; its note records the phone, iOS version and build the recording came from.
 
-The live docroot is `/home/sleepy/pweevee-site/current` on the homelab host. Copy `index.html`, `icon.png`,
+The live docroot is `/home/sleepy/pweevee-site/current` on the homelab host. The public canonical URL is https://spotium.dpdns.org/ and the contact address is codeboy2012@spotium.dpdns.org (catch-all enabled). Outbound replies use codeboy2012@mail.spotium.dpdns.org. Copy `index.html`, `icon.png`,
 `apple-touch-icon.png`, `favicon.ico`, `source-icon.png` and `ui/` there. It states the current build (3.6.0 on Spotify
 9.2.4), points every download at
 [GitHub Releases](https://github.com/codeboy2012/PwEevee/releases), and carries the GPL-3.0 terms in its
